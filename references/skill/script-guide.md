@@ -46,12 +46,17 @@ Exact or fuzzy similarity is a review signal, not permission to delete text. Con
 - `validation`: package validation and generated-deliverable closure.
 - `quality`: unified VG quality, comment-only equivalence, lint views, and governed external-interface stub generation.
 - `workflow`: route, scaffold, prompt, generate, batch, review, existing-RTL verify, and evaluation flows.
+- `installer`: versioned payload projection, literal audit, isolated smoke, and single-Harness installation.
 - `toolchain`: dependency checks, explicit installation/skip/adaptation, FPGA routing, and external preflight.
 - `remote`: discovery, user-confirmed selection, remote validation, retained-run reporting, and cleanup boundaries.
 - `generation`: testbench scaffolding and reproducible corpus analysis.
 - `external`: xsim, VCS, Verdi, iverilog/vvp, yosys, and Verilator invocation contracts referenced by this skill.
 
 All public commands used by `SKILL.md` or references must have a command record with entrypoint, subcommand, parameters, invocation templates, examples, prerequisites, outputs, risks, boundaries, and related IDs. Workflows remain separate records that order command IDs without weakening command-level semantics.
+
+## Installer Registry Route
+
+The v2.0.0 installer records are `installer.projection`, `installer.audit`, `installer.smoke`, and `installer.skill-install`. The first three are development validation commands; the last one is the shared backend contract used by the three same-level entry scripts. Their parameters are placeholders for caller paths and catalog values, never current platform, server, software-version, or case literals.
 
 ## External Interface Stubs For VG097
 

@@ -1,7 +1,7 @@
 {
   "documents": [
     {
-      "content_sha256": "fc3bd6b4274d044557542c30b5ac5a70c9ee2795b8c3b48e57f83b7d2b6a8fe0",
+      "content_sha256": "845f497a98df1753a06ce21ef6e93bb94ebc9887673ab8e58772a84c8ab0c373",
       "id": "document.skill",
       "keywords": [
         "route",
@@ -327,7 +327,7 @@
       "title": "AMD-Xilinx 原语语义与豁免库"
     },
     {
-      "content_sha256": "dcc6adc0b494fcf6ad3d4dbd6ef4b9a0c848f286f4c9476a682104075d9a6dae",
+      "content_sha256": "cf2bc2e54d2e942dbe2c1a2e8aeef70fc43fe71c9d30490e84fbc7cc4b5ee759",
       "id": "document.references-skill-script-guide",
       "keywords": [
         "SQLite",
@@ -395,6 +395,26 @@
       "status": "current",
       "summary": "Verilog 工作流 provider、产物与状态合同。",
       "title": "Workflow Contracts"
+    },
+    {
+      "content_sha256": "2dc2de5691742401bf273f27fb5c8a5512336df660292e359b67c80995d5c7bf",
+      "id": "document.references-skill-installation",
+      "keywords": [
+        "installer",
+        "Harness",
+        "release receipt",
+        "automatic backup",
+        "dry-run",
+        "rollback",
+        "projection",
+        "parameterized"
+      ],
+      "path": "references/skill/installation.md",
+      "responsibility": "定义 v2.0.0 自包含多 Harness 安装入口、版本化发布收据、目录驱动路径、原子事务、真实写入自动备份替换、保护文件、dry-run 和隔离验证边界。",
+      "source_anchor": "",
+      "status": "current",
+      "summary": "多 Harness Skill 安装与事务合同。",
+      "title": "Skill Installation Contract"
     }
   ],
   "schema_version": 2,

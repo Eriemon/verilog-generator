@@ -154,6 +154,34 @@
     },
     {
       "command_ids": [
+        "installer.skill-install",
+        "installer.audit",
+        "installer.smoke"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "安装验证器从 case 和清单路径读取该参数，不把当前目标目录写入产品逻辑。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--cases"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.projection",
+        "installer.audit"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "平台目录是安装目标解析的唯一适配权威源。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--catalog"
+    },
+    {
+      "command_ids": [
         "registry.ask"
       ],
       "decision": "mapped",
@@ -190,6 +218,18 @@
     },
     {
       "command_ids": [
+        "installer.skill-install"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "dry-run 是公开只读事务开关，禁止创建安装副作用。",
+      "sources": [
+        "SKILL.md"
+      ],
+      "value": "--dry-run"
+    },
+    {
+      "command_ids": [
         "registry.document-governance"
       ],
       "decision": "mapped",
@@ -199,6 +239,19 @@
         "references/skill/script-guide.md"
       ],
       "value": "--enable"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.projection"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "跨入口启动器只读取清单声明的 env 投影输出位置。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--env-output"
     },
     {
       "command_ids": [
@@ -231,7 +284,8 @@
         "registry.ask",
         "registry.document-governance",
         "validation.generated-deliverable",
-        "quality.verilog"
+        "quality.verilog",
+        "installer.skill-install"
       ],
       "decision": "mapped",
       "kind": "option",
@@ -293,15 +347,44 @@
     },
     {
       "command_ids": [
-        "quality.external-interface-manifest"
+        "quality.external-interface-manifest",
+        "installer.projection",
+        "installer.audit"
       ],
       "decision": "mapped",
       "kind": "option",
       "rationale": "manifest 只由项目 IP 接口渲染子命令读取。",
       "sources": [
+        "references/skill/installation.md",
         "references/skill/script-guide.md"
       ],
       "value": "--manifest"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.smoke"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "入口后端通过 manifest-env 绑定包内摘要和路径哈希。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--manifest-env"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.projection"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "开发阶段显式生成清单投影，运行时不从外部治理包回退。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--manifest-output"
     },
     {
       "command_ids": [
@@ -454,12 +537,14 @@
     {
       "command_ids": [
         "quality.external-interface-extract",
-        "quality.external-interface-manifest"
+        "quality.external-interface-manifest",
+        "installer.projection"
       ],
       "decision": "mapped",
       "kind": "option",
       "rationale": "两个 stub 子命令只写入调用方显式指定的 Verilog 输出文件。",
       "sources": [
+        "references/skill/installation.md",
         "references/skill/script-guide.md"
       ],
       "value": "--output"
@@ -488,6 +573,34 @@
         "references/integration/configuration.md"
       ],
       "value": "--remote-server"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.audit",
+        "installer.smoke"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "真实 wrapper 写入自动把该标记传给后端，已有目标在原子切换前进入受管备份。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--replace"
+    },
+    {
+      "command_ids": [
+        "installer.skill-install",
+        "installer.audit",
+        "installer.smoke"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "验证报告路径必须由调用者提供，避免写入源或安装根。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--report"
     },
     {
       "command_ids": [
@@ -602,7 +715,23 @@
     },
     {
       "command_ids": [
-        "quality.external-interface-extract"
+        "installer.skill-install",
+        "installer.projection",
+        "installer.audit",
+        "installer.smoke"
+      ],
+      "decision": "mapped",
+      "kind": "option",
+      "rationale": "验证和投影命令的 skill-root 是显式 containment 边界。",
+      "sources": [
+        "references/skill/installation.md"
+      ],
+      "value": "--skill-root"
+    },
+    {
+      "command_ids": [
+        "quality.external-interface-extract",
+        "installer.skill-install"
       ],
       "decision": "mapped",
       "kind": "option",
@@ -791,7 +920,8 @@
       "rationale": "",
       "sources": [
         "SKILL.md",
-        "references/integration/configuration.md"
+        "references/integration/configuration.md",
+        "references/skill/installation.md"
       ],
       "value": "--yes"
     }

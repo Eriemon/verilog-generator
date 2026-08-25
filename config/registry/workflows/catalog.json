@@ -32,6 +32,14 @@
       "aliases": {"zh": ["更新命令注册表", "文档语义去重流程"], "en": ["update command registry", "semantic document deduplication workflow"]},
       "steps": ["registry.document-governance", "registry.build", "registry.ask", "validation.skill"],
       "boundaries": ["文档路径、哈希和检索元数据只由 catalog 编辑维护", "Markdown 是知识正文权威源", "只去除等价重复，不删除唯一语义"]
+    },
+    {
+      "id": "workflow.skill-install",
+      "title": "版本化 Skill 的单 Harness 安装",
+      "summary": "先校验包内投影和发布收据，再按目录记录解析一个 Harness 和一个目标目录，执行可回滚事务并写安装收据。",
+      "aliases": {"zh": ["安装多 Harness Skill", "验证后安装技能"], "en": ["install skill to Harness", "validated skill installation"]},
+      "steps": ["installer.skill-install", "validation.skill"],
+      "boundaries": ["三入口必须与 SKILL.md 同级", "一次只写一个目标", "源码目录、未知平台和未经确认的覆盖必须 fail-closed", "dry-run 不创建事务资源"]
     }
   ]
 }

@@ -10,9 +10,9 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v1.3.5" src="https://img.shields.io/badge/version-v1.3.5-8ce85d">
+  <img alt="VERSION v2.0.0" src="https://img.shields.io/badge/version-v2.0.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
-  <img alt="Codex 技能" src="https://img.shields.io/badge/target-Codex%20skill-8ce85d">
+  <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   把设计意图交给 AI，先看行为预览，再获得可以检查和验证的结果。
 </p>
 
-Verilog Generator 是一个面向实际 Verilog-2001 工作的 Codex 技能。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。
+Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。
 
 ## 它有什么用
 
@@ -37,6 +37,25 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 Codex 技能。�
 > 让 AI 安装 https://github.com/Eriemon/verilog-generator 中的技能。
 
 安装后，在同一对话中使用 `$readable-verilog-generator` 调用技能，或者直接描述你的 Verilog 任务。
+
+v2.0.0 发布包还在 `SKILL.md` 同级提供 `install.ps1`、`install.sh` 和 `install.bat`，可以手动执行。当前支持 Codex（`codex`）、Claude（`claude`）、Gemini（`gemini`）和 DeepSeek（`deepseek`）四种 Harness。进入发布目录后，可先预演，再执行实际安装：
+
+```text
+.\install.ps1 -Platform codex -DryRun -Json
+.\install.ps1 -Platform codex -Json
+```
+
+```bash
+./install.sh --platform codex --dry-run --json
+./install.sh --platform codex --json
+```
+
+```bat
+install.bat -Platform codex -DryRun -Json
+install.bat -Platform codex -Json
+```
+
+真实入口写入时，如果目标已存在会自动备份后再替换；`DryRun` 永远不会写入。源码目录或缺少收据的载荷会被拒绝。完整参数化合同见 `references/skill/installation.md`。
 
 ## 需要准备什么
 
@@ -154,7 +173,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {1.3.5},
+  version      = {2.0.0},
   date         = {2026-08-12},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},

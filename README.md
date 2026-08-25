@@ -10,9 +10,9 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v1.3.5" src="https://img.shields.io/badge/version-v1.3.5-8ce85d">
+  <img alt="VERSION v2.0.0" src="https://img.shields.io/badge/version-v2.0.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
-  <img alt="Agent skill" src="https://img.shields.io/badge/target-Codex%20skill-8ce85d">
+  <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   Give AI the design intent, review the behavior preview, and receive artifacts you can inspect and verify.
 </p>
 
-Verilog Generator is a Codex skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs.
+Verilog Generator is an agent skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs.
 
 ## What it does
 
@@ -37,6 +37,25 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 > Ask your AI to install the skill from https://github.com/Eriemon/verilog-generator.
 
 After installation, call the skill in the same conversation with `$readable-verilog-generator` or describe the Verilog task directly.
+
+The v2.0.0 release package also includes `install.ps1`, `install.sh`, and `install.bat` beside `SKILL.md` for manual installation. Supported Harness targets are Codex (`codex`), Claude (`claude`), Gemini (`gemini`), and DeepSeek (`deepseek`). From the release directory, preview and install with one of these commands:
+
+```text
+.\install.ps1 -Platform codex -DryRun -Json
+.\install.ps1 -Platform codex -Json
+```
+
+```bash
+./install.sh --platform codex --dry-run --json
+./install.sh --platform codex --json
+```
+
+```bat
+install.bat -Platform codex -DryRun -Json
+install.bat -Platform codex -Json
+```
+
+Real wrapper writes automatically back up an existing target before replacement; `DryRun` never writes. Source directories without the configured release receipt are rejected. See `references/skill/installation.md` for the parameterized contract.
 
 ## Before you start
 
@@ -154,7 +173,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {1.3.5},
+  version      = {2.0.0},
   date         = {2026-08-12},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},

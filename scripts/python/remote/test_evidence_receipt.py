@@ -21,16 +21,33 @@ from typing import Any
 
 # agents-md-generator release validator 共享这组非测试源码排除边界。
 SOURCE_MANIFEST_EXCLUDES = (  # 非测试发布清单的固定排除边界
-    ":(exclude,glob)AGENTS.md",  # 根规则属于治理元数据，不是运行时技能源码
-    ":(exclude,glob)**/AGENTS.md",  # 作用域规则同样不进入发布源码哈希
     ":(exclude,glob)tests/**",  # TESTER 独占测试树
-    ":(exclude,glob)docs/git_manager/test-evidence-*.json",  # 所有发布收据均不进入自身清单
+    ":(exclude,glob).conda/**",  # 远程隔离环境不是发布源码
+    ":(exclude,glob)docs/git_manager/test-evidence-*.json",  # 收据自引用路径
+    ":(exclude,glob).test-evidence.json",  # 项目根测试收据
+    ":(exclude,glob)**/.test-evidence.json",  # 作用域测试收据
+    ":(exclude,glob)test-evidence*.json",  # 根目录其他测试收据
+    ":(exclude,glob)**/test-evidence*.json",  # 作用域测试收据命名
+    ":(exclude,glob)**/CLAUDE.md",  # 兼容 shim 不属于发布源码
+    ":(exclude,glob)**/GEMINI.md",  # Gemini 兼容入口不进入清单
     ":(exclude,glob).agents/semantic-review-*.json",  # 临时语义审查证据
+    ":(exclude,glob).agents/**",  # 代理治理运行态
     ":(exclude,glob).settings/**",  # 本地运行配置
+    ":(exclude,glob).erie-remote-ssh/**",  # 远程 runner 运行态
+    ":(exclude,glob)runs/**",  # 远程和本地验证运行态
+    ":(exclude,glob)docs/superpowers/**",  # 设计与计划文档
+    ":(exclude,glob)docs/development/decomposition-plans/**",  # 分解审查文档
+    ":(exclude,glob)docs/git_manager/github-publish-*.json",  # 发布请求记录
+    ":(exclude,glob)__init__.py",  # 根级兼容文件
     ":(exclude,glob).codebase-memory/**",  # 图谱持久化产物
     ":(exclude,glob)dist/**",  # 版本化发布产物
     ":(exclude,glob)docs/handoff/**",  # 收尾交接历史
     ":(exclude,glob)docs/memory/**",  # 项目记忆运行态
+    ":(exclude,glob)docs/dir_manager/current_structure.json",  # 自动扫描快照
+    ":(exclude,glob)docs/development/history_development/**",  # 开发归档
+    ":(exclude,glob)docs/git_manager/history_git_manager/**",  # Git 管理归档
+    ":(exclude,glob)docs/dir_manager/history_dir_manager/**",  # 目录治理归档
+    ":(exclude,glob)docs/experience/history_experience/**",  # 旧经验归档
     ":(exclude,glob)**/history/**",  # 通用历史目录
     ":(exclude,glob)**/archive/**",  # 通用归档目录
 )
@@ -38,8 +55,23 @@ SOURCE_MANIFEST_EXCLUDES = (  # 非测试发布清单的固定排除边界
 # release validator 要求三个固定远程 pytest 阶段。
 REMOTE_PHASES = ("targeted", "regression", "full")  # 收据绑定的远程验证阶段顺序
 
-# 测试树内容摘要排除 Python 缓存，但 release gate 主绑定仍是 Git tree id。
-TEST_TREE_EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo"})  # 不纳入测试内容事实的缓存后缀
+# 活动 tests 清单使用 Git 的固定候选查询命令。
+TESTS_GIT_LIST_COMMAND = "ls-files"  # tests 工作树路径查询命令
+
+# 活动 tests 清单纳入已跟踪和未忽略的工作树文件。
+TESTS_GIT_CACHE_FLAGS = ("--cached", "--others", "--exclude-standard", "-z")  # tests Git 查询选项
+
+# 活动 tests 清单将路径范围固定在 tests 目录。
+TESTS_GIT_SCOPE = ("--", "tests")  # tests Git 查询路径范围
+
+# 活动 release gate 使用 selector-free 的完整 pytest 逻辑命令及固定标识。
+PYTEST_FULL_COMMAND_ID = "pytest-full"  # schema-2 收据的完整命令标识
+
+# schema-2 收据绑定不含选择器的规范命令文本。
+PYTEST_FULL_COMMAND = "python -m pytest -q"  # schema-2 收据的规范命令文本
+
+# schema-2 收据使用规范命令的稳定摘要。
+PYTEST_FULL_COMMAND_SHA256 = hashlib.sha256(PYTEST_FULL_COMMAND.encode("utf-8")).hexdigest()  # 规范命令摘要
 
 # canonical_receipt_sha256 固定收据自哈希的字节合同。
 def canonical_receipt_sha256(dict_receipt: dict[str, Any]) -> str:
@@ -172,10 +204,10 @@ def source_manifest_sha256(path_project: Path) -> str:
         path_source = path_project / str_relative  # 当前非测试源码文件
 
         # 只允许普通文件进入发布清单。
-        if not path_source.is_file():
+        if path_source.is_symlink() or not path_source.is_file():
 
             # Git 候选与工作树不一致时不能签发稳定收据。
-            raise RuntimeError("> ERR: [Python] source manifest candidate is not a regular file")
+            raise RuntimeError("> ERR: [Python] source manifest candidate is not a regular file or is a symbolic link")
 
         # 单文件字节同时提供内容摘要与精确规模。
         bytes_source = path_source.read_bytes()  # 当前源码原始字节
@@ -198,61 +230,106 @@ def source_manifest_sha256(path_project: Path) -> str:
     # 十六进制摘要供 TESTER 收据和发布门禁共享。
     return hash_manifest.hexdigest()
 
-# tests_tree_content_facts 提供不透明 Git tree 之外的规模事实。
-def tests_tree_content_facts(path_project: Path) -> dict[str, Any]:
-    """计算测试树的稳定文件数、字节数和 framed 内容摘要。
+# _build_tests_tree_record 生成活动 tests 清单的单文件记录。
+def _build_tests_tree_record(
+    bytes_relative: bytes,
+    str_content_sha256: str,
+    int_content_size: int,
+) -> bytes:
+    """构造一个活动 tests 内容清单记录。
 
-    :param path_project: Git 仓库根目录。
-    :return: 测试文件数、原始字节数和路径/内容 framed 摘要。
+    :param bytes_relative: Git 返回的 tests 相对路径字节。
+    :param str_content_sha256: 当前文件内容 SHA-256 文本。
+    :param int_content_size: 当前文件原始字节数。
+    :return: 按活动 validator 合同编码的单文件记录。
     """
 
-    # 只有测试树内容事实在这里展开；发布 validator 仍只比较 Git tree id。
-    path_tests = path_project / "tests"  # 当前测试树目录
+    # 文件大小先转成 ASCII，保持清单记录的跨平台字节合同。
+    bytes_content_size = str(int_content_size).encode("ascii")  # 当前 tests 文件大小字节
 
-    # 排序后的普通文件集合用于跨平台确定性计数。
-    list_files = sorted(  # 测试树中的可审阅文件
-        path  # 当前测试文件路径候选
-        for path in path_tests.rglob("*")  # 递归枚举测试树候选
-        if path.is_file()  # 只保留普通文件
-        and "__pycache__" not in path.parts  # 排除解释器缓存目录
-        and path.suffix not in TEST_TREE_EXCLUDED_SUFFIXES  # 排除 Python 字节码缓存
-    )
+    # 路径、内容摘要和大小按 NUL 分隔并以换行结束。
+    return b"\0".join((bytes_relative, str_content_sha256.encode("ascii"), bytes_content_size)) + b"\n"
 
-    # framed 摘要显式编码路径与内容长度，避免边界串联歧义。
-    hash_tree = hashlib.sha256()  # 测试树内容聚合摘要
+# tests_tree_content_facts 复刻活动 v2 的 tests 工作树绑定算法。
+def tests_tree_content_facts(path_project: Path) -> dict[str, Any]:
+    """计算测试树的稳定文件数、字节数和活动内容摘要。
 
-    # 字节计数同时绑定所有保留文件的原始大小。
-    int_byte_count = 0  # 测试树原始字节总数
+    :param path_project: Git 仓库根目录。
+    :return: 测试文件数、原始字节数和路径/内容清单摘要。
+    :raises RuntimeError: Git 候选缺失、越界或不是普通文件时抛出。
+    """
 
-    # 按稳定路径顺序吸收每个测试文件的路径和内容。
-    for path_file in list_files:
+    # Git 候选与 agents-md 活动 validator 保持相同的工作树边界。
+    list_tests_git_args = [TESTS_GIT_LIST_COMMAND, *TESTS_GIT_CACHE_FLAGS, *TESTS_GIT_SCOPE]  # 当前 tests Git 查询参数
 
-        # 路径使用项目根相对 POSIX 形式。
-        bytes_relative = path_file.relative_to(path_project).as_posix().encode("utf-8")  # 测试文件相对路径
+    # 当前 tests 工作树的 Git 路径清单供后续摘要使用。
+    bytes_paths = _run_git(path_project, list_tests_git_args)  # 当前 tests 工作树的 Git 路径清单
 
-        # 读取原始字节，禁止文本换行或编码规范化改变摘要。
-        bytes_content = path_file.read_bytes()  # 测试文件原始字节
+    # NUL 终止协议中的路径按原始字节排序，保证跨平台摘要一致。
+    list_relative_bytes = sorted(item for item in bytes_paths.split(b"\0") if item)  # 当前 tests 的确定性路径字节集合
 
-        # 先写相对路径长度和路径，再写内容长度和内容，保证不同路径不会产生串联歧义。
-        hash_tree.update(len(bytes_relative).to_bytes(8, "big"))
+    # 活动 v2 摘要按路径、单文件 SHA-256 和字节数吸收事实。
+    hash_tree = hashlib.sha256()  # 当前 tests 工作树内容摘要
 
-        # 再写路径本身，绑定文件在测试树中的位置。
-        hash_tree.update(bytes_relative)
+    # 字节计数与摘要使用同一份 Git 候选集合。
+    int_byte_count = 0  # 当前 tests 原始字节总数
 
-        # 写入内容长度，区分相邻文件的边界。
-        hash_tree.update(len(bytes_content).to_bytes(8, "big"))
+    # 解析后的项目根用于符号链接越界检查。
+    path_project_root = path_project.resolve()  # 当前项目边界
 
-        # 最后吸收原始内容，形成可复算的测试树摘要。
-        hash_tree.update(bytes_content)
+    # 按稳定路径顺序读取并绑定每个 tests 文件。
+    for bytes_relative in list_relative_bytes:
 
-        # 累计测试树原始字节规模。
-        int_byte_count += len(bytes_content)  # 累加当前测试文件的原始字节数
+        # 活动 tests 路径按原始字节保留异常名称语义。
+        str_relative = bytes_relative.decode("utf-8", errors="surrogateescape")  # 当前 tests 相对路径
 
-    # 返回规模和内容事实；不公开测试文件成员。
+        # 当前候选路径锚定项目根，拒绝工作目录漂移。
+        path_file = path_project / str_relative  # 当前 tests 文件
+
+        # 当前 tests 文件解析后用于符号链接边界检查。
+        path_resolved = path_file.resolve()  # 当前 tests 文件解析路径
+
+        # 符号链接解析后必须仍位于项目边界内。
+        try:
+
+            # 当前解析路径必须仍位于项目根目录内。
+            path_resolved.relative_to(path_project_root)
+
+        # 解析后的路径越界时拒绝当前工作树证据。
+        except ValueError as object_error:
+
+            # 越界候选不能进入活动 v2 摘要。
+            raise RuntimeError("> ERR: [Python] tests candidate is outside the project") from object_error
+
+        # 非普通文件或符号链接不能形成稳定测试绑定。
+        if path_file.is_symlink() or not path_file.is_file():
+
+            # 非法 tests 候选必须阻断活动 v2 摘要。
+            raise RuntimeError("> ERR: [Python] tests candidate is not a regular file or is a symbolic link")
+
+        # 原始字节直接参与单文件摘要和规模统计。
+        bytes_content = path_file.read_bytes()  # 当前 tests 原始字节
+
+        # 当前 tests 文件摘要用于活动清单记录。
+        str_content_sha256 = hashlib.sha256(bytes_content).hexdigest()  # 当前 tests 文件摘要
+
+        # 当前 tests 文件大小与摘要共同进入活动清单记录。
+        int_content_size = len(bytes_content)  # 当前 tests 文件字节数
+
+        # 活动 validator 的记录边界使用 NUL 和末尾换行。
+        bytes_tree_record = _build_tests_tree_record(bytes_relative, str_content_sha256, int_content_size)  # 当前 tests 文件清单记录
+
+        # 按路径顺序吸收当前文件事实，得到活动 v2 摘要。
+        hash_tree.update(bytes_tree_record)
+
+        # 累加与摘要绑定的原始字节规模。
+        int_byte_count += int_content_size  # 当前 tests 字节总数
+
+    # 返回规模和活动内容事实；不公开测试文件成员。
     return {  # 测试树不透明规模摘要
-        "tests_file_count": len(list_files),  # 测试普通文件数量
+        "tests_file_count": len(list_relative_bytes),  # 测试普通文件数量
         "tests_byte_count": int_byte_count,  # 测试文件原始字节总数
-        "tests_content_hash": hash_tree.hexdigest(),  # framed 内容摘要
+        "tests_content_hash": hash_tree.hexdigest(),  # 活动 v2 内容摘要
     }
 
 # _test_commit_outside_tests_count 验证 TESTER 提交没有越出 tests 边界。
@@ -364,10 +441,34 @@ def _validate_remote_evidence(dict_evidence: dict[str, Any]) -> None:
             raise ValueError(f"> ERR: [Python] remote pytest phase did not pass: {str_phase}")
 
         # count 必须为正并且命令摘要非空，避免空跑伪造覆盖。
-        if int(dict_phase.get("count", 0)) <= 0 or not str(dict_phase.get("command_hash", "")):
+        object_count = dict_phase.get("count")  # 当前阶段报告的覆盖数量
+
+        # 当前阶段覆盖数量必须是正的非布尔整数。
+        bool_count_valid = isinstance(object_count, int) and not isinstance(object_count, bool) and object_count > 0  # 当前阶段覆盖数量合法性
+
+        # 缺少阶段身份或覆盖数量时必须重新执行远程 gate。
+        if not bool_count_valid or not str(dict_phase.get("command_hash", "")):
 
             # 阶段身份不完整时要求重新执行远程 gate。
             raise ValueError(f"> ERR: [Python] remote pytest phase count/hash is invalid: {str_phase}")
+
+        # v2 收据的终态计数必须来自同一阶段摘要，不能由本地默认值伪造。
+        for str_count_field in ("passed", "failed", "errors", "skipped", "xfailed", "xpassed"):
+
+            # 旧 runtime 未写 errors 时，成功 pytest 的隐含值固定为零。
+            object_count_value = dict_phase.get(str_count_field, 0)  # 当前阶段终态计数
+
+            # 非负整数约束阻止 malformed evidence 进入 schema-2 receipt。
+            if (
+                not isinstance(object_count_value, int)
+                or isinstance(object_count_value, bool)
+                or object_count_value < 0
+            ):
+
+                # 只公开阶段和字段名，不回显远程载荷内容。
+                raise ValueError(
+                    f"> ERR: [Python] remote pytest phase count is invalid: {str_phase}:{str_count_field}"
+                )
 
         # 时间戳必须带时区，供 release validator 后续做 freshness 检查。
         _require_timestamp(dict_phase, str_phase)
@@ -432,12 +533,41 @@ def build_test_evidence_receipt(
     # 测试树内容事实和 Git tree 身份共同进入不透明收据。
     dict_tree_facts = tests_tree_content_facts(path_project)  # 当前 tests 树规模与 framed 摘要
 
+    # 旧字段继续保存不透明的 HEAD:tests Git tree 身份。
+    str_tests_tree_hash = tests_tree_hash(path_project)  # 当前 Git tests tree 身份
+
+    # 活动 v2 字段使用当前 tests 工作树内容的 SHA-256 摘要。
+    str_tests_tree_sha256 = dict_tree_facts["tests_content_hash"]  # 当前活动 tests 工作树摘要
+
+    # 完整阶段提供活动 schema-2 收据的七类终态计数。
+    dict_full_phase = dict_evidence["remote_pytest"]["full"]  # 已通过校验的 full 阶段摘要
+
+    # 从 full 阶段提取 v2 合同要求的六类终态计数。
+    dict_full_counts = {  # schema-2 收据的完整 pytest 统计
+        str_count_field: int(dict_full_phase.get(str_count_field, 0))  # 当前终态字段数值
+        for str_count_field in ("passed", "failed", "errors", "skipped", "xfailed", "xpassed")  # 固定终态字段
+    }
+
+    # v2 收据的 collected 必须等于六类终态计数总和。
+    int_collected = sum(dict_full_counts.values())  # collected 必须守恒于六类终态
+
     # 组装与 agents-md-generator validator 对齐的固定字段。
     dict_receipt: dict[str, Any] = {  # 发布门禁消费的不透明测试收据
-        "schema": 1,  # 收据 schema 版本
+        "schema": 2,  # 对外兼容字段使用活动 schema-2 版本
+        "schema_version": 2,  # agents-md-generator pytest v2 合同字段
         "kind": "opaque-test-evidence",  # 收据类型标识
+        "runner": "pytest",  # 活动收据固定使用 pytest runner
+        "suite": "full",  # 活动收据固定覆盖完整测试套件
+        "command_id": PYTEST_FULL_COMMAND_ID,  # 固定完整测试命令标识
+        "command_sha256": PYTEST_FULL_COMMAND_SHA256,  # 固定逻辑命令摘要
+        "exit_code": int(dict_full_phase["exit_code"]),  # 完整 pytest 进程退出码
+        "collected": int_collected,  # 完整 pytest 收集总数
+        **dict_full_counts,  # 完整 pytest 六类终态计数
+        "tests_tree_sha256": str_tests_tree_sha256,  # 活动 v2 tests 树身份
+        "source_manifest_sha256": source_manifest_sha256(path_project),  # 活动 v2 源码清单身份
+        "test_commit": test_commit_sha,  # 活动 v2 TESTER 提交身份
         "test_commit_sha": test_commit_sha,  # TESTER 提交拓扑绑定
-        "tests_tree_hash": tests_tree_hash(path_project),  # 当前 Git tests tree 身份
+        "tests_tree_hash": str_tests_tree_hash,  # 旧字段保留供历史审阅
         **dict_tree_facts,  # 测试树规模附加事实
         "source_manifest_hash": source_manifest_sha256(path_project),  # 非测试源码清单摘要
         "remote_server_id": dict_evidence["remote_server_id"],  # 远程目标身份
