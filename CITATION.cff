@@ -24,3 +24,19 @@ repository-code: "https://github.com/Eriemon/verilog-generator.git"
 url: "https://github.com/Eriemon/verilog-generator.git"
 version: "3.2.0"
 license: "Apache-2.0"
+references:
+  - type: conference-paper
+    title: "Fibo: A Role-Orchestrated Agentic Reasoning Framework for Autonomous FPGA RTL Design"
+    authors:
+      - family-names: "Liu"
+        given-names: "Jiyuan"
+      - family-names: "Gu"
+        given-names: "Fangtian"
+      - family-names: "Tang"
+        given-names: "Yongming"
+      - family-names: "Li"
+        given-names: "He"
+    conference:
+      name: "International Conference on Field-Programmable Technology (FPT 2026)"
+    year: 2026
+    url: "https://eriemon.github.io/fibo-fpt2026.html"

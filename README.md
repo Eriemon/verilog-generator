@@ -228,6 +228,16 @@ end
 
 Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogeneous Intelligence and Quantum Computing Laboratory）
 
+### 相关论文与后续工作
+
+Verilog Generator 的设计借鉴了 Fibo 中按角色分工改进 RTL、利用 EDA 验证结果指导修订的方法。在本套件中，规格、RTL 实现和验证分别由对应技能负责。仿真出现偏差时，验证技能记录首个不一致的时钟周期和信号，调试技能据此追踪驱动逻辑。
+
+Jiyuan Liu, Fangtian Gu, Yongming Tang, He Li. *Fibo: A Role-Orchestrated Agentic Reasoning Framework for Autonomous FPGA RTL Design*. 已获 International Conference on Field-Programmable Technology（FPT 2026）录用。[论文主页](https://eriemon.github.io/fibo-fpt2026.html)
+
+我们计划推出将本套件中的设计与验证技能内化为自身能力的 RTL Agent。介绍该 Agent 的后续论文已投稿。
+
+### 软件引用
+
 如果本技能支持了你的研究、教学或工程工作，请引用 [CITATION.cff](CITATION.cff)。
 
 ```bibtex
