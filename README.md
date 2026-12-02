@@ -256,7 +256,7 @@ Jiyuan Liu, Fangtian Gu, Yongming Tang, He Li. *Fibo: A Role-Orchestrated Agenti
 
 ```bibtex
 @software{liu_2026_verilog_generator,
-  author       = {Jiyuan Liu and He Li},
+  author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
   version      = {3.2.0},
