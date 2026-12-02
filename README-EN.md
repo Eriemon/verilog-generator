@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="README.md">中文</a>
+  <a href="README.md">Chinese</a>
   <span>&nbsp;|&nbsp;</span>
   <a href="README-EN.md"><strong>English</strong></a>
 </p>
@@ -20,14 +20,14 @@
   Give AI the design intent, review the behavior preview, and receive artifacts you can inspect and verify.
 </p>
 
-Verilog Generator is an agent skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs.
+Verilog Generator is an agent skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs. v2.0.0 is suited to less capable LLMs, while v3.0.0 and later target models such as GPT, Claude, DeepSeek, and Gemini.
 
 ## Demo
 
 Run `.\install.bat`, select `deepseek`, then enter this prompt in the `verilog` workspace in DeepSeek Harness.
 
 ```text
-/readable-verilog-generator 进行IIS的verilog设计
+/readable-verilog-generator Design a 16-bit stereo I2S transmitter in Verilog.
 ```
 
 The demo follows a 16-bit stereo I²S transmitter from frame timing and RTL generation through 498 cycles of verification to the specification and implementation manual.
@@ -60,29 +60,19 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Workspace](skills/readable-verilog-workspace/SKILL.md) | Set up project directories and organize source files. |
 | [Manuals](skills/readable-verilog-manual/SKILL.md) | Publish the specification and implementation manual. |
 
-## Install
-
 For a complete design, the main skill coordinates specification discussion, WaveDrom diagrams, an independent Python model, golden traces, RTL implementation, format, review and simulation. Reopening a specification invalidates its approval. See the [dispatcher guide](skills/readable-verilog-generator/references/dispatch.md) and [signal contract with timing example](skills/readable-verilog-spec/references/contract.md). Complete specification review uses a local WaveDrom CLI to render SVG.
 
-Each specialist carries its executable code under its own `scripts/` directory.
+## Install
 
-Clone main and run `.\install.bat` (Windows) or `bash install.sh` (Linux/macOS with Bash 4.2+) at the repository root. The root RELEASE_RECEIPT.json verifies the installable payload. Alternatively, extract verilog-suite-v3.0.0.zip from the [v3.0.0 Release](https://github.com/Eriemon/verilog-generator/releases/tag/v3.0.0) and use the same entry points. For development, configure the checkout environment with `python tools/setup_environment.py`.
+Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/verilog-suite-v3.0.0.zip). Run the command for your system from the root directory and select a platform when prompted.
 
-Entrypoints: `readable-verilog-generator`, `readable-verilog-spec`, `readable-verilog-model`, `readable-verilog-generate`, `readable-verilog-edit`, `readable-verilog-format`, `readable-verilog-review`, `readable-verilog-verify`, `readable-verilog-debug`, `readable-verilog-workspace`, `readable-verilog-manual`, `readable-verilog-bus`, `readable-verilog-fpga`
+- Windows: `.\install.bat` or `.\install.ps1`
+- Linux / macOS (Bash 4.2+): `bash install.sh`
 
-Run `.\install.bat`, `.\install.ps1`, or `bash install.sh` in a terminal to choose one platform by number. For unattended runs and JSON output, specify the platform explicitly.
+<details>
+<summary>Command-line examples for Codex</summary>
 
-Installation tests Markdown headings and tables, and reports the detected Word or Writer backend. If ConvertFrom-Markdown is unavailable, the exporter tries the Markdig library bundled with PowerShell.
-
-From the installed main skill, run `python -B scripts/check_environment.py` for a single report on the installation layout, Python dependencies, Icarus, WaveDrom and document export dependencies. Reuse the reported interpreter for subsequent commands.
-
-DeepSeek Harness also supports a third-party bundle. Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/dsh-readable-verilog-3.0.0.tgz) and run `dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz`. The bundle registers the same 13 skills and a runtime lookup tool. [Plugin installation and usage](docs/plugins/deepseek-harness/index.md)
-
-Start an end-to-end design with `dispatch --work-dir <project> --goal "<deliverable and acceptance criteria>"`. Confirm the implementation target and comment language at intake (Chinese by default, English or a custom language). Body comments and region headings follow that choice; module headers keep English and Chinese. The dispatcher returns the stage plan and current owner, and resumes the recorded objective. The host agent synchronizes its native Goal when available. [Host Goal integration](skills/readable-verilog-generator/references/host-goal.md)
-
-Installation checks pinned versions and imports in the main skill’s existing `.venv`. A healthy environment is reused. An incomplete one reports dependency errors and offers interactive repair; declining returns exit code 1. Creating a new environment is optional. To configure it later, run `python scripts/setup_environment.py --env-dir .venv` from the installed main skill. From subsequent RTL projects, invoke the same script by absolute path with `--check` to obtain the interpreter. Both the repository and the release keep the Windows x64 / CPython 3.11 dependencies in `assets/offline/windows-x64-cp311/wheelhouse/`. Build with `python tools/install_suite.py --package <new-directory>`. For offline deployment, extract the Release installation ZIP and run its root `install.bat` with a compatible Python and local Icarus.
-
-```text
+```powershell
 .\install.ps1 -Platform codex -DryRun -Json
 .\install.ps1 -Platform codex -Json
 ```
@@ -97,7 +87,15 @@ install.bat -Platform codex -DryRun -Json
 install.bat -Platform codex -Json
 ```
 
-Real wrapper writes automatically back up an existing target before replacement; `DryRun` never writes. Source checkouts verify the installable payload against the root receipt. Standalone bundles verify the entire package. See `docs/tools/install_suite.md` for the installation contract.
+</details>
+
+### DeepSeek Harness plugin
+
+Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/dsh-readable-verilog-3.0.0.tgz) and run this command from the download directory:
+
+```sh
+dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz
+```
 
 ## Before you start
 
@@ -215,7 +213,7 @@ end
 
 ## Authors and citation
 
-Jiyuan Liu and He Li · Southeast University（东南大学）· HIQC (Heterogeneous Intelligence and Quantum Computing Laboratory)
+Jiyuan Liu and He Li · Southeast University · HIQC (Heterogeneous Intelligence and Quantum Computing Laboratory)
 
 If this skill supports your research, teaching, or engineering work, cite [CITATION.cff](CITATION.cff).
 

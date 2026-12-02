@@ -20,7 +20,7 @@
   把设计意图交给 AI，先看行为预览，再获得可以检查和验证的结果。
 </p>
 
-Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。
+Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。v2.0.0 适合弱 LLM，v3.0.0 及后续版本适配 GPT、Claude、DeepSeek、Gemini 等模型。
 
 ## 演示
 
@@ -68,25 +68,15 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 安装
 
-排版、审查、仿真、注释校验与规格流程的实际代码分别随对应技能的 `scripts/` 目录安装。
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/verilog-suite-v3.0.0.zip)，在根目录运行对应命令，按提示选择平台。
 
-克隆 main 后，在仓库根运行 `.\install.bat`（Windows）或 `bash install.sh`（Linux/macOS，需 Bash 4.2+）即可安装。根目录的 RELEASE_RECEIPT.json 用于验证安装载荷。也可从 [v3.0.0 Release](https://github.com/Eriemon/verilog-generator/releases/tag/v3.0.0) 下载 verilog-suite-v3.0.0.zip，解压后使用相同入口。开发仓库环境可用 `python tools/setup_environment.py` 配置。十三个技能共用一份运行时。排版和审查使用装有 pyslang 12 的 Python，编译仿真使用 Icarus Verilog。
+- Windows：`.\install.bat` 或 `.\install.ps1`
+- Linux / macOS（Bash 4.2+）：`bash install.sh`
 
-可直接调用 `readable-verilog-generator`, `readable-verilog-spec`, `readable-verilog-model`, `readable-verilog-generate`, `readable-verilog-edit`, `readable-verilog-format`, `readable-verilog-review`, `readable-verilog-verify`, `readable-verilog-debug`, `readable-verilog-workspace`, `readable-verilog-manual`, `readable-verilog-bus`, `readable-verilog-fpga`
+<details>
+<summary>命令行示例（以 Codex 为例）</summary>
 
-在终端中直接运行 `.\install.bat`、`.\install.ps1` 或 `bash install.sh`，按菜单编号选择一个平台。自动化和 JSON 调用须显式指定平台。
-
-正式安装会试转 Markdown 标题和表格，显示检测到的 Word 或 Writer 后端；ConvertFrom-Markdown 不可用时尝试 PowerShell 自带的 Markdig。
-
-安装后，在总技能目录运行 `python -B scripts/check_environment.py`，一次自检技能布局、Python 依赖、Icarus、WaveDrom 和文档导出依赖。后续命令可直接复用报告中的解释器。
-
-DeepSeek Harness 还可选择第三方插件：下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/dsh-readable-verilog-3.0.0.tgz)，在下载目录运行 `dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz`。插件注册同一套 13 个技能和运行时定位工具。[插件安装与使用](docs/plugins/deepseek-harness/index.md)
-
-完整设计从 `dispatch --work-dir <工程> --goal "<交付目标和验收条件>"` 开始。首轮确认目标平台及代码注释语言（默认 Chinese，可选 English 或自定义）。正文与区域标题使用所选语言，模块头保留英中双语。读取阶段计划、当前负责人和完成条件；恢复任务时复用原目标。宿主支持 Goal 时，由主代理执行原生工具调用并核对回读。[目标与宿主联动](skills/readable-verilog-generator/references/host-goal.md)
-
-安装时检查总技能已有的 `.venv`，逐项验证锁定库的版本和导入。健康环境直接复用；缺库时列出诊断，交互输入 `y` 修复，拒绝修复返回 1。尚无环境时可选择创建或跳过。之后可从总技能目录运行 `python scripts/setup_environment.py --env-dir .venv` 补建。以后在任何 RTL 工程用该脚本的绝对路径加 `--check` 获取同一解释器。仓库和发布包都在 `assets/offline/windows-x64-cp311/wheelhouse/` 保存 Windows x64 / CPython 3.11 的离线依赖。构建发布包用 `python tools/install_suite.py --package <新目录>`。离线分发时解压 Release 安装 ZIP，在解压目录运行 `install.bat`；匹配的解释器自动使用这份 wheel。目标机需有兼容 Python 和本地 Icarus。
-
-```text
+```powershell
 .\install.ps1 -Platform codex -DryRun -Json
 .\install.ps1 -Platform codex -Json
 ```
@@ -101,7 +91,15 @@ install.bat -Platform codex -DryRun -Json
 install.bat -Platform codex -Json
 ```
 
-真实入口写入时，如果目标已存在会自动备份后再替换；`DryRun` 永远不会写入。源码安装校验收据列出的载荷；独立安装包校验全部文件。安装说明见 `docs/tools/install_suite.md`。
+</details>
+
+### DeepSeek Harness 插件
+
+下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/dsh-readable-verilog-3.0.0.tgz)，在下载目录运行：
+
+```sh
+dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz
+```
 
 ## 需要准备什么
 
