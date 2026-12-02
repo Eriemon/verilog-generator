@@ -230,9 +230,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
 
 ### 相关论文与后续工作
 
-第三代Verilog Generator 的设计使用了 Fibo 中按角色分工、多任务编排设计和改进RTL、利用 EDA 验证结果和问题定位等指导修订的方法。
-
-Jiyuan Liu, Fangtian Gu, Yongming Tang, He Li. *Fibo: A Role-Orchestrated Agentic Reasoning Framework for Autonomous FPGA RTL Design*. 已获 International Conference on Field-Programmable Technology（FPT 2026）录用。[论文主页](https://eriemon.github.io/fibo-fpt2026.html)
+第三代Verilog Generator 的设计使用了 [Fibo](https://eriemon.github.io/fibo-fpt2026.html) 中按角色分工、多任务编排设计和改进RTL、利用 EDA 验证结果和问题定位等指导修订的方法。
 
 我们计划推出将本套件中的设计与验证技能内化为自身能力的 RTL Agent。介绍该 Agent 的后续论文已投稿。
 
@@ -245,8 +243,7 @@ Jiyuan Liu, Fangtian Gu, Yongming Tang, He Li. *Fibo: A Role-Orchestrated Agenti
   booktitle = {2026 International Conference on Field Programmable Technology (FPT)},
   year      = {2026},
   month     = dec,
-  address   = {Honolulu, Hawaii, USA},
-  url       = {https://eriemon.github.io/fibo-fpt2026.html}
+  address   = {Honolulu, Hawaii, USA}
 }
 ```
 

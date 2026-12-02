@@ -226,9 +226,7 @@ Jiyuan Liu and He Li · Southeast University · HIQC (Heterogeneous Intelligence
 
 ### Related research and future work
 
-The third generation of Verilog Generator uses Fibo’s methods for assigning roles, coordinating multiple tasks to design and refine RTL, and using EDA verification results and fault localization to guide revisions.
-
-Jiyuan Liu, Fangtian Gu, Yongming Tang, and He Li. *Fibo: A Role-Orchestrated Agentic Reasoning Framework for Autonomous FPGA RTL Design*. Accepted at the International Conference on Field-Programmable Technology (FPT 2026). [Paper page](https://eriemon.github.io/fibo-fpt2026.html)
+The third generation of Verilog Generator uses [Fibo](https://eriemon.github.io/fibo-fpt2026.html)’s methods for assigning roles, coordinating multiple tasks to design and refine RTL, and using EDA verification results and fault localization to guide revisions.
 
 We plan to release an RTL agent that internalizes the design and verification skills in this suite. A separate paper describing that agent has been submitted.
 
@@ -241,8 +239,7 @@ We plan to release an RTL agent that internalizes the design and verification sk
   booktitle = {2026 International Conference on Field Programmable Technology (FPT)},
   year      = {2026},
   month     = dec,
-  address   = {Honolulu, Hawaii, USA},
-  url       = {https://eriemon.github.io/fibo-fpt2026.html}
+  address   = {Honolulu, Hawaii, USA}
 }
 ```
 
