@@ -29,3 +29,5 @@ init-spec 的 --target 接受 fpga、asic、simulation，并写入草稿。省�
 dispatch 把 --goal 作为交付目标。交付开关是三态：未指定时沿用任务记录，--design-only 和 --with-manuals 显式选定终点。--host-goal-file 接收包含 goal 的原生 JSON，文件名 - 表示标准输入。
 
 init-spec 的 --comment-language 接受含空格的自定义语言。format --spec 读取同一工程的语言和 region_titles 配置，供预览、写回和区域检查共用。
+
+新任务省略两个交付范围开关即采用完整出版范围；--with-manuals 也可用于恢复此前显式缩减的任务。

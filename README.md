@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.0.0" src="https://img.shields.io/badge/version-v3.0.0-8ce85d">
+  <img alt="VERSION v3.0.1" src="https://img.shields.io/badge/version-v3.0.1-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -31,6 +31,8 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 ```
 
 演示展示了 16 位立体声 I²S 主发送器的帧时序、RTL 生成和 498 拍对拍验证，最后列出规格 PDF 和实现手册 PDF。
+
+演示工程的正式规格：[I²S 发送器规格书（PDF）](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown 与波形](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
 
 ![在 DeepSeek Harness 中安装技能、确认 I²S 时序、生成 RTL、逐拍验证并交付 PDF](assets/readme/i2s-harness-session.gif)
 
@@ -62,13 +64,13 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 完整设计调度
 
-可直接查看[规格示例 PDF](skills/readable-verilog-spec/examples/capture-spec.pdf)及[可编辑的 Word DOC](skills/readable-verilog-spec/examples/capture-spec.doc)。规格明确每种输入组合对应的功能、波形与输出效果；调度器列出同阶段主责和协作技能，workspace 按阶段负责版本、源清单或交付路径。
+规格明确每种输入组合对应的功能、波形与输出效果；调度器列出同阶段主责和协作技能，workspace 按阶段负责版本、源清单或交付路径。
 
 总技能统筹规格讨论、WaveDrom、独立 Python 模型、golden、RTL 生成或编辑、排版、审查与逐周期对拍。规格矛盾退回用户讨论并重新确认；简单修改和专项检查保留轻量路径。见[调度说明](skills/readable-verilog-generator/references/dispatch.md)和[逐信号规格模板说明及波形示例](skills/readable-verilog-spec/references/contract.md)。完整规格验收使用本机 WaveDrom CLI 渲染 SVG。
 
 ## 安装
 
-克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/verilog-suite-v3.0.0.zip)，在根目录运行对应命令，按提示选择平台。
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/verilog-suite-v3.0.1.zip)，在根目录运行对应命令，按提示选择平台。
 
 - Windows：`.\install.bat` 或 `.\install.ps1`
 - Linux / macOS（Bash 4.2+）：`bash install.sh`
@@ -95,10 +97,10 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness 插件
 
-下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.0/dsh-readable-verilog-3.0.0.tgz)，在下载目录运行：
+下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/dsh-readable-verilog-3.0.1.tgz)，在下载目录运行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.0.1.tgz
 ```
 
 ## 需要准备什么
@@ -154,12 +156,12 @@ dsh plugin --profile web add ./dsh-readable-verilog-3.0.0.tgz
 
 ## 最终得到什么
 
-根据任务不同，交付结果可以包括：
+新模块设计默认先确认 spec，最终交付规格书、RTL、验证结果和代码设计手册；单次审查或排版按专项范围交付。
 
 ![Verilog 任务完成后得到的结果](assets/readme/rule-rendering-cn.png)
 
 - 可读的 Verilog-2001 源文件（`.v`）；
-- 正式规格说明（`spec/spec.md`）；
+- 正式规格书（`spec/spec.md`）和逐源码设计手册（发布目录下的 `manual.md`），两册均附 DOC 和 PDF；
 - WaveDrom 行为文件（`.json` 和渲染后的 `.svg`）；
 - 按需生成或更新的 testbench；
 - 只包含实际运行检查结果的审查、修复、静态检查、仿真或工具报告；
@@ -226,7 +228,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.0.0},
+  version      = {3.0.1},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

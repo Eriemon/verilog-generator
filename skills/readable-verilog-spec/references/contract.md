@@ -30,7 +30,7 @@
 
 [完整的可执行规格 JSON](capture-spec.json) 包含三个独立可重放场景。
 
-配套[规格 Markdown](../examples/capture-spec.md)、[规格 PDF](../examples/capture-spec.pdf)和[规格 DOC](../examples/capture-spec.doc)展示三组逐拍输入、验收点、对应功能及真实波形。
+capture 寄存器教学示例的[规格 Markdown](../examples/capture-spec.md)、[规格 PDF](../examples/capture-spec.pdf)和[规格 DOC](../examples/capture-spec.doc)展示三组逐拍输入、验收点、对应功能及真实波形。README 演示工程的实际交付见 [I²S 主发送器规格 PDF](../examples/i2s-tx/spec.pdf)。
 
 每张图在 `feature` 里命名可观察功能，`initial_state` 给出初态，`input_condition` 解释为何选这些输入，`effect` 指出采样点上的预期结果及其原因。可用 `model_case` 绑定同一功能的逐拍模型测试。下表的三组输入分别区分保持、连续覆盖和复位优先，不能用同一张泛化的正常波形替代。
 

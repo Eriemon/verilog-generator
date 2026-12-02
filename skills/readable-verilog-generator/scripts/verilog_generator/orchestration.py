@@ -71,7 +71,7 @@ def host_handoff(objective, observation, finished=False):
 def attach_plan(result, task, observation):
     stages = [
         ("workspace", "工作区目录与源文件归属明确"),
-        ("spec", "实现目标、代码注释语言、接口、行为和波形已由用户确认"),
+        ("spec", "已生成 spec 讨论稿，用户已确认本版实现目标、注释语言、接口、行为和波形"),
         ("model", "独立模型通过场景并产生同版 golden"),
         ("generate", "交付目标涉及的 RTL 已编写或由 edit 修复"),
         ("format", "排版差异已处理或已说明保留原因"),
@@ -79,7 +79,7 @@ def attach_plan(result, task, observation):
         ("verify", "实际 TB 逐拍对齐 golden，生成验证记录"),
     ]
     if not task["design_only"]:
-        stages.append(("manual", "规格与逐源码手册已出版并有交付回执"))
+        stages.append(("manual", "已出版正式规格书（spec）和基于最终源码的代码设计手册（manual），两册均有 MD、DOC、PDF，交付回执为 reports/delivery.json"))
     terminal = "design_verified" if task["design_only"] else "complete"
     finished = result["passed"] and result["status"] == terminal
     # A debug or edit handoff changes the owner without advancing the design phase.

@@ -210,6 +210,18 @@ class DesignDispatch(unittest.TestCase):
                           'for(i=0;i<2;i=i+1) begin a=i; #1; '
                           '$display("RVG_TRACE {\\"case\\":\\"switch\\",\\"cycle\\":%0d,\\"outputs\\":{\\"y\\":%0d}}",i,y);'
                           'end $finish; end endmodule')
+            # A plain design request must enter publication after the real TB passes.
+            host = {"goal": {"status": "active", "objective": frozen["task"]["objective"]}}
+            default = dispatch(root, sources=[rtl], bench=[tb], top="witness", host_observation=host)
+            self.assertEqual(default["plan"]["terminal_status"], "complete")
+            self.assertEqual(default["plan"]["stages"][1]["skill"], "readable-verilog-spec")
+            self.assertEqual(default["plan"]["stages"][-1]["skill"], "readable-verilog-manual")
+            self.assertEqual(default["next_skill"], "readable-verilog-manual")
+            self.assertEqual(default["status"], "write_manuals")
+            self.assertTrue(default["design_verified"])
+            self.assertFalse(default["passed"])
+            self.assertEqual(default["host_goal"]["action"], "continue")
+            self.assertFalse((root / "reports/delivery.json").exists())
             design = dispatch(root, sources=[rtl], bench=[tb], top="witness", design_only=True)
             self.assertTrue(design["passed"])
             self.assertEqual(design["status"], "design_verified")

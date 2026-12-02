@@ -6,7 +6,7 @@
 
 `next_skill` 保留主责入口，`active_skills` 同时给出各技能的 lead/support 角色及当前具体任务。例如规格讨论时 spec 主责、workspace 管版本与波形路径、model 检查场景可判定性；生成阶段 generate 写 RTL、verify 准备独立激励、workspace 管源位置；出版阶段 manual 主责、spec 与 verify 分别核对功能和验证证据、workspace 查文档镜像。这是允许协作的分工，执行进度取实际回执。确认规格、冻结 golden 和验证最终源码的先后关系保留。
 
-使用套件解释器，以 `python -m verilog_generator dispatch --work-dir <工程根>` 推进。新工程自动初始化固定目录。输入为 `docs/spec/spec.json` 与 `model/model.py`；设计、IP 和 TB 文件通过参数提供，支持多个源文件与 `-I`。旧工程根的 spec.json/model.py 可继续使用。只需 RTL 与验证时传 `--design-only`；`design_verified` 退出 0。完整任务先管理工作区，再确认规格、建模、生成或编辑、排版、审查、验证，最后编写和出版手册。
+使用套件解释器，以 `python -m verilog_generator dispatch --work-dir <工程根>` 推进。新工程自动初始化固定目录。输入为 `docs/spec/spec.json` 与 `model/model.py`；设计、IP 和 TB 文件通过参数提供，支持多个源文件与 `-I`。旧工程根的 spec.json/model.py 可继续使用。新设计默认先确认 spec，验证后出版规格书和最终源码设计手册。仅当用户明确要求省略最终文档时传 `--design-only`；`design_verified` 退出 0。完整任务先管理工作区，再确认规格、建模、生成或编辑、排版、审查、验证，最后编写和出版手册。
 
 | status | 下一步 |
 | --- | --- |
@@ -41,4 +41,4 @@ Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真�
 
 首轮由规格主责确认实现目标。已知目标可用 `init-spec --target fpga|asic|simulation --module <名字> --out <规格路径>` 建草稿。dispatch 从工程规格读取并返回 implementation_target。旧规格缺少 kind 时保留原文件，待补全后再展示确认。更换目标或器件会改变规格摘要，触发新一轮确认。
 
-任务目标用 --goal 登记为可验收的具体交付，工程根的标准产物为 reports/workflow/task.json 和 last-run.json（旧布局用 .readable-verilog）。前者保留目标、交付范围和首次指定的协议，后者给出阶段、当前分派及宿主动作。续跑省略这些参数即可复用；明确扩展交付范围可传 --with-manuals。省略全部源清单和仿真选项时复用上次明确传入的一整组调用，重新检查文件归属。传入新清单或仿真选项时按整组替换。变更目标后重新展示规格并确认，模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
+任务目标用 --goal 登记为可验收的具体交付，工程根的标准产物为 reports/workflow/task.json 和 last-run.json（旧布局用 .readable-verilog）。前者保留目标、交付范围和首次指定的协议，后者给出阶段、当前分派及宿主动作。续跑省略这些参数即可复用；已选择 design-only 的任务恢复完整交付时传 --with-manuals。新设计无需此参数。省略全部源清单和仿真选项时复用上次明确传入的一整组调用，重新检查文件归属。传入新清单或仿真选项时按整组替换。变更目标后重新展示规格并确认，模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
