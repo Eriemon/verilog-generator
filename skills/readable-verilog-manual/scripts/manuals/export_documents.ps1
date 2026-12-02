@@ -1,6 +1,7 @@
 [CmdletBinding(DefaultParameterSetName='Export')]
 param(
     [Parameter(Mandatory, ParameterSetName='Export')][string]$Directory,
+    [Parameter(ParameterSetName='Export', DontShow)][guid]$WordWorkerId,
     [Parameter(Mandatory, ParameterSetName='Check')][switch]$CheckWordFolders,
     [Parameter(Mandatory, ParameterSetName='Dependencies')][switch]$CheckDependencies,
     [Parameter(ParameterSetName='Dependencies')][Parameter(ParameterSetName='Export')][ValidateSet('Auto','Word','LibreOffice')]
@@ -80,11 +81,42 @@ if ($CheckDependencies) {
     return
 }
 $root = (Resolve-Path -LiteralPath $Directory).Path
+if ($IsWindows -and $Backend -ne 'LibreOffice' -and -not $PSBoundParameters.ContainsKey('WordWorkerId')) {
+    # COM activation can block before Word exposes DisplayAlerts. Bound startup only;
+    # large documents may take longer once the worker starts rendering.
+    $id = [guid]::NewGuid()
+    $ready = Join-Path $root ".render-$id"
+    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
+    $start.UseShellExecute = $false
+    foreach ($arg in @('-NoProfile','-NonInteractive','-File',$PSCommandPath,'-Directory',$root,
+                       '-Backend',$Backend,'-WordWorkerId',$id.ToString())) { $start.ArgumentList.Add($arg) }
+    $worker = [Diagnostics.Process]::Start($start)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        while (-not $worker.WaitForExit(200)) {
+            if ([IO.Directory]::Exists($ready)) { $worker.WaitForExit(); break }
+            if ($clock.Elapsed.TotalSeconds -ge 45) {
+                $worker.Kill()
+                $worker.WaitForExit()
+                $message = 'Word startup timed out after 45 seconds. Check the desktop for a Word work-file dialog and run -CheckWordFolders in this same session.'
+                if ($Backend -eq 'Auto' -and $office) {
+                    Write-Warning "$message Retrying with LibreOffice Writer."
+                    & $PSCommandPath -Directory $root -Backend LibreOffice
+                    return
+                }
+                throw $message
+            }
+        }
+        if ($worker.ExitCode -ne 0) { throw "Document export worker exited with code $($worker.ExitCode). See the diagnostic above." }
+    } finally { $worker.Dispose() }
+    return
+}
 $inputs = @(Get-ChildItem -LiteralPath $root -Recurse -Filter '*.md' -File | Where-Object {
     -not [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/').StartsWith('media/')
 })
-$render = Join-Path $root ('.render-' + [guid]::NewGuid())
-[IO.Directory]::CreateDirectory($render) | Out-Null
+if (-not $PSBoundParameters.ContainsKey('WordWorkerId')) { $WordWorkerId = [guid]::NewGuid() }
+$render = Join-Path $root ".render-$WordWorkerId"
+$ownsRender = $false
 $word = $null
 $html = $null
 $savedTemp = $env:TEMP
@@ -110,6 +142,8 @@ try {
     } elseif (-not $office) {
         throw '文档导出需要可用的 Microsoft Word 或 LibreOffice Writer；请检查所选后端'
     }
+    New-Item -ItemType Directory -Path $render -ErrorAction Stop | Out-Null
+    $ownsRender = $true
     foreach ($entry in $inputs) {
         $body = & $convert ([IO.File]::ReadAllText($entry.FullName))
         if ($body -match '(?i)<(?:script|iframe|object|embed|link|base|form)\b') { throw "手册中含有活动 HTML 元素: $($entry.Name)" }
@@ -233,7 +267,7 @@ try {
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
         } catch { $cleanupErrors += $_.Exception.Message }
     }
-    if ([IO.Path]::GetDirectoryName($render) -eq $root -and [IO.Path]::GetFileName($render).StartsWith('.render-')) {
+    if ($ownsRender -and [IO.Path]::GetDirectoryName($render) -eq $root -and [IO.Path]::GetFileName($render).StartsWith('.render-')) {
         try { Remove-Item -LiteralPath $render -Recurse -Force } catch { $cleanupErrors += $_.Exception.Message }
     }
     if ($cleanupErrors) {

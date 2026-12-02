@@ -18,6 +18,19 @@ class ToolResults(unittest.TestCase):
                     result = verify([rtl], "witness", [], True, 10, "DONE", "BAD")
                     self.assertEqual(result["stages"][-1]["returncode"], 0)
                     self.assertEqual(result["passed"], passed, result)
+                    self.assertEqual(result["functional_verdict"], "pass" if passed else "fail")
+
+    def test_process_exit_without_markers_is_not_a_functional_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tb = Path(tmp, "tb.v")
+            tb.write_text('module tb; initial begin $display("TEST_FAIL mismatch"); $finish; end endmodule')
+            for run in (False, True):
+                result = verify([tb], "tb", [], run, 10)
+                self.assertTrue(result["passed"])
+                self.assertEqual(result["functional_verdict"], "not_checked")
+            checked = verify([tb], "tb", [], True, 10, "TEST_PASS", "TEST_FAIL")
+            self.assertFalse(checked["passed"])
+            self.assertEqual(checked["functional_verdict"], "fail")
 
     def test_clocked_capture(self):
         with tempfile.TemporaryDirectory() as work:

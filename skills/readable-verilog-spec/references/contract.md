@@ -46,3 +46,7 @@ capture 寄存器教学示例的[规格 Markdown](../examples/capture-spec.md)�
 工程顶层填写 implementation_target。例如通用寄存器可选 {"kind":"fpga"} 并使用推断。指定器件时可写 {"kind":"fpga","vendor":"AMD","family":"Artix-7","part":"xc7a35tcsg324-1","tool":"Vivado 2024.1"}。ASIC 和纯仿真分别选 asic、simulation。模块 implementation 中记录所用工艺宏、器件专用资源或仿真模型。
 
 注释语言是工程级字段。例如 `"comment_language": "English"`。自定义语言填写具体名称或约定，如 `"comment_language":"日本語"`。在规格讨论时按需将预计使用的分区译名填入工程顶层 region_titles，如 `{"输出信号连线":"出力接続"}`，并在格式化时传入该规格。中文及英文有内置标准标题。用户自定的功能标题由作者按所选语言填写。
+
+可选的工程顶层 model_dependencies 是供 golden 缓存使用的完整文件清单，路径相对 model.py 所在目录。动态或不能穷举时不填，模型仍可运行。
+
+标量保持与真实脉冲：逐拍数据 0、1、1、0、0、1、1、0 编为 `01.0.1.0`；`010` 的单拍高脉冲保留两条沿。显式 WaveJSON 也按标量保持规则规范化，分组、节点和间隔符保留。需要展示拍内毛刺时，按足够细的时间分辨率明确画出两个沿。时钟轨迹用 p/n 等时钟符号，总线每个数据标签占用自己的数据槽。[WaveDrom 时序语法](https://wavedrom.com/tutorial.html)

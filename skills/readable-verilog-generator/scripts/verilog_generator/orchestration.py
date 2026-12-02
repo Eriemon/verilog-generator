@@ -1,5 +1,7 @@
 """Keep the delivery objective, stage ownership and host Goal handoff explicit."""
 import json
+from pathlib import Path
+import sys
 
 
 def task_contract(previous, spec, goal, design_only, protocols):
@@ -68,6 +70,57 @@ def host_handoff(objective, observation, finished=False):
     return {**binding, "action": action, "objective": objective}
 
 
+def next_action(result, task):
+    status = result["status"]
+    root = result.get("workspace_check", result.get("layout", {})).get("root")
+    cli = [sys.executable, "-B", "-m", "verilog_generator"]
+    if status == "draft":
+        spec = Path(result["path"])
+        if not spec.exists():
+            fields = [{"name": "module", "source": "derive_or_ask"},
+                      {"name": "target", "choices": list(result["choices"])},
+                      {"name": "comment_language", "choices": ["Chinese", "English", "custom"],
+                       "default": "Chinese", "custom": "填写具体语言名称"}]
+            if not task["objective"]:
+                fields.insert(0, {"name": "goal", "source": "derive_or_ask"})
+            return {"kind": "prepare_spec", "path": str(spec), "fields": fields,
+                    "argv_template": [*cli, "init-spec", "--module", "<module>", "--target", "<target>",
+                                      "--comment-language", "<comment_language>", "--out", str(spec)]}
+        return {"kind": "edit_spec", "path": str(spec), "instruction": "按 draft_issues 和 problem 修改现有规格；仅汇总尚无依据的设计选择询问用户。"}
+    if status == "await_confirmation":
+        return {"kind": "ask_user", "documents": result["documents"], "question": result["question"],
+                "argv_after_approval": [*cli, "dispatch", "--work-dir", root, "--confirm", result["revision"]]}
+    if status in ("resolve_goal_conflict", "await_user_resume"):
+        return {"kind": "wait_for_user", "reason": status}
+    if result["next_skill"] is None:
+        return {"kind": "deliver", "evidence": "reports/delivery.json" if status == "complete" else "reports/verification.json"}
+    action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
+    if result.get("path"):
+        action["path"] = result["path"]
+    if root:
+        resume = [*cli, "dispatch", "--work-dir", root]
+        if status in ("write_rtl", "select_sources", "write_testbench"):
+            inputs = task.get("inputs", {})
+            for flag, key in (("--source", "sources"), ("--testbench", "bench"), ("-I", "includes")):
+                for path in inputs.get(key, []):
+                    resume.extend([flag, path])
+            for flag, key in (("--top", "top"), ("--keep-layout", "keep_layout"),
+                              ("--pass-marker", "pass_marker"), ("--fail-marker", "fail_marker")):
+                if inputs.get(key):
+                    resume.extend([flag, inputs[key]])
+            if not inputs.get("sources"):
+                resume.extend(["--source", "<rtl_file>"])
+            if status == "write_testbench":
+                if not inputs.get("bench"):
+                    resume.extend(["--testbench", "<tb_file>"])
+                if not inputs.get("top"):
+                    resume.extend(["--top", "<tb_top>"])
+            action["resume_argv_template"] = resume
+        else:
+            action["resume_after_work"] = resume
+    return action
+
+
 def attach_plan(result, task, observation):
     stages = [
         ("workspace", "工作区目录与源文件归属明确"),
@@ -88,9 +141,11 @@ def attach_plan(result, task, observation):
         current = "generate"
     if current == "debug":
         current = "verify" if "simulation" in result or result["status"] == "diagnose_mismatch" else "review"
+    result["next_action"] = next_action(result, task)
     result["task"] = task
-    result["plan"] = {"stages": [{"skill": "readable-verilog-" + skill, "done_when": outcome}
-                                 for skill, outcome in stages],
+    result["plan"] = {"stages": [{"order": order, "skill": "readable-verilog-" + skill, "done_when": outcome}
+                                 for order, (skill, outcome) in enumerate(stages, 1)],
+                      "current_order": next((i for i, (stage, _) in enumerate(stages, 1) if stage == current), None),
                       "current_stage": current, "current_skill": result["next_skill"], "terminal_status": terminal}
     result["host_goal"] = host_handoff(task["objective"], observation, finished)
     return result

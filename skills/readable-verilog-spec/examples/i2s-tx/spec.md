@@ -165,12 +165,12 @@ i2s_tx 是标准 I2S（Inter-IC Sound）主发送端：从 i_clk 分频产生 BC
 
 <div align="center">
 
-![left_word](<media/b317ced34876c6c5-left_word.svg>)
+![left_word](<media/8fd8b118714bb50a-left_word.svg>)
 
 </div>
 
 
-[WaveJSON](<media/9d3f275ca6017f9e-left_word.json>)
+[WaveJSON](<media/6da0282d85fd6246-left_word.json>)
 
 
 ```text
@@ -204,12 +204,12 @@ SD      R0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
 
 <div align="center">
 
-![right_word](<media/dcc599a93bda445f-right_word.svg>)
+![right_word](<media/f43aedde157e3f38-right_word.svg>)
 
 </div>
 
 
-[WaveJSON](<media/25c867cf25539a8c-right_word.json>)
+[WaveJSON](<media/ff9c396a6106b43b-right_word.json>)
 
 
 ```text
@@ -231,12 +231,12 @@ SD       0    0    0  R15  R14  R13  R12  R11  R10   R9
 
 <div align="center">
 
-![bclk_phase](<media/0f9a46c111d649d2-bclk_phase.svg>)
+![bclk_phase](<media/217697abfaab4550-bclk_phase.svg>)
 
 </div>
 
 
-[WaveJSON](<media/61b7eac019067310-bclk_phase.json>)
+[WaveJSON](<media/a72f2f29db0a9c7a-bclk_phase.json>)
 
 
 ```text

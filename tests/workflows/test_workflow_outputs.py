@@ -1,14 +1,52 @@
 """从新编写的规格、参考向量与自检输入验证正式输出。"""
 import json
+import shutil
+from xml.etree import ElementTree
 from pathlib import Path
 import tempfile
 import unittest
 
 from verilog_generator.workflows.full import deliver
-from verilog_generator.specs.specification import load_spec, write_specs
+from verilog_generator.specs.specification import diagram_wave, load_spec, wave_from_samples, write_specs, write_wave
 
 
 class FullWorkflow(unittest.TestCase):
+    def test_scalar_holds_keep_sample_times_and_real_pulses(self):
+        original = {"signal": [["I2S", {"name": "ws", "wave": "00.|00", "node": "a....b", "phase": 0.5},
+                                {"name": "sd", "wave": "0010110", "period": 2}],
+                               {"name": "clk", "wave": "pPnN"}, {"name": "data", "wave": "==xxzz", "data": ["0", "0"]}],
+                    "edge": ["a~>b"]}
+        snapshot = json.dumps(original)
+        wave = diagram_wave({"id": "timing", "wavejson": original}, [])
+        group = wave["signal"][0]
+        self.assertEqual(group[1], {**original["signal"][0][1], "wave": "0..|.."})
+        self.assertEqual(group[2], {**original["signal"][0][2], "wave": "0.101.0"})
+        self.assertEqual(wave["signal"][1:], original["signal"][1:])
+        self.assertEqual(wave["edge"], original["edge"])
+        self.assertEqual(json.dumps(original), snapshot)
+        samples = [{"ws": v} for v in [0, "0", 1, "1", 0]]
+        self.assertEqual(wave_from_samples(samples, [{"name": "ws", "width": 1}])["signal"][0]["wave"], "0.1.0")
+
+    @unittest.skipUnless(shutil.which("wavedrom"), "需要实际 WaveDrom CLI")
+    def test_i2s_svg_draws_flat_holds_and_preserves_edges(self):
+        lanes = {"bclk": "01100110", "ws": "00000000", "sd": "11100000", "pulse": "00100"}
+        diagram = {"id": "bclk_phase", "wavejson": {"signal": [{"name": k, "wave": v} for k, v in lanes.items()]}}
+        wave = diagram_wave(diagram, [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_wave(root, "i2s_tx", "bclk_phase", wave, [], [])
+            svg = ElementTree.parse(root / "i2s_tx/waveforms/bclk_phase.svg")
+            for i, (name, values) in enumerate(lanes.items()):
+                group = svg.find(f".//*[@id='wavelane_draw_{i}_0']")
+                self.assertIsNotNone(group, name)
+                segments = [use.get("{http://www.w3.org/1999/xlink}href", use.get("href")) for use in group]
+                self.assertNotIn("#0m0", segments)
+                self.assertNotIn("#1m1", segments)
+                self.assertEqual(segments.count("#0m1"), values.count("01"))
+                self.assertEqual(segments.count("#1m0"), values.count("10"))
+                if name == "ws":
+                    self.assertEqual(set(segments), {"#000"})
+
     def test_examples_link_input_combinations_to_visible_results(self):
         example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
         with tempfile.TemporaryDirectory() as tmp:

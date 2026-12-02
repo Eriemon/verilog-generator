@@ -31,3 +31,5 @@ dispatch 把 --goal 作为交付目标。交付开关是三态：未指定时沿
 init-spec 的 --comment-language 接受含空格的自定义语言。format --spec 读取同一工程的语言和 region_titles 配置，供预览、写回和区域检查共用。
 
 新任务省略两个交付范围开关即采用完整出版范围；--with-manuals 也可用于恢复此前显式缩减的任务。
+
+compact_report 在目标与交付范围相同的续跑中省去 plan.stages；完整报告文件和 --full-report 始终保留阶段清单。

@@ -37,3 +37,5 @@ FPGA 子技能携带器件族入口和三个资源参考页。打包时核对四
 独立技能包附带第三方 DSH 安装说明，插件归档由独立构建命令产生。
 
 main 根目录的 RELEASE_RECEIPT.json 含 scope=source。发布维护时运行 python tools/install_suite.py --write-source-receipt 更新；payload_files 与独立打包共用安装文件清单。源码收据按 LF 规范化指定文本文件后比对 SHA-256，二进制仍逐字节校验。额外开发文件不进入目标，新增或缺失的技能文件会使清单比对失败。独立 ZIP 使用原来的完整逐字节收据。
+
+workbuddy 是第五个平台，默认用户根 ~/.workbuddy；WorkBuddy Code CLI 可显式指定 .codebuddy 为平台根。标准发布包也携带市场及插件清单。

@@ -1,5 +1,7 @@
 # 转换 Markdown 为 Word DOC 与 PDF
 
+在 Windows 上，Word 和 Auto 导出由同一 PowerShell 安装下的子进程执行，继承当前权限。父进程为本次调用分配 GUID。子进程通过工作目录检查、启动 Word 并设置可见性及提示策略后，才创建对应的 `.render-<GUID>` 目录；Auto 选定 Writer 时也在同一位置标记就绪。父进程最多等待启动 45 秒，就绪后允许大文档继续转换。启动超时只结束本次 PowerShell 子进程，报错提醒检查 Word 的工作文件对话框和缓存权限。Auto 可转用已发现的 Writer。强制 Word 模式返回失败。
+
 安装器通过 `-CheckDependencies` 读取英文诊断。转换器不可用时列出检查过的 PowerShell 组件；缺少导出后端时指出所选后端及可用的安装方式。
 
 Windows 后端在 COM 激活前创建、写入并自动删除专用探针，覆盖 TEMP、TMP、系统临时目录、用户 InternetCache 和 Content.Word。仅在实际导出且缓存父目录可写时尝试创建缺失的 Content.Word。`-CheckWordFolders` 单独执行检查，不启动 Office，不补建目录。路径无效或不可写时报告路径和系统异常。

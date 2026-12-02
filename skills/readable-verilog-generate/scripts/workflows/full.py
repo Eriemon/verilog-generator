@@ -87,6 +87,7 @@ def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(
                 reference = reference.get("trace")
             if not isinstance(reference, list) or not reference:
                 raise ValueError("参考轨迹必须为非空 JSON 数组")
+            report["functional_verdict"] = "not_checked"
             report["review"] = review(sources, includes)
             report["passed"] = report["passed"] and report["review"]["passed"]
             if report["passed"]:
@@ -96,6 +97,8 @@ def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(
                 report["trace_matches"] = mismatch is None
                 report["first_mismatch"] = mismatch
                 report["passed"] = simulation["passed"] and report["trace_matches"]
+                if simulation["passed"]:
+                    report["functional_verdict"] = "pass" if report["trace_matches"] else "fail"
         (staging / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         staging.rename(out)
     return report

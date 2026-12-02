@@ -20,4 +20,4 @@ description: Locate Verilog simulation and synthesis faults from logs, waveforms
 
 - 从 `direct` 的赋值与条件，沿 `parents` 的子端口 → 父实参 → 父驱动反查；`upstream` 列中间依赖，`boundaries` 列顶层输入及未找到驱动的对象。核对参数覆盖、切片、宽度、符号、反相、未连接端口和跨域。
 - `location_only` 即使 passed=true 也只确认源码位置；`caller_context` 只确认实例关系。`ambiguous` 用波形实例路径消歧；`unresolved` 补日志或绑定。位选、条件及时序驱动需用失败拍筛选；宏、厂商 IP、网表改名或时序路径另需编译设置、映射或报告。
-- 报告“触发条件 → 直接代码 → 潜在父节点 → 判别证据”，附文件、行号、表达式及可排除候选的最小验证。定位期间只读；RTL 问题交 edit，TB/采样交 verify，模型交 model，规格冲突交 spec 重确认。[常见问题与定位依据](references/faults.md)
+- 报告“触发条件 → 直接代码 → 潜在父节点 → 判别证据”，附文件、行号、表达式及可排除候选的最小验证。定位期间只读；RTL 驱动错误交[编辑](../readable-verilog-edit/SKILL.md)修复，TB/采样错误交[验证](../readable-verilog-verify/SKILL.md)重放，期望轨迹错误交[模型](../readable-verilog-model/SKILL.md)重算，行为有歧义交[规格](../readable-verilog-spec/SKILL.md)重确认。[常见问题与定位依据](references/faults.md)

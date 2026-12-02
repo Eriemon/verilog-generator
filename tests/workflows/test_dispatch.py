@@ -54,6 +54,67 @@ class DesignDispatch(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "工程顶层"):
                 load_spec(p, check_contract=False)
 
+    def test_first_action_replays_into_path_specific_draft_feedback(self):
+        from verilog_generator.__main__ import compact_report
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = dispatch(root, goal="交付带自检的 I²S 发送器", protocols=["IIS"])
+            action = first["next_action"]
+            self.assertEqual(action["kind"], "prepare_spec")
+            self.assertEqual(action["fields"][-1]["choices"], ["Chinese", "English", "custom"])
+            values = {"<module>": "i2s_tx", "<target>": "fpga", "<comment_language>": "English"}
+            argv = [values.get(arg, arg) for arg in action["argv_template"]]
+            subprocess.run(argv, cwd=root, capture_output=True, check=True)
+            second = dispatch(root)
+            self.assertEqual(second["next_action"]["kind"], "edit_spec")
+            issues = {p: row["owner"] for row in second["draft_issues"] for p in row["paths"]}
+            self.assertEqual(issues["ports[0].width"], "user_if_unresolved")
+            self.assertEqual(issues["model_cases[0].checks[0].outputs"], "spec")
+            self.assertIn("stages", compact_report(first, "first.json")["plan"])
+            self.assertNotIn("stages", compact_report(second, "second.json")["plan"])
+            self.assertIn("stages", second["plan"])
+
+    @unittest.skipUnless(shutil.which("wavedrom"), "需要 WaveDrom CLI")
+    def test_golden_rechecks_file_inputs_and_preserves_history(self):
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        for declared in (True, False):
+            with self.subTest(declared=declared), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                doc = json.loads(example.read_bytes())
+                if declared:
+                    doc["model_dependencies"] = ["offset.txt"]
+                (root / "spec.json").write_text(json.dumps(doc))
+                model = root / "model.py"
+                model.write_text("import json,sys\nfrom pathlib import Path\n"
+                                 "delta=int(Path('offset.txt').read_text()); q=0; trace=[]\n"
+                                 "for row in json.load(sys.stdin)['case']['inputs']:\n"
+                                 " if row['reset']: q=0\n elif row['en']: q=row['d']\n"
+                                 " trace.append({'q': q+delta})\nprint(json.dumps(trace))")
+                dep = root / "offset.txt"
+                dep.write_text("0")
+                pending = dispatch(root)
+                ready = dispatch(root, confirm=pending["revision"])
+                golden = Path(ready["golden"])
+                baseline = golden.read_bytes()
+                if declared:
+                    with patch("verilog_generator.dispatch.run_model", side_effect=AssertionError("unexpected rerun")):
+                        self.assertEqual(dispatch(root)["golden"], str(golden))
+                dep.write_text("00")
+                same_behavior = dispatch(root)
+                self.assertEqual(same_behavior["status"], "write_rtl")
+                if declared:
+                    self.assertNotEqual(same_behavior["golden"], str(golden))
+                self.assertTrue(golden.is_file())
+                dep.write_text("1")
+                failure = dispatch(root)
+                self.assertEqual(failure["status"], "repair_model")
+                self.assertEqual(failure["evidence"]["cycle"], 0)
+                self.assertEqual(golden.read_bytes(), baseline)
+                if declared:
+                    dep.unlink()
+                    self.assertIn("offset.txt", dispatch(root)["problem"])
+
     def test_objective_resume_and_host_goal_handoff(self):
         objective = "交付可回环验证的 SPI 接收器和自检仿真"
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,6 +124,8 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(first["host_goal"], {"action": "create_goal", "objective": objective})
             self.assertEqual(first["plan"]["terminal_status"], "design_verified")
             self.assertEqual(first["plan"]["stages"][-1]["skill"], "readable-verilog-verify")
+            self.assertEqual([stage["order"] for stage in first["plan"]["stages"]], list(range(1, 8)))
+            self.assertEqual(first["plan"]["current_order"], 2)
             stored = root / "reports/workflow/task.json"
             initial = stored.read_bytes()
             for host in [{"status": "active", "threadId": "case"}, {"phase": "active", "id": "goal", "revision": 2}]:
@@ -89,6 +152,21 @@ class DesignDispatch(unittest.TestCase):
                                  env=dict(os.environ, PYTHONIOENCODING="cp1252"))
             self.assertEqual(run.returncode, 1, run.stderr)
             self.assertEqual(json.loads(run.stdout)["host_goal"]["action"], "continue")
+
+    def test_collaboration_returns_owned_artifacts_to_the_lead(self):
+        from verilog_generator.dispatch import assign_skills
+        first = assign_skills({"status": "draft", "next_skill": "readable-verilog-spec"})
+        self.assertNotIn("readable-verilog-model", [row["skill"] for row in first["active_skills"]])
+        result = assign_skills({"status": "write_rtl", "next_skill": "readable-verilog-generate",
+                                "implementation_target": {"kind": "fpga"}, "bus_contracts": {"selected": ["SPI"]}})
+        main = Path(__file__).resolve().parents[2] / "skills/readable-verilog-generator"
+        lead, *support = result["active_skills"]
+        self.assertEqual({s["skill"] for s in support}, {"readable-verilog-workspace", "readable-verilog-verify",
+                                                        "readable-verilog-fpga", "readable-verilog-bus"})
+        for row in support:
+            self.assertTrue((main / row["entry"]).is_file())
+            self.assertTrue(row["when"] and row["task"])
+            self.assertEqual(row["handoff_to"], lead["skill"])
 
     def test_target_discussion_and_parallel_fpga_bus_routing(self):
         with tempfile.TemporaryDirectory() as tmp:

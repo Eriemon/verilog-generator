@@ -1,0 +1,10 @@
+{
+  "name": "readable-verilog",
+  "version": "3.1.0",
+  "description": "RTL design, simulation, debugging and documentation skills",
+  "author": {
+    "name": "Eriemon"
+  },
+  "license": "Apache-2.0",
+  "skills": "./"
+}

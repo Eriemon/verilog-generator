@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.0.1" src="https://img.shields.io/badge/version-v3.0.1-8ce85d">
+  <img alt="VERSION v3.1.0" src="https://img.shields.io/badge/version-v3.1.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -32,7 +32,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 演示展示了 16 位立体声 I²S 主发送器的帧时序、RTL 生成和 498 拍对拍验证，最后列出规格 PDF 和实现手册 PDF。
 
-演示工程的正式规格：[I²S 发送器规格书（PDF）](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown 与波形](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
+演示工程的规格书（按原采样值修正波形保持段）：[I²S 发送器规格书（PDF）](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown 与波形](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
 
 ![在 DeepSeek Harness 中安装技能、确认 I²S 时序、生成 RTL、逐拍验证并交付 PDF](assets/readme/i2s-harness-session.gif)
 
@@ -70,7 +70,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 安装
 
-克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/verilog-suite-v3.0.1.zip)，在根目录运行对应命令，按提示选择平台。
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/verilog-suite-v3.1.0.zip)，在根目录运行对应命令，按提示选择平台。
 
 - Windows：`.\install.bat` 或 `.\install.ps1`
 - Linux / macOS（Bash 4.2+）：`bash install.sh`
@@ -95,12 +95,14 @@ install.bat -Platform codex -Json
 
 </details>
 
+WorkBuddy 桌面版可在安装菜单选择 `workbuddy`，或运行 `.\install.bat -Platform workbuddy`。开放平台「发布技能」上传 [workbuddy-readable-verilog-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-readable-verilog-3.1.0.zip)；客户端市场安装用 [workbuddy-marketplace-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-marketplace-3.1.0.zip)。[WorkBuddy 插件安装](docs/plugins/workbuddy.md)
+
 ### DeepSeek Harness 插件
 
-下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/dsh-readable-verilog-3.0.1.tgz)，在下载目录运行：
+下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/dsh-readable-verilog-3.1.0.tgz)，在下载目录运行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.0.1.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz
 ```
 
 ## 需要准备什么
@@ -228,7 +230,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.0.1},
+  version      = {3.1.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

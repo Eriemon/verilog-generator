@@ -17,3 +17,5 @@ probe_python 为每个失败依赖输出锁定名称和版本，并继续检查�
 probe_python 返回子进程结果。配置流程使用 returncode；一键自检捕获目标解释器的诊断，直接复用同一套依赖与绑定检查。
 
 DSH npm 套件在包含 cordis.patch.yml 的包根携带 assets/offline/windows-x64-cp311/wheelhouse。匹配 Windows x64 CPython 3.11 时自动使用该位置，显式 --wheelhouse 优先。
+
+WorkBuddy 轻量包不附 wheel；可用 --wheelhouse 明确指定标准套件的离线目录。如果管理员另外在插件根部署了 Windows CPython 3.11 wheelhouse，则按相同平台条件自动发现。

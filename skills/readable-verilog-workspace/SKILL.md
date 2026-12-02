@@ -11,6 +11,8 @@ description: Initialize and inspect the fixed RTL project layout, place design i
 2. 核对源码归属及手册路径，报告冲突的原位置和建议位置，由项目负责人决定迁移。旧工程支持根目录的 `spec.json`、`model.py`；新旧入口并存时先澄清。
 3. 每份自维护代码对应 `docs/<完整源码相对路径>.md`，如 `tools/build.tcl → docs/tools/build.tcl.md`。外部库记录版本与接口；生成缓存排除在源码清单外。
 
+- 新工程布局就绪，把规格路径交[规格](../readable-verilog-spec/SKILL.md)起草接口。已有工程返回源清单或冲突路径给[总调度器](../readable-verilog-generator/SKILL.md)，按当前阶段继续；单独整理目录时交付检查结果即可。
+
 ## 目录归属
 
 | 目录 | 内容 |

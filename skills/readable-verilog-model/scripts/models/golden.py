@@ -42,9 +42,29 @@ def cases_for(spec):
     return doc, cases, outputs
 
 
+def dependency_hashes(document, model):
+    """Only a declared, complete set of deterministic file inputs permits cache reuse."""
+    if "model_dependencies" not in document:
+        return None
+    entries = document["model_dependencies"]
+    if not isinstance(entries, list):
+        raise ValueError("model_dependencies 须列出相对模型目录的输入文件；独立模型填 []")
+    root = Path(model).resolve().parent
+    hashes = {}
+    for name in entries:
+        if not isinstance(name, str) or not name.strip() or Path(name).anchor:
+            raise ValueError(f"无效模型依赖路径: {name!r}")
+        path = (root / name).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError(f"缺少模型目录内的依赖文件: {name}")
+        hashes[path.relative_to(root).as_posix()] = digest(path)
+    return hashes
+
+
 def run_model(spec, model, timeout=60):
     spec_hash, model_hash = digest(spec), digest(model)
     doc, cases, outputs = cases_for(spec)
+    dependencies = dependency_hashes(doc, model)
     contract = {k: v for k, v in doc.items() if k != "model_cases"}
     trace = []
     for case in cases:
@@ -71,9 +91,9 @@ def run_model(spec, model, timeout=60):
                 if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
                     return {"passed": False, "case": label, "cycle": check["cycle"], "port": pin,
                             "expected": expected, "actual": actual}
-    if (spec_hash, model_hash) != (digest(spec), digest(model)):
+    if (spec_hash, model_hash, dependencies) != (digest(spec), digest(model), dependency_hashes(doc, model)):
         raise ValueError("运行期间规格或模型已变更，请重跑")
-    return {"passed": True, "spec_sha256": spec_hash, "model_sha256": model_hash, "trace": trace}
+    return {"passed": True, "spec_sha256": spec_hash, "model_sha256": model_hash, "model_dependencies": dependencies, "trace": trace}
 
 
 if __name__ == "__main__":

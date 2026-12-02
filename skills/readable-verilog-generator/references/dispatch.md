@@ -27,7 +27,7 @@
 | export_manuals | manual 处理资源链接、Word/LibreOffice 或导出失败，保留原有交付，修复后重跑。 |
 | complete | 汇报验证证据、逐源码说明及最终 spec/manual 的 PDF、DOC、Markdown 和回执路径。 |
 
-任何阶段发现规格矛盾，都可执行 `dispatch --work-dir <目录> --reopen "场景、拍号、两个可能结果"`。调度器撤销当前确认；同版无法继续验收，必须修订 spec 并重新确认。模型主动报告规格问题时自动走同一路径。规格及模型版本来自文件内容摘要。标准工作区的 docs/spec/revisions/、reports/workflow/ 和 model/golden/ 分别保存讨论稿、确认/调度记录及 golden；旧工程沿用 .readable-verilog/；同一模型和同一规格可复用已校验文件。中断时仅在确认无调度进程后清理遗留的 `.dispatch-lock`。
+任何阶段发现规格矛盾，都可执行 `dispatch --work-dir <目录> --reopen "场景、拍号、两个可能结果"`。调度器撤销当前确认；同版无法继续验收，必须修订 spec 并重新确认。模型主动报告规格问题时自动走同一路径。规格及模型版本来自文件内容摘要。标准工作区的 docs/spec/revisions/、reports/workflow/ 和 model/golden/ 分别保存讨论稿、确认/调度记录及 golden；旧工程沿用 .readable-verilog/；仅在规格、模型及完整声明的依赖均未变时复用已校验 golden。中断时仅在确认无调度进程后清理遗留的 `.dispatch-lock`。
 
 Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真，调度器校验验证回执摘要、规格、模型 golden、源文件内容与顺序、顶层和自检标记，一致时直接处理手册。含外部依赖或旧回执无法证明一致时重新验证。默认 CLI 返回摘要和完整报告路径；需要完整 JSON 时传 `--full-report`。
 
@@ -42,3 +42,7 @@ Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真�
 首轮由规格主责确认实现目标。已知目标可用 `init-spec --target fpga|asic|simulation --module <名字> --out <规格路径>` 建草稿。dispatch 从工程规格读取并返回 implementation_target。旧规格缺少 kind 时保留原文件，待补全后再展示确认。更换目标或器件会改变规格摘要，触发新一轮确认。
 
 任务目标用 --goal 登记为可验收的具体交付，工程根的标准产物为 reports/workflow/task.json 和 last-run.json（旧布局用 .readable-verilog）。前者保留目标、交付范围和首次指定的协议，后者给出阶段、当前分派及宿主动作。续跑省略这些参数即可复用；已选择 design-only 的任务恢复完整交付时传 --with-manuals。新设计无需此参数。省略全部源清单和仿真选项时复用上次明确传入的一整组调用，重新检查文件归属。传入新清单或仿真选项时按整组替换。变更目标后重新展示规格并确认，模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
+
+首次及交付范围变化时，CLI 摘要含完整 stages；普通续跑只回传当前阶段与终点，完整清单保存在 last-run.json，也可传 --full-report。next_action 中 argv_template / resume_argv_template 需要填写真实模块、参数或文件；argv_after_approval 仅在用户确认后执行。草稿问题按 draft_issues 的字段路径修正，已有草稿原位更新。
+
+执行 next_skill 前按 entry 打开本套件对应 SKILL.md；同一阶段只做 when 已成立的协作任务，交回 handoff_to 汇总。例：generate 写实现时 verify 可从同版 spec/golden 写 TB，但实际编译须等源清单、排版和静态审查完成。

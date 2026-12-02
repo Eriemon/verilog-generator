@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.0.1" src="https://img.shields.io/badge/version-v3.0.1-8ce85d">
+  <img alt="VERSION v3.1.0" src="https://img.shields.io/badge/version-v3.1.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -32,7 +32,7 @@ Run `.\install.bat`, select `deepseek`, then enter this prompt in the `verilog` 
 
 The demo follows a 16-bit stereo I²S transmitter from frame timing and RTL generation through 498 cycles of verification to the specification and implementation manual.
 
-Demo specification (in Chinese): [I²S transmitter specification (PDF)](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown with waveforms](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
+Demo specification (in Chinese, with held levels redrawn from the original samples): [I²S transmitter specification (PDF)](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown with waveforms](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
 
 ![I²S transmitter design in DeepSeek Harness, from installation and timing waveforms to verified RTL and PDF delivery](assets/readme/i2s-harness-session.gif)
 
@@ -66,7 +66,7 @@ For a complete design, the main skill coordinates specification discussion, Wave
 
 ## Install
 
-Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/verilog-suite-v3.0.1.zip). Run the command for your system from the root directory and select a platform when prompted.
+Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/verilog-suite-v3.1.0.zip). Run the command for your system from the root directory and select a platform when prompted.
 
 - Windows: `.\install.bat` or `.\install.ps1`
 - Linux / macOS (Bash 4.2+): `bash install.sh`
@@ -91,12 +91,14 @@ install.bat -Platform codex -Json
 
 </details>
 
+For WorkBuddy Desktop, select `workbuddy` in the installer or run `.\install.bat -Platform workbuddy`. Upload [workbuddy-readable-verilog-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-readable-verilog-3.1.0.zip) on the Open Platform skill page, or use [workbuddy-marketplace-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-marketplace-3.1.0.zip) for a local plugin marketplace. [WorkBuddy plugin installation](docs/plugins/workbuddy.md)
+
 ### DeepSeek Harness plugin
 
-Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.0.1/dsh-readable-verilog-3.0.1.tgz) and run this command from the download directory:
+Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/dsh-readable-verilog-3.1.0.tgz) and run this command from the download directory:
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.0.1.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz
 ```
 
 ## Before you start
@@ -224,7 +226,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.0.1},
+  version      = {3.1.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

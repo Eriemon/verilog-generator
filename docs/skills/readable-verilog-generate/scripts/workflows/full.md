@@ -6,3 +6,5 @@ check_ports 从每个实际实例读出展开参数，用与规格相同的求�
 
 直接运行本技能的 full.py 可执行 run-workflow。交付检查和仿真分别调用审查及验证技能持有的实现。
 当前的 `check_ports` 按已展开模块核对端口名、顺序、方向、规格参数是否存在，以及固定或可求值参数表达式表示的位宽；`first_mismatch` 比较逐条 RVG_TRACE，返回首个失配索引、期望、实际与轨迹长度。旧 run-workflow 和总技能调度器共用两个函数。
+
+兼容流程独立记录 functional_verdict。完成真实仿真后按期望轨迹判定 pass/fail；静态阻断或仿真未正常执行时为 not_checked。

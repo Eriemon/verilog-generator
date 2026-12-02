@@ -206,12 +206,15 @@ def main(root=None):
         wheelhouse = args.wheelhouse
         if wheelhouse is None and any((skill / "wheelhouse").glob("*.whl")):
             wheelhouse = skill / "wheelhouse"
-        if wheelhouse is None and (skill.parents[1] / "cordis.patch.yml").is_file():
-            bundled = skill.parents[1] / "assets/offline/windows-x64-cp311/wheelhouse"
-            windows_cp311 = (sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11)
-                             and sysconfig.get_platform() == "win-amd64")
-            if windows_cp311 and bundled.is_dir():
-                wheelhouse = bundled
+        windows_cp311 = (sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11)
+                         and sysconfig.get_platform() == "win-amd64")
+        if wheelhouse is None and windows_cp311:
+            # A marketplace copies its source subtree; the DSH npm package retains the suite root.
+            for bundle, marker in ((skill.parent, ".codebuddy-plugin/plugin.json"), (skill.parents[1], "cordis.patch.yml")):
+                bundled = bundle / "assets/offline/windows-x64-cp311/wheelhouse"
+                if (bundle / marker).is_file() and bundled.is_dir():
+                    wheelhouse = bundled
+                    break
         python = configure(environment, args.icarus_prefix, wheelhouse, args.check)
         print(str(python) if args.check else f"> INFO: [Environment] Python={python}")
     except (OSError, ValueError, subprocess.SubprocessError) as error:

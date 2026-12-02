@@ -44,7 +44,10 @@ def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=Non
             return any(line.strip() == marker or line.strip().startswith(marker + " ") for line in lines)
         self_check = {"pass_seen": observed(pass_marker), "fail_seen": observed(fail_marker)}
         passed = passed and self_check["pass_seen"] and not self_check["fail_seen"]
-    return {"passed": passed, "self_check": self_check, "stages": results}
+    verdict = "not_checked"
+    if self_check is not None and (self_check["fail_seen"] or results[-1]["returncode"] == 0):
+        verdict = "pass" if passed else "fail"
+    return {"passed": passed, "functional_verdict": verdict, "self_check": self_check, "stages": results}
 
 
 if __name__ == "__main__":

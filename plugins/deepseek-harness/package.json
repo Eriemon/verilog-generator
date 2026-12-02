@@ -1,11 +1,11 @@
 {
   "name": "dsh-readable-verilog",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "Readable Verilog skill suite and session-aware RTL runtime lookup for DeepSeek Harness.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./index.js",
-  "files": ["index.js", "cordis.patch.yml", "skills", "assets/offline", "README.md", "LICENSE"],
+  "files": ["index.js", "cordis.patch.yml", "skills", "!skills/.codebuddy-plugin/**", "assets/offline", "README.md", "LICENSE"],
   "engines": {"dsh": "0.2.2-rc.5"},
   "peerDependencies": {
     "@deepseek-ai/dsh-skill-filesystem": "0.2.2-rc.5",

@@ -13,6 +13,24 @@ EXPORT = (Path(__file__).resolve().parents[2] /
 
 @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "需要 Windows 和 PowerShell 7")
 class WordWorkFolders(unittest.TestCase):
+    def test_blocked_word_activation_times_out_before_writing_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "export.ps1"
+            source = EXPORT.read_text(encoding="utf-8-sig")
+            activation = "New-Object -ComObject Word.Application"
+            self.assertEqual(source.count(activation), 1)
+            script.write_text(source.replace(activation, "Start-Sleep -Seconds 90"), encoding="utf-8")
+            (root / "spec.md").write_text("# Test", encoding="utf-8")
+            (root / "spec.doc").write_bytes(b"previous output")
+            run = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),
+                                  "-Directory", str(root), "-Backend", "Word"], capture_output=True, timeout=65)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn(b"Word startup timed out", run.stderr)
+            self.assertEqual((root / "spec.doc").read_bytes(), b"previous output")
+            self.assertFalse((root / "spec.pdf").exists())
+            self.assertFalse(list(root.glob(".render-*")))
+
     def test_invalid_process_temp_reports_path_before_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

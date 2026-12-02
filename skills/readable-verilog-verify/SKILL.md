@@ -20,7 +20,7 @@ description: Use when compiling Verilog-2001, running a self-checking testbench,
 & $py -m verilog_generator verify @rtlFiles $tbFile --top $tbTop --run --timeout 120 --pass-marker $passMarker --fail-marker $failMarker
 ```
 
-2. 新 TB 的成功、失败标记独立成行，检查 `self_check.pass_seen`、`fail_seen` 和进程退出码。失败或超时须非零。已有 TB 可按原判据验收；未传标记时 `self_check=null`，此时 `passed` 只表示进程正常结束。
-3. 报告顶层、工具、实测场景和自检证据。编译失败标明未运行仿真；首条错误或首次失配连同文件/行、输入、采样拍、实例路径和原始日志交[故障定位](../readable-verilog-debug/SKILL.md)。逐值对拍见[完整流程](../readable-verilog-generate/references/full-workflow.md)。
+2. 新 TB 的成功、失败标记独立成行，检查 `self_check.pass_seen`、`fail_seen` 和进程退出码。失败或超时须非零。已有 TB 可按原判据验收；报告功能结果读 `functional_verdict`。未传标记或仅编译为 `not_checked`；正常运行并满足标记判据为 `pass`，自检失败为 `fail`。原 `passed` 保留进程/标记判定。完整调度的功能通过还须 golden 对拍成功。
+3. 报告顶层、工具、实测场景和自检证据。编译失败标明未运行仿真；首条错误或首次失配连同文件/行、输入、采样拍、实例路径和原始日志交[故障定位](../readable-verilog-debug/SKILL.md)。期望值或采样约定有疑问时，把场景与拍号交[模型](../readable-verilog-model/SKILL.md)复核；完整设计对拍通过后，将验证报告交[手册](../readable-verilog-manual/SKILL.md)出版。逐值对拍见[完整流程](../readable-verilog-generate/references/full-workflow.md)。
 
 **随包示例**：`assets/examples/readme/axis_packet_meter.v` 配合[自检台](examples/tb_axis_packet_meter.v)，顶层 `tb_axis_packet_meter`。末尾应见 `METER_PASS checks=14`，全程无 `METER_FAIL`。

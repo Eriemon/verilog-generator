@@ -120,6 +120,56 @@ def create_draft(names, destination, target=None, language="Chinese"):
     return {"passed": True, "draft": str(destination), "modules": names}
 
 
+def draft_issues(document):
+    """Group blank draft fields for repair; the contract validator decides acceptance."""
+    issues = []
+
+    def missing(row, prefix, fields, fact, owner):
+        paths = [prefix + key for key in fields.split()
+                 if row.get(key) is None or row.get(key) in ("", [], {})]
+        if paths:
+            issues.append({"paths": paths, "fact": fact, "owner": owner})
+
+    modules = document.get("modules", [document])
+    if not isinstance(modules, list):
+        return issues
+    if len(modules) > 1 and not document.get("model_top"):
+        issues.append({"paths": ["model_top"], "fact": "选定进行对拍的顶层模块", "owner": "spec"})
+    for i, module in enumerate(modules):
+        if not isinstance(module, dict):
+            continue
+        prefix = f"modules[{i}]." if "modules" in document else ""
+        missing(module, prefix, "description clock_reset cycle_behavior", "功能、复位及逐拍可见行为", "user_if_unresolved")
+        for key, fields, fact in (
+            ("parameters", "name default range meaning affects", "参数默认值、合法范围及影响；无参数填空数组"),
+            ("ports", "name direction width kind role domain event active condition", "实际接口及其发生条件"),
+            ("implementation", "block kind behavior drives", "依据已知行为填写功能块、驱动及优先级"),
+            ("timing_diagrams", "id feature initial_state input_condition effect", "把区分行为的输入与预期结果写为波形场景"),
+        ):
+            rows = module.get(key)
+            owner = "user_if_unresolved" if key in ("parameters", "ports") else "spec"
+            if not isinstance(rows, list) or (not rows and key != "parameters"):
+                issues.append({"paths": [prefix + key], "fact": fact, "owner": owner})
+                continue
+            for j, row in enumerate(rows):
+                if isinstance(row, dict):
+                    at = f"{prefix}{key}[{j}]."
+                    missing(row, at, fields, fact, owner)
+                    if key == "timing_diagrams" and not row.get("samples") and not row.get("wavejson"):
+                        issues.append({"paths": [at + "samples", at + "wavejson"], "fact": "任选一种提供波形", "owner": "spec"})
+    cases = document.get("model_cases")
+    if not isinstance(cases, list) or not cases:
+        issues.append({"paths": ["model_cases"], "fact": "独立验收场景、激励和关键拍期望", "owner": "spec"})
+    else:
+        for i, case in enumerate(cases):
+            if isinstance(case, dict):
+                missing(case, f"model_cases[{i}].", "id inputs checks", "场景名、逐拍输入和验收点", "spec")
+                for j, check in enumerate(case["checks"] if isinstance(case.get("checks"), list) else []):
+                    if isinstance(check, dict):
+                        missing(check, f"model_cases[{i}].checks[{j}].", "cycle outputs", "检查拍及对应输出", "spec")
+    return issues
+
+
 def validate_contract(modules):
     """完整设计须逐模块说明功能、参数、接口事件和硬件实现。"""
     def require_text(item, fields, location):
@@ -263,6 +313,8 @@ def wave_from_samples(samples, ports):
         if any(type(v) not in (int, str) for v in values):
             raise ValueError(f"无效时序值: {name}")
         scalar = widths.get(name, 1) in (1, "1") and all(str(v) in ("0", "1", "x", "z") for v in values)
+        if scalar:
+            values = [str(v) for v in values]
         wave, data = [], []
         for i, value in enumerate(values):
             if i and value == values[i - 1]:
@@ -274,6 +326,21 @@ def wave_from_samples(samples, ports):
                 data.append(str(value))
         signals.append({"name": name, "wave": "".join(wave), **({"data": data} if data else {})})
     return {"signal": signals}
+
+
+def scalar_holds(lane):
+    """Encode a held sampled level without adding an edge or removing a time slot."""
+    if isinstance(lane, list):
+        return [scalar_holds(item) for item in lane]
+    if not isinstance(lane, dict) or not isinstance(lane.get("wave"), str):
+        return lane
+    previous = None
+    symbols = []
+    for symbol in lane["wave"]:
+        symbols.append("." if symbol in ("0", "1") and symbol == previous else symbol)
+        if symbol not in (".", "|"):
+            previous = symbol
+    return {**lane, "wave": "".join(symbols)}
 
 
 def diagram_wave(diagram, ports):
@@ -296,7 +363,7 @@ def diagram_wave(diagram, ports):
         raise ValueError(f"{diagram.get('id')}: WaveDrom 至少需要一条有采样值的信号")
     if not isinstance(diagram.get("ascii_waveform", ""), str):
         raise ValueError("ascii_waveform 应为多行字符串")
-    return wave
+    return {**wave, "signal": scalar_holds(wave["signal"])}
 
 
 def center_illustrations(markdown):

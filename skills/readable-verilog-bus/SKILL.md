@@ -21,7 +21,7 @@ description: Define physical and logical interface contracts for RTL and check c
 
 - **视频**：内部像素级优先用[Video 九端口](references/profiles/video/video.md)，同一像素时钟对齐行/场同步、VDE 和数据。桥接示例：`--protocol Video --protocol HDMI`。HDMI/DP/eDP 先确认内置 PHY 或外置芯片，分别列像素口、参考时钟、P/N 对数、DDC/AUX/HPD 和专用控制。
 - **工业与采样**：如 Modbus-TCP 跨 TCP 和 MAC–PHY，分别确认寄存器映射、字节流定界和物理线。AD/DA 需定采样/更新沿、码型、有效位/容器位数、通道及延迟；不能停的源明确缓冲与溢出。[采样到 UDP](references/adc-to-udp.md)
-- **验收**：spec 画正常、停顿/竞争、异常恢复；model 按拍和事务记账；generate/edit 落实时钟域、缓冲与通道分组；verify 独立驱动对端；debug 从首次违规事务追查两侧。manual 接收确认的模式、接线、波形和实际验证范围。[AXI4-Lite 分拍写到 SPI 示例](references/bridge.md)
+- **交接**：端点和握手明确后交[规格](../readable-verilog-spec/SKILL.md)画正常、停顿/竞争、异常恢复场景；[模型](../readable-verilog-model/SKILL.md)按接受拍记账，[生成](../readable-verilog-generate/SKILL.md)或[编辑](../readable-verilog-edit/SKILL.md)据此实现缓冲、CDC 与通道分组。[验证](../readable-verilog-verify/SKILL.md)独立驱动对端，首次协议违规交[故障定位](../readable-verilog-debug/SKILL.md)，最终接线与验收证据交[手册](../readable-verilog-manual/SKILL.md)。[AXI4-Lite 分拍写到 SPI 示例](references/bridge.md)
 
 ## 接口族索引
 

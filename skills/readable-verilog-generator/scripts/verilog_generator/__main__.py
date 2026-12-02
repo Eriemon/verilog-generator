@@ -10,6 +10,8 @@ import sys
 def compact_report(report, evidence_path):
     """Keep actionable failures and hand large traces back by file path."""
     result = dict(report, report_path=str(evidence_path))
+    if report.get("plan", {}).get("changed") is False:
+        result["plan"] = {k: v for k, v in report["plan"].items() if k != "stages"}
     if "trace" in result:
         result["cycles"] = len(result.pop("trace"))
     if "simulation" in result:

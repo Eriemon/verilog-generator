@@ -61,7 +61,7 @@ function New-Object($ComObject) {
     return $app
 }
 try {
-    & $env:EXPORT_SCRIPT -Directory $env:EXPORT_ROOT -Backend Word
+    & $env:EXPORT_SCRIPT -Directory $env:EXPORT_ROOT -Backend Word -WordWorkerId ([guid]::NewGuid())
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1

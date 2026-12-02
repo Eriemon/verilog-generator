@@ -1,0 +1,14 @@
+{
+  "name": "readable-verilog-tools",
+  "owner": {
+    "name": "Eriemon"
+  },
+  "plugins": [
+    {
+      "name": "readable-verilog",
+      "source": "./skills",
+      "version": "3.1.0",
+      "description": "Verilog-2001 RTL 规格、建模、实现、验证与手册套件"
+    }
+  ]
+}

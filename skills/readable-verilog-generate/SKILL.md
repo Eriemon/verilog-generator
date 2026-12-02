@@ -18,7 +18,7 @@ description: Write a Verilog-2001 design module from a specification. Use synthe
    | 端口 | `i_`、`o_`、`io_` 后接协议/角色和功能，标明域及低有效极性。 |
    | 参数与状态 | 可配置量用 `C_<功能量>`，内部推导量大写并标单位，状态用 `ST_<动作或等待条件>`。 |
    | 内部信号 | 按职责选 `reg_`、`cnt_`、`flag_`、`enc_`、`dec_`、`state_`；已有输出代理用 `_o`。去掉标记仍能说明用途，如 `cnt_committed_transactions`。 |
-3. 按平台落地。FPGA 专用资源交 fpga 核对器件库；ASIC 用工艺宏或可推断逻辑；纯仿真按约定时标建模。厂商 formal 逐项绑定，用 `bus-ports --top <顶层> --instance <顶层.实例>` 核对实例参数覆写后的位宽。
+3. 按平台落地。FPGA 专用资源交[FPGA](../readable-verilog-fpga/SKILL.md)核对器件库；ASIC 用工艺宏或可推断逻辑；纯仿真按约定时标建模。绑定厂商 formal 时由[总线](../readable-verilog-bus/SKILL.md)用 `bus-ports --top <顶层> --instance <顶层.实例>` 核对实例参数覆写后的位宽。
 
 ## 落实周期行为
 
@@ -32,4 +32,4 @@ description: Write a Verilog-2001 design module from a specification. Use synthe
 
 - 每个 module 独立英中双语头，英文在前。功能、接口、时序、模块名、版本与依赖须一致。作者、日期、路径、修订历史来自已核实资料。模块修订号用 `V主版本.次版本`；新模块可从 V1.0 记录创建；兼容修正建议升次版本，重大接口、行为或架构变化建议升主版本，由负责人确认后同步两段历史。
 - 正文及区域标题用确认的 `comment_language`；未定时先确认 Chinese（默认）、English 或自定义语言。用 `//` 说明用途，保留标识符和协议术语。参数/端口尾注说明单位、取值、条件或位段；关键过程、实例、generate 与状态转移的说明紧贴实体，不给单纯 begin/end 堆叠注释。按职责分开放置声明、输出连线和处理逻辑；formatter 统一居中 46 列的区域标题。[接口、双语头与代码位置](references/interface-standard.md)
-- 交付 `<module>.v` 及对应接口/时序说明，执行[排版](../readable-verilog-format/SKILL.md)和[静态审查](../readable-verilog-review/SKILL.md)。需要时序图或独立模型验收时，与[规格技能](../readable-verilog-spec/SKILL.md)协作；已有期望向量可用 `run-workflow` 对照实际采样。[完整流程](references/full-workflow.md)
+- 交付 `<module>.v` 及对应接口/时序说明，执行[排版](../readable-verilog-format/SKILL.md)和[静态审查](../readable-verilog-review/SKILL.md)。接口或时序仍有歧义时退回[规格](../readable-verilog-spec/SKILL.md)确认；接口与 golden 已定时，[验证](../readable-verilog-verify/SKILL.md)可同时准备独立 TB，按排版、审查后的源清单运行；已有期望向量可用 `run-workflow` 对照实际采样。[完整流程](references/full-workflow.md)

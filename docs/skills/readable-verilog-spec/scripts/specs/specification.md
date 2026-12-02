@@ -15,3 +15,7 @@ port_width 仅绑定规格或当前实例的数值参数，使用 pyslang 原生
 create_draft 把可选实现目标写入规格顶层；多模块仅保留一份。implementation_target 检查类别和字段类型，load_spec 将工程设置传给每个模块的手册，write_specs 输出可审阅的实现目标章节。旧规格仍可单独读取和导出；调度要求先补齐目标。
 
 comment_language 读取工程级单行语言名并规范中英文别名。create_draft 只在工程顶层保存选择；load_spec 将其传给各模块，write_specs 在规格 Markdown 中展示；旧规格默认 Chinese。
+
+draft_issues 为未通过验证的草稿按 JSON 路径汇总缺项，区分需从已有事实填写的内容与未解决才需询问用户的行为选择。它提供修复建议，原 validate_contract 仍负责决定是否接受规格。
+
+wave_from_samples 将单比特数值与相同的字符串采样统一比较。diagram_wave 使用 scalar_holds 递归处理手写 WaveJSON 的普通和分组轨迹，只把重复的 0/1 编为保持点，保留采样数、间隔、真实边沿及数据、时钟、节点和相位。生成输出使用新对象，规格原文不改写。

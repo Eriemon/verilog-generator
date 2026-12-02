@@ -3,10 +3,10 @@
 本包适配 DSH 0.2.2-rc.5。使用 profile 中的 skill 和 tools 服务。插件注册 13 个 readable-verilog 技能，以及只读工具 `verilog_runtime`。在包含插件归档的目录执行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.0.1.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz
 ```
 
-使用 npx 启动 Harness 时，对应命令为 `npx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile web add ./dsh-readable-verilog-3.0.1.tgz`。TUI 用户将 profile 改为 tui。重新启动该 profile 后，调用 `/readable-verilog-generator`。发行包自带技能文件及 Windows CPython 3.11 离线 wheel；DSH 的 profile 及 peer 依赖由 Harness/pnpm 管理，首次准备 profile 可能需要网络。
+使用 npx 启动 Harness 时，对应命令为 `npx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz`。TUI 用户将 profile 改为 tui。重新启动该 profile 后，调用 `/readable-verilog-generator`。发行包自带技能文件及 Windows CPython 3.11 离线 wheel；DSH 的 profile 及 peer 依赖由 Harness/pnpm 管理，首次准备 profile 可能需要网络。
 
 `verilog_runtime` 调用宿主的技能注册表，按当前 agent 和工作目录选取实际生效的总技能。返回 provider、skill_directory、python_candidate 和可执行的 argv 示例。python_candidate 是路径推导；环境尚未确认时执行 runtime_lookup，从 stdout 取实际解释器，替换 first_dispatch 的首项并填写用户目标。每个命令通过该会话正常的 shell 工具执行，沿用宿主权限与审批。
 

@@ -1,5 +1,7 @@
 # Word 打开 HTML 失败后的导出回归
 
+测试驱动直接调用带本次 `WordWorkerId` 的转换阶段，使注入的 COM 测试替身与导入代码在同一 PowerShell 会话运行。启动超时由独立的进程级用例覆盖。
+
 `WordHtmlImport.export` 在临时目录写入带中文标题和表格的 Markdown，调用生产 PowerShell 脚本。驱动只替换创建 Word 的 COM 边界，使打开 HTML 确定抛出事件错误。
 
 `test_locked_html_does_not_hide_word_failure` 用真实文件句柄锁住 HTML，使后续清理触发 Windows 共享冲突，同时令创建空白文档及退出 Word 失败。它检查调用方仍收到两次导入错误、退出码非零，且没有生成 DOC。
