@@ -37,6 +37,12 @@ references:
       - family-names: "Li"
         given-names: "He"
     conference:
-      name: "International Conference on Field-Programmable Technology (FPT 2026)"
+      name: "International Conference on Field Programmable Technology (FPT 2026)"
+      city: "Honolulu"
+      region: "Hawaii"
+      country: "US"
+      date-start: "2026-12-07"
+      date-end: "2026-12-10"
+      website: "https://fpt2026.uark.edu/"
     year: 2026
     url: "https://eriemon.github.io/fibo-fpt2026.html"
