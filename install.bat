@@ -31,11 +31,8 @@ for %%P in (%POWERSHELL_CANDIDATE_LIST%) do (
         REM 将调用者参数保持原样交给同级 PowerShell 入口。
         %%P -NoProfile -File "%~dp0install.ps1" %*
 
-        REM 将该候选启动的后端状态绑定到统一收尾变量。
-        set "EXIT_CODE_BACKEND=%ERRORLEVEL%"
-
-        REM 入口已完成，跳到统一 endlocal 收尾。
-        goto :finish
+        REM 在括号外读取宿主退出码，避免提前展开 ERRORLEVEL。
+        goto :backend_finished
     )
 )
 
@@ -58,3 +55,6 @@ if not defined EXIT_CODE_BACKEND set "EXIT_CODE_BACKEND=%ERRORLEVEL%"
 
 REM 将统一安装后端的状态交还给 BAT 调用者。
 endlocal & exit /b %EXIT_CODE_BACKEND%
+
+:backend_finished
+exit /b %ERRORLEVEL%

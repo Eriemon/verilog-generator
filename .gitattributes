@@ -1,0 +1,8 @@
+*.png binary
+/install.sh text eol=lf
+/install.bat text eol=crlf
+
+*.gif binary
+*.whl binary
+*.pdf binary
+*.doc binary

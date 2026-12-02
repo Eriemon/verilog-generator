@@ -1,0 +1,8 @@
+# Local Python environment and caches
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+
+/dist/

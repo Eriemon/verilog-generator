@@ -33,6 +33,5 @@ External HDL tooling is optional for many changes, but required before claiming 
 
 ## Documentation Expectations
 
-- Keep the default `README.md` in English.
-- Put Chinese user-facing documentation in `README-CN.md`.
+- Keep the default `README.md` in Chinese and the English edition in `README-EN.md`.
 - Keep examples short, reproducible, and aligned with the skill's Verilog-only scope.

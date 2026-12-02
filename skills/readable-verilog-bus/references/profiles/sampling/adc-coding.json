@@ -1,0 +1,11 @@
+{
+  "head": {"text":"14-bit offset binary to signed sample; one registered stage"},
+  "signal":[
+    {"name":"i_adc_clk","wave":"p....."},
+    {"name":"i_adc_valid","wave":"1..010"},
+    {"name":"i_adc_data","wave":"======","data":["0000","2000","3FFF","1000","1FFF","2000"]},
+    {},
+    {"name":"o_adc_sample_valid","wave":"x1..01"},
+    {"name":"o_adc_sample","wave":"x===.=","data":["-8192","0","+8191","-1"]}
+  ]
+}

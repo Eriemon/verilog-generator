@@ -97,12 +97,12 @@ for str_python_candidate in "${list_python_candidates[@]}"; do
         continue
     fi
 
-    # command -v 只解析命令路径，避免启动阶段产生业务副作用。
-    if command_python="$(command -v -- "$str_python_candidate" 2>/dev/null)"; then
-
-        # 首个可解析路径锁定本次包的解释器身份，后续不再切换。
+    # Windows 的 Python 执行别名可能存在但不能启动解释器。
+    if command_python="$(command -v -- "$str_python_candidate" 2>/dev/null)" &&
+       "$command_python" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
         break
     fi
+    command_python=""
 done
 
 # 没有可用运行时就无法加载后端模块，入口保持零安装副作用。

@@ -1,0 +1,10 @@
+{
+  "head": {"text": "BT.656 8-bit TRS; input before rising edge, output after same edge"},
+  "signal": [
+    {"name":"i_bt656_clk","wave":"p........."},
+    {"name":"i_bt656_reset","wave":"10........"},
+    {"name":"i_bt656_data","wave":"===.====.=","data":["00","FF","00","80","10","FF","00","9D"]},
+    {"name":"o_bt656_trs_valid","wave":"0...10...1"},
+    {"name":"o_bt656_fvh","wave":"=........=","data":["000","001"]}
+  ]
+}

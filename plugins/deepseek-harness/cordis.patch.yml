@@ -1,0 +1,3 @@
+- insert:
+    - id: readable-verilog-suite
+      name: dsh-readable-verilog

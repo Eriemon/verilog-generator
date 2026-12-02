@@ -1,0 +1,7 @@
+{
+  "signal": [
+    {"name": "field", "wave": "===========", "data": ["idle", "start", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "stop"]},
+    {"name": "o_uart_tx_serial", "wave": "101.0.10101"}
+  ],
+  "head": {"text": "8N1 / 0x53 / one bit per slot"}
+}

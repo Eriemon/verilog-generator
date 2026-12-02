@@ -1,0 +1,332 @@
+{
+  "name": "capture",
+  "schema": "readable-verilog-spec",
+  "implementation_target": {"kind": "fpga"},
+  "description": "capture 是一个带同步清零和写使能的数据寄存器。它在 clk 上升沿读取 reset、en、d，把被接受的一个数据字保持在 q，供下游在更新之后读取。没有 FIFO、排队或 ready 握手；每个有效使能沿覆盖上一个字。",
+  "parameters": [
+    {
+      "name": "C_WIDTH",
+      "default": 8,
+      "range": "1..32",
+      "meaning": "数据位数",
+      "affects": "d、q 与保持寄存器的宽度"
+    }
+  ],
+  "ports": [
+    {
+      "name": "clk",
+      "direction": "input",
+      "width": 1,
+      "kind": "clock",
+      "role": "采样时钟",
+      "domain": "clk",
+      "event": "posedge",
+      "active": "both",
+      "condition": "上升沿更新保持寄存器"
+    },
+    {
+      "name": "reset",
+      "direction": "input",
+      "width": 1,
+      "kind": "reset",
+      "role": "同步清零",
+      "domain": "clk",
+      "event": "posedge",
+      "active": "high",
+      "condition": "沿上为高时清零，优先于使能"
+    },
+    {
+      "name": "en",
+      "direction": "input",
+      "width": 1,
+      "kind": "control",
+      "role": "采样使能",
+      "domain": "clk",
+      "event": "posedge",
+      "active": "high",
+      "condition": "reset 为低且 en 为高时接受 d"
+    },
+    {
+      "name": "d",
+      "direction": "input",
+      "width": "C_WIDTH",
+      "kind": "data",
+      "role": "待采数据",
+      "domain": "clk",
+      "event": "posedge",
+      "active": "data",
+      "condition": "满足接受条件的边沿采样"
+    },
+    {
+      "name": "q",
+      "direction": "output",
+      "width": "C_WIDTH",
+      "kind": "data",
+      "role": "保持数据",
+      "domain": "clk",
+      "event": "posedge",
+      "active": "data",
+      "condition": "观察沿后结果，持续到下一次更新"
+    }
+  ],
+  "clock_reset": "上升沿采样；同步高有效复位优先清零；沿后观察 q。",
+  "cycle_behavior": "上升沿以旧 q 为起点。reset=1 时下一值为零，即使 en=1；reset=0 且 en=1 时下一值为 d；reset=0 且 en=0 时下一值仍是旧 q。两个上升沿之间的 d/en/reset 变化本身不更新 q。",
+  "implementation": [
+    {
+      "block": "数据保持寄存器",
+      "kind": "sequential",
+      "inputs": [
+        "clk",
+        "reset",
+        "en",
+        "d"
+      ],
+      "behavior": "每个 clk 上升沿先判 reset，再判 en。依次选择全零、d 或保持原值，q 直接驱动寄存值。",
+      "drives": [
+        "q"
+      ]
+    }
+  ],
+  "timing_diagrams": [
+    {
+      "id": "hold",
+      "title": "采入一个字后保持",
+      "feature": "写使能控制与停顿保持",
+      "initial_state": "起始 q 未知；采样点 0 用同步复位建立 q=0。",
+      "input_condition": "采样点 1 以 en=1 接受 d=60，采样点 2 令 en=0 并把 d 改为 165。",
+      "effect": "q 的沿后值依次为 0、60、60。末拍输入已变，输出仍保留上一拍接受的字。",
+      "model_case": "hold",
+      "clock": {
+        "name": "clk",
+        "edge": "posedge"
+      },
+      "samples": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0,
+          "q": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 60,
+          "q": 60
+        },
+        {
+          "reset": 0,
+          "en": 0,
+          "d": 165,
+          "q": 60
+        }
+      ],
+      "ascii_waveform": "采样点      ↑0   ↑1   ↑2\nreset        1    0    0\nen           0    1    0\nd            0   60  165\nq (沿后)     0   60   60"
+    },
+    {
+      "id": "continuous",
+      "title": "连续使能时每拍覆盖",
+      "feature": "连续采入无额外空拍",
+      "initial_state": "第一拍复位建立已知值；随后不再复位。",
+      "input_condition": "采样点 1 和 2 均保持 en=1，d 先为 18，再变为 52。",
+      "effect": "q 在两个相邻上升沿之后分别为 18 和 52。若末拍仍为 18，说明错误地把使能电平当作单次脉冲。",
+      "model_case": "continuous",
+      "clock": {
+        "name": "clk",
+        "edge": "posedge"
+      },
+      "samples": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0,
+          "q": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 18,
+          "q": 18
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 52,
+          "q": 52
+        }
+      ]
+    },
+    {
+      "id": "reset_priority",
+      "title": "同步复位与写使能同时有效",
+      "feature": "复位优先及释放后恢复",
+      "initial_state": "先同步复位，再采入 90，使冲突前 q 为非零值。",
+      "input_condition": "采样点 2 同时令 reset=1、en=1、d=255；采样点 3 解除复位并以 en=1 输入 17。",
+      "effect": "冲突沿后 q=0，不会采入 255；下一个上升沿后 q=17。两个结果分别验证清零优先级和恢复时刻。",
+      "model_case": "reset_priority",
+      "clock": {
+        "name": "clk",
+        "edge": "posedge"
+      },
+      "samples": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0,
+          "q": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 90,
+          "q": 90
+        },
+        {
+          "reset": 1,
+          "en": 1,
+          "d": 255,
+          "q": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 17,
+          "q": 17
+        }
+      ]
+    }
+  ],
+  "model_cases": [
+    {
+      "id": "hold",
+      "inputs": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 60
+        },
+        {
+          "reset": 0,
+          "en": 0,
+          "d": 165
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "q": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "q": 60
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "q": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "continuous",
+      "inputs": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 18
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 52
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "q": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "q": 18
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "q": 52
+          }
+        }
+      ]
+    },
+    {
+      "id": "reset_priority",
+      "inputs": [
+        {
+          "reset": 1,
+          "en": 0,
+          "d": 0
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 90
+        },
+        {
+          "reset": 1,
+          "en": 1,
+          "d": 255
+        },
+        {
+          "reset": 0,
+          "en": 1,
+          "d": 17
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "q": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "q": 90
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "q": 0
+          }
+        },
+        {
+          "cycle": 3,
+          "outputs": {
+            "q": 17
+          }
+        }
+      ]
+    }
+  ],
+  "corner_cases": "复位前 q 的值未规定。测试场景均用首个复位沿建立已知初态。解除复位后的第一个使能沿即可采入；连续高使能每个沿都采入新值。"
+}

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Readable Verilog Generator"
+  short_description: "Set RTL delivery goals and coordinate design, verification and manuals."

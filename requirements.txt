@@ -1,0 +1,1 @@
+-r skills/readable-verilog-generator/requirements.txt

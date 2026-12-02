@@ -1,9 +1,10 @@
 [project]
 name = "readable-verilog-generator"
-version = "2.0.0"
+version = "3.0.0"
 description = "A governed Codex skill for readable Verilog-2001 RTL workflows."
 readme = "README.md"
 requires-python = ">=3.10"
+dynamic = ["dependencies"]
 license = {file = "LICENSE"}
 authors = [
   {name = "Jiyuan Liu"},
@@ -11,6 +12,40 @@ authors = [
 ]
 keywords = ["Codex", "Verilog", "Verilog-2001", "RTL", "FPGA"]
 
+[project.optional-dependencies]
+test = ["unittest-parallel==1.8.6"]
+
 [project.urls]
 Homepage = "https://github.com/Eriemon/verilog-generator"
 Repository = "https://github.com/Eriemon/verilog-generator.git"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["skills/readable-verilog-generator/requirements.txt"]}
+
+[tool.setuptools]
+packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.formatting",
+            "verilog_generator.checks", "verilog_generator.verification", "verilog_generator.workflows",
+            "verilog_generator.edits", "verilog_generator.specs", "verilog_generator.models",
+            "verilog_generator.debugging", "verilog_generator.workspaces", "verilog_generator.manuals",
+            "verilog_generator.interfaces", "verilog_generator.interfaces.references"]
+
+[tool.setuptools.package-dir]
+"verilog_generator" = "skills/readable-verilog-generator/scripts/verilog_generator"
+"verilog_generator.formatting" = "skills/readable-verilog-format/scripts/formatting"
+"verilog_generator.checks" = "skills/readable-verilog-review/scripts/checks"
+"verilog_generator.verification" = "skills/readable-verilog-verify/scripts/verification"
+"verilog_generator.workflows" = "skills/readable-verilog-generate/scripts/workflows"
+"verilog_generator.specs" = "skills/readable-verilog-spec/scripts/specs"
+"verilog_generator.models" = "skills/readable-verilog-model/scripts/models"
+"verilog_generator.debugging" = "skills/readable-verilog-debug/scripts/debugging"
+"verilog_generator.workspaces" = "skills/readable-verilog-workspace/scripts/workspaces"
+"verilog_generator.manuals" = "skills/readable-verilog-manual/scripts/manuals"
+"verilog_generator.interfaces" = "skills/readable-verilog-bus/scripts/interfaces"
+"verilog_generator.interfaces.references" = "skills/readable-verilog-bus/references"
+"verilog_generator.edits" = "skills/readable-verilog-edit/scripts/edits"
+
+[tool.setuptools.package-data]
+verilog_generator = ["resources/*.json"]
+"verilog_generator.specs" = ["templates/*.json"]
+"verilog_generator.manuals" = ["*.ps1"]
+"verilog_generator.interfaces.references" = ["profiles/*.md", "profiles/*/*.md", "profiles/*/*.json", "profiles/*/*.svg"]

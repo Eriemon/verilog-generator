@@ -1,0 +1,6 @@
+{
+  "codex": {"home": ".codex", "environment": "CODEX_HOME"},
+  "claude": {"home": ".claude"},
+  "gemini": {"home": ".gemini"},
+  "deepseek": {"home": ".dsh"}
+}

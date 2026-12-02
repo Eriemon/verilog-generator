@@ -1,0 +1,15 @@
+{
+  "head": {"text": "RGB888 x1, one registered stage; each column is one clock interval"},
+  "signal": [
+    {"name": "i_video_clk", "wave": "p...."},
+    {"name": "i_video_hsync", "wave": "010.."},
+    {"name": "i_video_vsync", "wave": "0.10."},
+    {"name": "i_video_vde", "wave": "10.10"},
+    {"name": "i_video_data", "wave": "=====", "data": ["123456","ABCDEF","FFFFFF","00FF80","000000"]},
+    {},
+    {"name": "o_video_hsync", "wave": "x010."},
+    {"name": "o_video_vsync", "wave": "x0.10"},
+    {"name": "o_video_vde", "wave": "x10.1"},
+    {"name": "o_video_data", "wave": "x==.=", "data": ["123456","000000","00FF80"]}
+  ]
+}

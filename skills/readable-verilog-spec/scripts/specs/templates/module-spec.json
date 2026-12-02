@@ -1,0 +1,28 @@
+{
+  "schema": "readable-verilog-spec",
+  "name": "",
+  "description": "",
+  "comment_language": "Chinese",
+  "implementation_target": {"kind": ""},
+  "bus_interfaces": [],
+  "parameters": [
+    {"name": "", "default": null, "range": "", "meaning": "", "affects": ""}
+  ],
+  "ports": [
+    {"name": "", "direction": "", "width": "", "kind": "", "role": "", "domain": "", "event": "", "active": "", "condition": ""}
+  ],
+  "clock_reset": "",
+  "cycle_behavior": "",
+  "implementation": [
+    {"block": "", "kind": "", "inputs": [], "behavior": "", "drives": []}
+  ],
+  "constraints": [],
+  "corner_cases": [],
+  "timing_diagrams": [
+    {"id": "", "title": "", "feature": "", "initial_state": "", "input_condition": "", "effect": "",
+     "samples": [], "ascii_waveform": ""}
+  ],
+  "model_cases": [
+    {"id": "", "parameters": {}, "inputs": [], "checks": [{"cycle": 0, "outputs": {}}]}
+  ]
+}
