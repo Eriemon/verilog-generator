@@ -53,7 +53,7 @@ def port_prefix(protocol):
     return name.replace("-", "" if name.startswith("rs-") else "_")
 
 
-def profiles(requested):
+def profiles(requested, *, context=""):
     index, choices = {}, []
     module = Path(__file__).resolve()
     skill = module.parents[2]
@@ -61,6 +61,7 @@ def profiles(requested):
     directory = references / "profiles"
     if not directory.is_dir():
         raise FileNotFoundError(f"找不到总线接口参考目录: {directory}")
+    mentions = []
     for path in sorted(directory.glob("*.md")):
         body = path.read_text(encoding="utf-8")
         parts = re.split(r"^## (.+)$", body, flags=re.M)
@@ -73,11 +74,16 @@ def profiles(requested):
                          "family_reference": str(path), "sources": parts[0].strip()}
                 choices.append(names[0])
                 for name in names:
+                    if context and not requested and re.search(
+                        r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])",
+                        context, flags=0 if name.upper() == "CAN" else re.I | re.ASCII
+                    ):
+                        mentions.append(names[0])
                     if key(name) in index and index[key(name)] is not entry:
                         raise ValueError(f"重复协议别名: {name}")
                     index[key(name)] = entry
     matched, unknown = {}, []
-    for name in requested:
+    for name in requested or dict.fromkeys(mentions):
         item = index.get(key(name))
         if item:
             if item["protocol"] not in matched:

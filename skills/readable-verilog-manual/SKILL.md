@@ -17,3 +17,5 @@ description: Author reproducible per-source implementation manuals and export co
 - 在同一会话运行 `pwsh -NoProfile -File "$skill/scripts/manuals/export_documents.ps1" -CheckDependencies`（$skill 为本技能目录）。探针试转标题和表格并探测后端；缺 ConvertFrom-Markdown 时用自带 Markdig，两者失败则修复 PowerShell 7。
 - **Word 无法创建工作文件**：在同一 Harness 会话运行 `-CheckWordFolders`。若报 INetCache 拒绝写入，通过 Harness 正常审批为本次导出取得缓存写权限。若探针通过而 Word 启动超时，检查桌面是否有先前自动化实例遗留的工作文件弹窗，确认后重跑原命令。已有 Writer 时也可选 LibreOffice 后端。
 - **Word 未能引发事件**：重试正式导出。Auto 可切换已安装的 Writer；仅 Word 或指定 Word 时改为空白文档导入 HTML。仍失败时用 Open 与 InsertFile 错误区分位置。目录可写或后端探测成功均需另验最终 DOC/PDF。
+
+**正文按动作分点。** 每点写触发条件、执行动作和可见结果，用实际状态名、数值或拍号。短值比较用表；多相位、长说明或大量空格的矩阵改为“每个状态一个小标题，下面按相位列动作与出口”。每张波形紧邻读图说明。

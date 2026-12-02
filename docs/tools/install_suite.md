@@ -14,13 +14,13 @@ format 子技能随包携带 render.py 和 regions.py，安装成员检查同时
 
 默认打包把仓库 assets/offline/windows-x64-cp311/wheelhouse 中的锁定 wheel 复制到发布包同一相对位置，并逐文件记录摘要。仅生成一套技能、一组根目录安装入口和一份发布回执。安装到 Windows x64 CPython 3.11 时，将这些 wheel 随总技能部署，供 setup_environment.py 使用。显式指定其他 wheel 目录仍可定制目标环境。
 
-三个安装入口由 `main` 统一选择平台。终端中省略平台参数时，按 `platforms.json` 顺序列出编号，只安装到选中的一个平台。空输入、无效编号或取消都会在写入前退出。显式指定平台会跳过菜单。JSON 模式和非终端输入须显式指定平台。打包无需选择平台。真实交互安装在十三个技能落盘后根据状态决定是否询问创建或修复总技能下的 `.venv`。确认时复用已安装的 setup_environment.py，并传入实际目标下的 .venv。默认跳过。打包、预演、JSON 和无人值守安装均不弹出环境询问。配置失败保留已交付的技能，返回环境脚本的退出码，并给出单独重试命令。
+三个安装入口由 `main` 统一选择平台。终端中省略平台参数时，按 `platforms.json` 顺序列出编号，只安装到选中的一个平台。空输入、无效编号或取消都会在写入前退出。显式指定平台会跳过菜单。JSON 模式和非终端输入须显式指定平台。打包无需选择平台。真实交互安装在各技能落盘后根据状态决定是否询问创建或修复总技能下的 `.venv`。确认时复用已安装的 setup_environment.py，并传入实际目标下的 .venv。默认跳过。打包、预演、JSON 和无人值守安装均不弹出环境询问。配置失败保留已交付的技能，返回环境脚本的退出码，并给出单独重试命令。
 
-目标平台默认根由 `skills/readable-verilog-generator/scripts/verilog_generator/resources/platforms.json` 定义。显式 `--platform-root` 指定 harness 根目录；`--target-dir` 指定总技能实际安装目录，目录名由调用者选择，十二个专项技能安装在其同级。暂存、替换、回滚使用同一目标映射。发布源与成员目录不得重叠，同一物理位置不能同时承载两个成员或安装锁。
+目标平台默认根由 `skills/readable-verilog-generator/scripts/verilog_generator/resources/platforms.json` 定义。显式 `--platform-root` 指定 harness 根目录；`--target-dir` 指定总技能实际安装目录，目录名由调用者选择，其余专项技能安装在其同级。暂存、替换、回滚使用同一目标映射。发布源与成员目录不得重叠，同一物理位置不能同时承载两个成员或安装锁。
 
 升级时将原有 `.venv` 作为一个目录迁移到同位置的新总技能，并在失败回滚时还原。安装器不遍历或复制虚拟环境内的解释器、链接和原生工具。
 
-`members` 从十三个 SKILL.md 校验身份，每个技能按自己的 scripts/ 相对路径携带真实任务实现。spec 技能携带参数化模板，model 技能携带场景运行器。总技能另含流程调度器、共享解析器、requirements.txt 和 scripts/setup_environment.py。`files_below` 枚举普通文件并拒绝链接，`digest` 生成 SHA-256。`package` 在暂存目录构造发布载荷、保全安装入口、元数据与图片后写出回执。`install` 先比对载荷清单，按目标暂存十三个成员，再替换并校验；保留未列出的用户文件，失败时回滚。`main` 复用平台目录配置和原三个入口的参数。
+`members` 从各成员的 SKILL.md 校验身份，有脚本的技能按自己的 scripts/ 相对路径携带实现，FSM 和 always 技能携带指导并复用 review 的检查器。spec 技能携带参数化模板，model 技能携带场景运行器。总技能另含流程调度器、共享解析器、requirements.txt 和 scripts/setup_environment.py。`files_below` 枚举普通文件并拒绝链接，`digest` 生成 SHA-256。`package` 在暂存目录构造发布载荷、保全安装入口、元数据与图片后写出回执。`install` 先比对载荷清单，按目标暂存各成员，再替换并校验；保留未列出的用户文件，失败时回滚。`main` 复用平台目录配置和原三个入口的参数。
 
 安装清单检查总线技能的 scripts/interfaces/ports.py。族页的链接可以包含点号，使 USB3.0 的详情同样参与打包检查。
 

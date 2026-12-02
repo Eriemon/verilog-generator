@@ -73,10 +73,10 @@ try {
 
 @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "Windows PowerShell 7 required")
 class WordHtmlImport(unittest.TestCase):
-    def export(self, root, *, real_import=False, hide_markdown=False):
+    def export(self, root, *, real_import=False, hide_markdown=False, extra=""):
         (root / "spec.md").write_text("# UART 接收时序\n\n|周期|输出|\n|---|---|\n|155|有效|\n\n"
                                       "## 接口\n\n|信号|方向与位宽|功能及采样条件|\n|---|---|---|\n"
-                                      "|i_rx|input 1|先在时钟上升沿经两级同步再检测起始位|\n",
+                                      "|i_rx|input 1|先在时钟上升沿经两级同步再检测起始位|\n" + extra,
                                       encoding="utf-8")
         env = dict(os.environ, EXPORT_SCRIPT=str(EXPORT), EXPORT_ROOT=str(root),
                    REAL_IMPORT=str(int(real_import)), HIDE_MARKDOWN=str(int(hide_markdown)))
@@ -92,6 +92,20 @@ class WordHtmlImport(unittest.TestCase):
             self.assertRegex(html, r"<h1[^>]*>UART 接收时序</h1>")
             self.assertIn('<table align="center"', html)
             self.assertIn("<td>155</td>", html)
+
+    def test_dense_phase_matrix_retains_actions_and_transitions(self):
+        matrix = ("\n|状态|相位 0|相位 1|相位 2|相位 3|出口|\n"
+                  "|---|---|---|---|---|---|\n"
+                  "|ST_START|拉低时钟并保持数据直到采样结束|同左|释放时钟|产生起始条件|进入等待状态并置完成标志|\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.export(root, extra=matrix)
+            html = (root / "observed.html").read_text(encoding="utf8")
+            self.assertIn("<h4>状态：ST_START</h4>", html)
+            self.assertIn("相位 0、相位 1</strong>：拉低时钟并保持数据直到采样结束", html)
+            self.assertIn("出口</strong>：进入等待状态并置完成标志", html)
+            self.assertNotIn("<th>相位 3</th>", html)
+            self.assertIn("<colgroup>", html)
 
     def test_locked_html_does_not_hide_word_failure(self):
         with tempfile.TemporaryDirectory() as tmp:

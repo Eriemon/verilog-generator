@@ -13,6 +13,8 @@ description: Define physical and logical interface contracts for RTL and check c
 
 ## 写入 spec
 
+规格阶段在确定第一个公开端口名前读取协议页；写 RTL 时再次对照确认版端口表。dispatch 的 `bus_contracts.mentioned` 记录目标中的协议名称线索，先核实它确实是本模块端点，再填写 `bus_interfaces`。UART 的 `rx_data`、`tx_valid` 等短名需补上模块方向和协议前缀；对 `interface_review` 中的 `suggested_protocol_name` 逐个核对，采用建议或记录既有板级/IP 绑定依据。内部状态、波特率发生器的通用时钟及厂商固定引脚按各自职责命名。
+
 - **命名**：用返回的 `port_prefix`，按本模块方向命名为 `i_<协议>_<功能>`、`o_<协议>_<功能>` 或 `io_<协议>_<功能>`。例如 `i_uart_tx_data` 是并行字节，`o_uart_tx_serial` 是串行输出。同协议多端点在协议后加用途，如 `i_uart_console_tx_data`；专用时钟、复位、状态及握手带协议标记，共享系统时钟按域命名。端口表、RTL、实例、模型/TB 和引脚波形共用完整工程名。[UART 声明与 8N1 实例](references/profiles/serial/uart.md)
 - **事务**：每个 `bus_interfaces` 记录 name、protocol、role、transfer；补充 revision、clock、signals、options。ports 逐项注明方向、沿、电平、位宽、时钟域。桥接两侧按所属协议命名，分别确认吞吐、能否反压、满缓冲策略、CDC 和恢复边界。
 - **芯片与 IP**：分清应用口、用户 UI、PHY、收发器及封装管脚。记录器件、IP 版本及配置；用 `python -m verilog_generator bus-ports --top <模块> --veo <模板.veo> <wrapper.v或.sv>` 读本工程生成声明，`--veo` 可省略。按板级、时钟复位、用户口、维护/调试分组，将正式名称、方向与展开宽度绑定到工程端口、常量或留空输出。缺配置先索取生成物；管脚、电气属性和约束取自原理图、器件资料和 XDC。

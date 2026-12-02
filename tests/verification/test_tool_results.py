@@ -1,5 +1,7 @@
 """真实编译和仿真结果的最小独立验收。"""
 from pathlib import Path
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,6 +11,41 @@ from verilog_generator.verification.simulate import verify
 
 @unittest.skipUnless((Path(sys.prefix) / "tools/iverilog").is_dir(), "需要套件虚拟环境的 Icarus Verilog")
 class ToolResults(unittest.TestCase):
+    def test_marker_cannot_hide_malformed_four_state_trace(self):
+        with tempfile.TemporaryDirectory() as work:
+            tb = Path(work, "tb.v")
+            tb.write_text(r'''module tb; reg q;
+initial begin
+ $display("RVG_TRACE {\"case\":\"empty\",\"cycle\":0,\"outputs\":{\"data\":%0d}}", q);
+ $display("DONE"); $finish;
+end endmodule''')
+            result = verify([tb], "tb", [], True, 15, "DONE", "BAD")
+            self.assertTrue(result["self_check"]["pass_seen"])
+            self.assertFalse(result["passed"])
+            self.assertIn('case="empty" cycle=0 port=data', result["trace_error"])
+
+    def test_cli_summary_preserves_the_full_simulation_transcript(self):
+        with tempfile.TemporaryDirectory() as work:
+            tb = Path(work, "tb.v")
+            cli = [sys.executable, "-B", "-m", "verilog_generator", "verify", str(tb), "--top", "tb",
+                   "--run", "--pass-marker", "DONE", "--fail-marker", "BAD", "--report-dir", work]
+            for marker in ("DONE", "BAD mismatch"):
+                with self.subTest(marker=marker):
+                    tb.write_text('module tb; initial begin repeat (753) $display("RVG_TRACE {}"); '
+                                  f'$display("{marker}"); $finish; end endmodule')
+                    proc = subprocess.run(cli, capture_output=True, timeout=30)
+                    self.assertEqual(proc.returncode, int(marker != "DONE"), proc.stderr)
+                    summary = json.loads(proc.stdout)
+                    self.assertEqual(summary["trace_rows"], 753)
+                    self.assertLess(len(proc.stdout), 1500)
+                    self.assertNotIn("stages", summary)
+                    full = json.loads(Path(summary["report_path"]).read_bytes())
+                    self.assertEqual(full["stages"][-1]["stdout"].count("RVG_TRACE"), 753)
+                    self.assertEqual(summary["self_check"], full["self_check"])
+                    if marker != "DONE":
+                        self.assertEqual(summary["diagnostic"], marker)
+            self.assertEqual(len(list(Path(work).glob("verify-*.json"))), 2)
+
     def test_self_check_markers_control_the_verdict(self):
         with tempfile.TemporaryDirectory() as work:
             rtl = Path(work, "self_test.v")

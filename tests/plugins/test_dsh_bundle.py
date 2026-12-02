@@ -43,7 +43,8 @@ class HarnessBundle(unittest.TestCase):
     @unittest.skipUnless(CLI, "set DSH_CLI_JS to the target dsh/lib/bin.js for live registration")
     def test_profile_loads_skills_and_runtime_tool(self):
         env = dict(os.environ, DSH_HOME=str(self.root / "home"), DSH_AGENTS_HOME=str(self.root / "agents"),
-                   CI="true", npm_config_offline="true")
+                   CI="true", npm_config_offline="true", READABLE_VERILOG_ENV=str(self.root / "missing"),
+                   RVG_TEST_WARM_ENV=sys.prefix)
 
         def host(*args):
             result = subprocess.run(["node", CLI, *args], cwd=self.root, env=env, stdin=subprocess.DEVNULL,
@@ -56,24 +57,45 @@ class HarnessBundle(unittest.TestCase):
         settings = json.loads((profile / "package.json").read_bytes())
         self.assertIn("dsh-readable-verilog", settings["dsh"]["profile"]["bundles"])
         self.assertIn("id: readable-verilog-suite", host("--profile", "verilog-test", "--dump-config"))
+        from verilog_generator.dispatch import dispatch
+        work = self.root / "uart"
+        work.mkdir()
+        spec = work / "spec.json"
+        shutil.copyfile(ROOT / "skills/readable-verilog-spec/references/capture-spec.json", spec)
+        env["RVG_TEST_WORK"] = str(work)
+        pending = dispatch(work, dsh_session="verilog-probe")
+        revision = pending["revision"]
+        with self.assertRaisesRegex(ValueError, "缺少本次用户确认"):
+            dispatch(work, confirm=revision)
         observer = profile / "observe.mjs"
         observer.write_text("""
 export const inject = ['skills', 'tools', 'agents']
 export function apply(ctx) {
+  let approve = false
+  ctx.on('user-questions/request', async request => ({
+    answers: [{id: request.questions[0].id, selected: [approve ? '确认当前版本' : '需要修改']}]
+  }))
   const watchdog = setTimeout(() => { console.error('DSH probe did not finish'); process.exit(2) }, 15000)
   setImmediate(async () => {
     try {
       for (let i = 0; i < 60 && !ctx.tools.get('verilog_runtime'); i++) {
         await new Promise(resolve => setTimeout(resolve, 50))
       }
-      const handle = await ctx.agents.create({sessionId:'verilog-probe', meta:{cwd:process.cwd()}})
+      const handle = await ctx.agents.create({sessionId:'verilog-probe', meta:{cwd:process.env.RVG_TEST_WORK}})
       const scope = handle.agent
       const skills = await ctx.skills.list({scope, cwd:process.cwd()})
       const tool = ctx.tools.get('verilog_runtime', scope)
       const runtime = JSON.parse(await tool.execute({}, {agent:scope, signal:new AbortController().signal}))
+      process.env.READABLE_VERILOG_ENV = process.env.RVG_TEST_WARM_ENV
+      const warm = JSON.parse(await tool.execute({}, {agent:scope, signal:new AbortController().signal}))
       const main = await ctx.skills.get('readable-verilog-generator', {scope, cwd:process.cwd()})
       const names = skills.filter(x => x.provider === 'readable-verilog-suite').map(x => x.name)
-      console.log('RVG_PROFILE ' + JSON.stringify({runtime,names,main:main.path}))
+      const confirm = ctx.tools.get('verilog_confirm_spec', scope)
+      const answer = id => confirm.execute({}, {agent:scope, callId:id, signal:new AbortController().signal})
+      const rejected = JSON.parse(await answer('declined-test'))
+      approve = true
+      const accepted = JSON.parse(await answer('approved-test'))
+      console.log('RVG_PROFILE ' + JSON.stringify({runtime,warm,names,main:main.path,rejected,accepted}))
       await handle.dispose()
       clearTimeout(watchdog)
       process.exit(0)
@@ -91,4 +113,22 @@ export function apply(ctx) {
         self.assertEqual(runtime["provider"], "readable-verilog-suite")
         self.assertEqual(Path(runtime["skill_directory"]).resolve(), Path(result["main"]).resolve().parent)
         self.assertTrue(Path(runtime["runtime_lookup"][2]).is_file())
-        self.assertEqual(runtime["first_dispatch"][4], "dispatch")
+        self.assertEqual(runtime["interpreter_status"], "missing")
+        self.assertIsNone(runtime["first_dispatch"])
+        self.assertEqual(runtime["setup"], runtime["runtime_lookup"][:-1])
+        self.assertRegex(runtime["routing_sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(runtime["bundle_source_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(runtime["version"], (ROOT / "VERSION").read_text().strip().removeprefix("v"))
+        self.assertIn("verilog-probe", runtime["dispatch_args"])
+        self.assertFalse(result["rejected"]["approved"])
+        self.assertEqual(result["accepted"]["dispatch_args"][-2:], ["--confirm", revision])
+        self.assertEqual(dispatch(work, confirm=revision)["status"], "write_model")
+        doc = json.loads(spec.read_bytes())
+        doc["description"] += " Updated behavior."
+        spec.write_text(json.dumps(doc))
+        new = dispatch(work)
+        self.assertNotEqual(new["revision"], revision)
+        with self.assertRaisesRegex(ValueError, "缺少本次用户确认"):
+            dispatch(work, confirm=new["revision"])
+        self.assertEqual(result["warm"]["interpreter_status"], "present")
+        self.assertEqual(result["warm"]["first_dispatch"][4:6], ["dispatch", "--brief"])

@@ -1,10 +1,16 @@
 # 规格与场景
 
+功能块 `implementation[].kind` 取 `combinational`、`sequential` 或 `instance`。绑定 model_case 的 samples 默认与激励等长；短波形用 `"start_cycle": 154` 表示从场景的第 154 拍开始，按实际原始拍号核对窗口内输入及已有输出检查点，完整激励与其他检查点仍参与验证。
+
+若载荷只在某个可观察输出有效时有定义，在载荷端口写 `"valid_when": {"port": "o_rx_empty", "equals": 0}`。有效标志须为无条件核对的单比特输出。两侧标志均为已知无效值时允许载荷不同；显式 model_cases 检查点继续生效。将“空时无定义”和“空时必须输出零”的差异提交规格讨论。
+
 原生视频级以 Video 为接口类型，逐项确认 i_video_clk、i_video_hsync、i_video_vsync、i_video_vde、i_video_data 和对应的四个 o_video_* 输出；填入颜色分量、每分量位数、每拍像素数、lane 顺序、行场极性及有效像素的延迟。做显示或采集桥接时，另列外部协议/IP 用户口及缓冲、速率匹配和丢帧条件。
 
 `ports[].width` 表示**位数**。固定 1 位写 `1`，参数化数据口写 `"C_DATA_WIDTH"`，字节选通写 `"C_DATA_WIDTH/8"`，其 RTL 声明可分别为 `[C_DATA_WIDTH-1:0]`、`[C_DATA_WIDTH/8-1:0]`。不要用“若干位”“按配置”代替表达式。参数表须给出本设计的默认值和允许集合，例如 C_DATA_WIDTH 默认 32、支持 32/64，两种配置的选通分别为 4/8 位。数值参数可用于整数算术、条件表达式及 `$clog2`，结果须为确定的正整数。非整字节数据、单 lane、禁用可选字段等按协议另定；不能生成零宽端口。讨论时逐模块核对地址、数据、使能、ID 和侧带，注明有/无符号、lane/位序及取样点。
 
 模块含标准接口时，`bus_interfaces` 的每项给出接口名、协议、角色及事务条件，例如 `{"name":"cfg","protocol":"AXI4-Lite","role":"subordinate","transfer":"分别在 AW、W 握手后配对提交一次寄存器写","clock":"aclk"}`。用户定义的协议提供版本或参考文档，再确定验收条件。
+
+讨论范围见[规格技能的确认事项表](../SKILL.md)。把已选并行度、缓冲边界、状态优先级等具体决定写入对应模块的 `implementation`、`cycle_behavior`、`constraints` 或 `corner_cases`，并把能区分方案的输入和期望结果写入波形或模型检查点。
 
 从[模块模板](../scripts/specs/templates/module-spec.json)起草。单模块用 `name` 和有序 `ports`，多模块用 `modules`，顶层 `model_top` 指定对拍对象。
 
@@ -43,10 +49,14 @@ capture 寄存器教学示例的[规格 Markdown](../examples/capture-spec.md)�
 
 `timing_diagrams` 也接受手写 `wavejson.signal`，例如多时钟图、分组或边沿连线。波形使用同一组信号，连续同值生成保持符，多位载荷生成数据标签。`model_cases` 位于规格顶层，场景可附 `parameters`；每个场景至少一个来自规格的输出检查点，cycle 从 0 开始。输出名与所选模块的 output/inout 一致。正文展示波形以及关键拍的输入变化和期望结果；独立模型场景可用 `description` 说明刺激目的。
 
-工程顶层填写 implementation_target。例如通用寄存器可选 {"kind":"fpga"} 并使用推断。指定器件时可写 {"kind":"fpga","vendor":"AMD","family":"Artix-7","part":"xc7a35tcsg324-1","tool":"Vivado 2024.1"}。ASIC 和纯仿真分别选 asic、simulation。模块 implementation 中记录所用工艺宏、器件专用资源或仿真模型。
+本次需要约束实现目标时，在工程顶层填写 implementation_target；通用 RTL 可以省略平台。例如通用寄存器可选 {"kind":"fpga"} 并使用推断。指定器件时可写 {"kind":"fpga","vendor":"AMD","family":"Artix-7","part":"xc7a35tcsg324-1","tool":"Vivado 2024.1"}。ASIC 和纯仿真分别选 asic、simulation。模块 implementation 中记录所用工艺宏、器件专用资源或仿真模型。
+
+仿真与综合分别记录。工程顶层 `implementation_target.simulator` 记录仿真器，`implementation_target.tool` 记录综合器。套件 `iverilog` 和 `无需综合` 免填相应位置；其他选择分别在 `simulator_path`、`tool_path` 填运行主机的安装目录或可执行文件路径。路径由用户提供或确认，远程环境注明主机。版本、已有回归命令和自检判据写在模块 `constraints` 中；`constraints` 记录约束入口、器件或目标库、指标及其报告阶段。例：“普通 RTL 功能仿真用套件 Icarus；FPGA 时序验收采用工程指定的 Vivado 版本及 XDC，以实现后报告为准。” 实测时将检测到的版本和运行日志与规格约定核对。
 
 注释语言是工程级字段。例如 `"comment_language": "English"`。自定义语言填写具体名称或约定，如 `"comment_language":"日本語"`。在规格讨论时按需将预计使用的分区译名填入工程顶层 region_titles，如 `{"输出信号连线":"出力接続"}`，并在格式化时传入该规格。中文及英文有内置标准标题。用户自定的功能标题由作者按所选语言填写。
 
 可选的工程顶层 model_dependencies 是供 golden 缓存使用的完整文件清单，路径相对 model.py 所在目录。动态或不能穷举时不填，模型仍可运行。
 
 标量保持与真实脉冲：逐拍数据 0、1、1、0、0、1、1、0 编为 `01.0.1.0`；`010` 的单拍高脉冲保留两条沿。显式 WaveJSON 也按标量保持规则规范化，分组、节点和间隔符保留。需要展示拍内毛刺时，按足够细的时间分辨率明确画出两个沿。时钟轨迹用 p/n 等时钟符号，总线每个数据标签占用自己的数据槽。[WaveDrom 时序语法](https://wavedrom.com/tutorial.html)
+
+每个模型场景可选 illustrate_cycle（本例已有检查点的拍号）指定读图焦点。自动图保留相邻关键事件的真实拍号，最多六列、三路输入和三路预期输出；仅展示选定窗口。case 的全部输入、参数及检查点另存 JSON。人工 timing_diagrams 应按功能生成少量可读图，每图配独立的 effect，说明采样拍与输出。

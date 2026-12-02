@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.1.0" src="https://img.shields.io/badge/version-v3.1.0-8ce85d">
+  <img alt="VERSION v3.2.0" src="https://img.shields.io/badge/version-v3.2.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -53,11 +53,16 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
 | [RTL generation](skills/readable-verilog-generate/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
+| [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
+| [Branch simplification](skills/readable-verilog-branch-simplify/SKILL.md) | Merge equivalent case or if/else arms while preserving priority and hold behavior. |
+| [Comparison optimization](skills/readable-verilog-compare-optimize/SKILL.md) | Evaluate threshold, equality and complementary predicate rewrites for equivalence, area and timing. |
 | [Formatting](skills/readable-verilog-format/SKILL.md) | Preview and apply Verilog formatting changes. |
 | [Static review](skills/readable-verilog-review/SKILL.md) | Check ports, drivers, combinational logic and handshakes. |
 | [Verification](skills/readable-verilog-verify/SKILL.md) | Compile RTL and run a self-checking testbench. |
 | [Debug](skills/readable-verilog-debug/SKILL.md) | Trace simulation mismatches and synthesis errors to the RTL. |
 | [Bus interfaces](skills/readable-verilog-bus/SKILL.md) | Define ports, timing and transfer conditions for each protocol. |
+| [State machines](skills/readable-verilog-fsm/SKILL.md) | Specify and review three-block FSMs, recovery and output timing. |
+| [Always blocks](skills/readable-verilog-always/SKILL.md) | Check register ownership per clocked block and combinational path coverage. |
 | [FPGA resources](skills/readable-verilog-fpga/SKILL.md) | Select primitives or IP for the target device. |
 | [Workspace](skills/readable-verilog-workspace/SKILL.md) | Set up project directories and organize source files. |
 | [Manuals](skills/readable-verilog-manual/SKILL.md) | Publish the specification and implementation manual. |
@@ -66,7 +71,7 @@ For a complete design, the main skill coordinates specification discussion, Wave
 
 ## Install
 
-Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/verilog-suite-v3.1.0.zip). Run the command for your system from the root directory and select a platform when prompted.
+Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/verilog-suite-v3.2.0.zip). Run the command for your system from the root directory and select a platform when prompted.
 
 - Windows: `.\install.bat` or `.\install.ps1`
 - Linux / macOS (Bash 4.2+): `bash install.sh`
@@ -91,14 +96,12 @@ install.bat -Platform codex -Json
 
 </details>
 
-For WorkBuddy Desktop, select `workbuddy` in the installer or run `.\install.bat -Platform workbuddy`. Upload [workbuddy-readable-verilog-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-readable-verilog-3.1.0.zip) on the Open Platform skill page, or use [workbuddy-marketplace-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-marketplace-3.1.0.zip) for a local plugin marketplace. [WorkBuddy plugin installation](docs/plugins/workbuddy.md)
-
 ### DeepSeek Harness plugin
 
-Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/dsh-readable-verilog-3.1.0.tgz) and run this command from the download directory:
+Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/dsh-readable-verilog-3.2.0.tgz) and run this command from the download directory:
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.2.0.tgz
 ```
 
 ## Before you start
@@ -115,6 +118,8 @@ Prepare only the material that matches your task:
 If something important is missing, the skill asks for it before making a consequential change.
 
 ## How to call it
+
+The dispatcher distinguishes new designs, debugging existing RTL, and optimizing existing RTL before starting a workflow. Pass `--task-type design|debug|optimize` to select the route explicitly. For existing designs, pass `--source` in compilation order. Debugging starts from an as-built specification and failure evidence. Optimization starts from the original behavior, constraints, and target metric.
 
 Use a normal request. These examples are ready to adapt:
 
@@ -226,7 +231,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.1.0},
+  version      = {3.2.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

@@ -7,6 +7,8 @@ description: Use when modifying, repairing or annotating existing Verilog. Start
 
 ## 定位和修改
 
+涉及[状态机](../readable-verilog-fsm/SKILL.md)时先记录原转移表和输出拍序；修改[always 块](../readable-verilog-always/SKILL.md)时列出各目标、触发沿和优先级，作为修改前后的比较依据。
+
 1. 核对目标模块、源码编码、模块头、generate 层次、综合属性及上层连接。将故障写成可重放的条件，沿声明、写入、使用点找到首个偏离规格的赋值。
 2. 检查位宽、符号、重叠驱动、缺省分支、级间有效位及同拍优先级。例如两个独立 `if` 可能使后一次非阻塞赋值覆盖复位；先确认复位优先，再改为 `if … else if`。
 3. 做最小修改。保留原编码、无关分组、过程边界、位置绑定、显式初值和接口时序。不得为消告警翻转极性、拆过程、补零或加寄存器。改变握手或增加延迟时，将反例和拟变更的周期关系交[规格](../readable-verilog-spec/SKILL.md)确认。
@@ -18,6 +20,8 @@ description: Use when modifying, repairing or annotating existing Verilog. Start
 - 行为变化同步修订相应条件、延迟与范围说明。仅排版、翻译或补注释默认保留版本；兼容修正建议升次版本，接口、外部时序或架构重大变化建议升主版本。确认后两段同改版本、日期、历史。
 
 ## 按任务验收
+
+修改 RTL 前同轮读取[代码压缩](../readable-verilog-compact/SKILL.md)。对本次修改的过程核对各条件分支和循环体的块边界、未命中路径及执行顺序。合并 case 或 if/else 分支时使用[分支化简](../readable-verilog-branch-simplify/SKILL.md)。优化关系判断、相等译码或计数阈值时使用[比较判断优化](../readable-verilog-compare-optimize/SKILL.md)。将原块、候选和等价前提交验证。
 
 - **行为修复**：对最终文件[排版](../readable-verilog-format/SKILL.md)、[审查](../readable-verilog-review/SKILL.md)，将最终源码和原失败激励交[验证](../readable-verilog-verify/SKILL.md)，重放失败及相邻正常情况。给出根因、改动位置、首个差异周期与复验结果。
 - **仅注释**：保留原件，只改指定实体的说明，跳过整文件排版。核对宏续行、综合指令、属性和 RTL token，运行 `& $py -m verilog_generator comment-check $original $candidate`。要求 `code_unchanged`、`comments_changed` 同为真；未验证的预处理分支单列。

@@ -7,11 +7,15 @@ description: Use for read-only Verilog review of elaboration, ports, drivers, fe
 
 ## 取得证据
 
+重复实例报无驱动时，先对照子模块实际赋值、参数及同参数实例，并用最小双实例区分 RTL 缺陷和分析器误报。保留原 FIFO 深度、端口位宽和规格；功能修改必须有独立的设计依据。
+
 1. 按工程顺序提供顶层、实际子模块、源文件与 include 目录。运行 `& $py -m verilog_generator review @rtlFiles -I $includeDir`，读取 `findings[].file/line/rule/level/message`。
 2. 从用户关注的输出或失败拍反查驱动、使能、时钟与消费端采样。查区域位置时用 `python -m verilog_generator format <文件> --spec <规格.json> --check-regions`。
 3. 每条结论列源码位置、触发条件、可观察后果、修复方向。区分脚本发现和人工判断；对有意缩位、未用端口、重复赋值或锁存注明依据。缺少依赖、非法输入策略或时钟关系时标明待核实项。
 
 ## 按设计核对
+
+常规审查会提示可识别的[状态机](../readable-verilog-fsm/SKILL.md)结构、次态赋值、非法恢复以及[always 块](../readable-verilog-always/SKILL.md)写入多个寄存器的位置。逐项用源码和转移表复核。
 
 - **命名与绑定**：剥离方向和角色标记后应能识别功能。核对协议前缀、域、极性、速率/通道编号；误名给出依据与改名范围。按参数展开实例后，对照 spec、RTL、父实例及波形检查 formal/actual 的方向、位宽、符号、位置和空连接。共享时钟与厂商固定引脚以实际合同为准。
 - **驱动与组合逻辑**：`reg.multiple_drivers` 列出驱动者、时钟与重叠位段；检查未驱动、过程赋 net、无消费或参数不生效，单独分析合法三态。`comb.feedback` 给闭环路径；锁存给目标和遗漏条件。核对敏感项、阻塞/非阻塞、覆盖优先级、互斥分支与时钟使能保持。
@@ -24,5 +28,5 @@ description: Use for read-only Verilog review of elaboration, ports, drivers, fe
 
 ## 专项与退出
 
-- 用户明确要求才追加 `--architecture-checks`，检查连续赋值组合锥、运算下界及候选 FSM 分工。人工核对编码翻转、状态数、特化循环、寄存器 D 端和跨实例路径；建议改流水级或状态划分时说明延迟与协议影响。拆分只给文字建议。
+- 用户明确要求才追加 `--architecture-checks`，检查连续赋值组合锥、运算下界及缺少 ST_* 命名线索的候选 FSM 分工。人工核对编码翻转、状态数、特化循环、寄存器 D 端和跨实例路径；建议改流水级或状态划分时说明延迟与协议影响。拆分只给文字建议。
 - 退出码 0 为无阻断发现，1 为有阻断发现，2 为调用或环境错误。`warning`、`review` 结合设计意图判读。

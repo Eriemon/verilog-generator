@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.1.0" src="https://img.shields.io/badge/version-v3.1.0-8ce85d">
+  <img alt="VERSION v3.2.0" src="https://img.shields.io/badge/version-v3.2.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -53,16 +53,23 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
 | [RTL 生成](skills/readable-verilog-generate/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
+| [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
+| [分支化简](skills/readable-verilog-branch-simplify/SKILL.md) | 合并等效的 case 或 if/else 分支，核对优先级、保持行为与分支数。 |
+| [比较判断优化](skills/readable-verilog-compare-optimize/SKILL.md) | 检查阈值、相等译码与互补判断的等价范围，比较资源和时序。 |
 | [排版](skills/readable-verilog-format/SKILL.md) | 预览并应用 Verilog 格式调整。 |
 | [静态审查](skills/readable-verilog-review/SKILL.md) | 检查端口、驱动、组合逻辑和握手行为。 |
 | [验证](skills/readable-verilog-verify/SKILL.md) | 编译 RTL 并运行自检 testbench。 |
 | [故障定位](skills/readable-verilog-debug/SKILL.md) | 从仿真失配或综合报错追查对应的 RTL。 |
 | [总线接口](skills/readable-verilog-bus/SKILL.md) | 按协议确定端口、时序和传输条件。 |
+| [状态机](skills/readable-verilog-fsm/SKILL.md) | 确定三段式 FSM、合法转移、恢复和输出拍序。 |
+| [always 块](skills/readable-verilog-always/SKILL.md) | 按时序块核对寄存器写入、复位和使能，检查组合路径覆盖。 |
 | [FPGA 资源](skills/readable-verilog-fpga/SKILL.md) | 为目标器件选用原语或 IP。 |
 | [工作区](skills/readable-verilog-workspace/SKILL.md) | 建立工程目录，整理源文件。 |
 | [手册](skills/readable-verilog-manual/SKILL.md) | 导出规格说明和实现手册。 |
 
 ## 完整设计调度
+
+调度器先按交付目标区分新设计、已有 RTL 排错和已有 RTL 优化。CLI 可传 `--task-type design|debug|optimize`；后两类按编译顺序传 `--source`。排错从现状规格和首个故障证据开始，优化从原版行为和目标指标基线开始。
 
 规格明确每种输入组合对应的功能、波形与输出效果；调度器列出同阶段主责和协作技能，workspace 按阶段负责版本、源清单或交付路径。
 
@@ -70,7 +77,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 安装
 
-克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/verilog-suite-v3.1.0.zip)，在根目录运行对应命令，按提示选择平台。
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/verilog-suite-v3.2.0.zip)，在根目录运行对应命令，按提示选择平台。
 
 - Windows：`.\install.bat` 或 `.\install.ps1`
 - Linux / macOS（Bash 4.2+）：`bash install.sh`
@@ -95,14 +102,12 @@ install.bat -Platform codex -Json
 
 </details>
 
-WorkBuddy 桌面版可在安装菜单选择 `workbuddy`，或运行 `.\install.bat -Platform workbuddy`。开放平台「发布技能」上传 [workbuddy-readable-verilog-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-readable-verilog-3.1.0.zip)；客户端市场安装用 [workbuddy-marketplace-3.1.0.zip](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/workbuddy-marketplace-3.1.0.zip)。[WorkBuddy 插件安装](docs/plugins/workbuddy.md)
-
 ### DeepSeek Harness 插件
 
-下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.1.0/dsh-readable-verilog-3.1.0.tgz)，在下载目录运行：
+下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/dsh-readable-verilog-3.2.0.tgz)，在下载目录运行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.1.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.2.0.tgz
 ```
 
 ## 需要准备什么
@@ -230,7 +235,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Jiyuan Liu and He Li},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.1.0},
+  version      = {3.2.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

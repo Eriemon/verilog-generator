@@ -77,8 +77,8 @@ def _split_plain_declarations(text, tree):
     return data.decode("utf-8")
 
 
-def _order_independent_items(text, tree):
-    """在源码可证明互不依赖的连续声明区和具名实例连接中排序。"""
+def _order_independent_declarations(text, tree):
+    """只排序可证明互不依赖的连续声明，实例绑定沿用作者顺序。"""
     data = text.encode("utf-8")
     edits = []
     def emit(group):
@@ -100,28 +100,58 @@ def _order_independent_items(text, tree):
                 continue
             emit(group)
             group = [(a, b, match.groups())] if match else []
-            if member.kind.name != "HierarchyInstantiation":
-                continue
-            for instance in member.instances:
-                if not isinstance(instance, syntax.SyntaxNode):
-                    continue
-                ports = [x for x in instance.connections if isinstance(x, syntax.SyntaxNode)]
-                if len(ports) < 2:
-                    continue
-                a, b = ports[0].sourceRange.start.offset, ports[-1].sourceRange.end.offset
-                if b"//" in data[a:b] or b"/*" in data[a:b]:
-                    continue
-                items = [data[x.sourceRange.start.offset:x.sourceRange.end.offset] for x in ports]
-                named = [re.fullmatch(rb"\.\s*([A-Za-z_]\w*)\s*\(\s*(?:[A-Za-z_]\w*)?\s*\)", item) for item in items]
-                if all(named) and len({n[1] for n in named}) == len(named):
-                    edits.append((a, b, b", ".join(item for _, item in sorted(zip([n[1] for n in named], items)))))
         emit(group)
     for a, b, replacement in sorted(edits, reverse=True):
         data = data[:a] + replacement + data[b:]
     return data.decode("utf-8")
 
 
-def format_text(text, path=None, labels=None):
+def _named_mapping_lists(tree):
+    groups = []
+    def collect(node):
+        if not isinstance(node, syntax.SyntaxNode) or node.kind.name != "HierarchyInstantiation":
+            return
+        instances = [i for i in node.instances if isinstance(i, syntax.SyntaxNode)]
+        lists = [(i, i.connections) for i in instances]
+        if node.parameters:
+            lists.append((node.parameters, node.parameters.parameters))
+        for owner, items in lists:
+            entries = [i for i in items if isinstance(i, syntax.SyntaxNode)]
+            if entries and all(i.kind.name in {"NamedParamAssignment", "NamedPortConnection"} for i in entries):
+                commas = [i.location.offset for i in items if isinstance(i, parsing.Token)]
+                groups.append((owner, entries, commas))
+    tree.root.visit(collect)
+    return groups
+
+
+def _align_mapping_columns(text, tree):
+    data = text.encode("utf-8")
+    padding = []
+    for _, entries, _ in _named_mapping_lists(tree):
+        rows = []
+        for entry in entries:
+            start = entry.dot.location.offset
+            left, right = entry.openParen.location.offset, entry.closeParen.location.offset
+            if b"\n" in data[start:right]:
+                continue
+            rows.append((left, right, _display_width(data[start:left].decode()),
+                         _display_width(data[left + 1:right].decode())))
+        if rows:
+            name_width = max(r[2] for r in rows) + 1
+            value_width = max(r[3] for r in rows) + 1
+            for left, right, name, value in rows:
+                padding.extend(((left, name_width - name), (right, value_width - value)))
+    parts = []
+    start = 0
+    for offset, width in sorted(padding):
+        parts.extend((data[start:offset], b" " * width))
+        start = offset
+    return (b"".join(parts) + data[start:]).decode("utf-8")
+
+
+def format_text(text, path=None, labels=None, *, align_instance_columns=False):
+    if not isinstance(align_instance_columns, bool):
+        raise ValueError("align_instance_columns 应为布尔值")
     # 预处理分支可能含非活动源码；保留无法完整解析的条件段和宏。
     if re.search(r"(?m)^\s*`(?:ifdef|ifndef|elsif|else|endif)\b", text):
         # 完整模块分支可独立排版。模块内部宏分支须保持预处理上下文。
@@ -135,7 +165,7 @@ def format_text(text, path=None, labels=None):
                 return text
             if not _modules(branch):
                 return text
-            chunks[index] = format_text(chunks[index], path, labels)
+            chunks[index] = format_text(chunks[index], path, labels, align_instance_columns=align_instance_columns)
         return "".join(chunks)
     if re.search(r"`(?!timescale\b|default_nettype\b)", text):
         return text
@@ -145,7 +175,7 @@ def format_text(text, path=None, labels=None):
     if split != text:
         text = split
         tree = parse_text(text, path)
-    ordered = _order_independent_items(text, tree)
+    ordered = _order_independent_declarations(text, tree)
     if ordered != text:
         text = ordered
         tree = parse_text(text, path)
@@ -156,14 +186,31 @@ def format_text(text, path=None, labels=None):
     module_names = {m.header.moduleKeyword.location.offset: m.header.name.valueText for m in modules}
     header_ends = set()
     case_headers = set()
+    literal_continuations = set()
+    compact_statements = set()
     decl_names = set()
     group_starts = set()
+    mapping_opens, mapping_closes, mapping_commas, instance_names = set(), set(), set(), set()
+    for owner, _, commas in _named_mapping_lists(tree):
+        mapping_opens.add(owner.openParen.location.offset)
+        mapping_closes.add(owner.closeParen.location.offset)
+        mapping_commas.update(commas)
+        if owner.kind.name == "ParameterValueAssignment":
+            first_instance = owner.parent.instances[0]
+            instance_names.add(first_instance.sourceRange.start.offset)
     def record_layout(node):
         if isinstance(node, syntax.SyntaxNode):
             if node.kind.name == "CaseStatement":
                 case_headers.add(node.closeParen.location.offset)
+            elif node.kind.name == "IntegerVectorExpression":
+                if node.size:
+                    literal_continuations.add(node.base.location.offset)
+                literal_continuations.add(node.value.location.offset)
             elif node.kind.name == "Declarator":
                 decl_names.add(node.name.location.offset)
+            elif node.kind.name in {"ConditionalStatement", "ForLoopStatement", "LoopStatement"}:
+                if node.statement.kind.name == "ExpressionStatement":
+                    compact_statements.add(node.statement.sourceRange.start.offset)
             if node.kind.name in REGIONS or node.kind.name in {
                 "StandardCaseItem", "DefaultCaseItem", "FunctionDeclaration",
                 "TaskDeclaration", "InitialBlock", "GenerateRegion",
@@ -176,6 +223,7 @@ def format_text(text, path=None, labels=None):
     depth = parens = brackets = cursor = 0
     line = prev = ""
     header = False
+    in_mapping = False
     comment_column = 48
 
     def flush():
@@ -238,9 +286,13 @@ def format_text(text, path=None, labels=None):
                     lines.append("")
                 lines.extend(_header(module_name))
                 lines.append("")
-        if header and word == ")" and parens == 1:
+        if offset in mapping_closes or (header and word == ")" and parens == 1):
             flush()
             depth = max(0, depth - 1)
+        if offset in mapping_closes:
+            in_mapping = False
+        elif offset in mapping_opens:
+            in_mapping = True
         if header and word == "(" and parens == 0 and prev != "#":
             flush()
         # 转义标识符的结束空格具有词法意义。
@@ -249,16 +301,18 @@ def format_text(text, path=None, labels=None):
             join = False
         if word == "[":
             join = prev in {"input", "output", "inout", "reg", "wire", "signed", "parameter", "localparam"}
-        if prev == "]" and offset in decl_names:
+        if offset in instance_names or offset in literal_continuations or (prev == "]" and offset in decl_names):
+            join = False
+        if offset in compact_statements or (prev in {"!", "~"} and token.kind.name in {"Identifier", "IntegerLiteral"}):
             join = False
         if prev.startswith("\\"):
             join = True
-        if line and join and len(line.expandtabs(4)) + len(word) > 100 and word in {"+", "-", "&&", "||", "&", "|", "^"}:
+        if line and join and not in_mapping and len(line.expandtabs(4)) + len(word) > 100 and word in {"+", "-", "&&", "||", "&", "|", "^"}:
             flush()
         line += (" " if line and join else "") + word
         if word == "(":
             parens += 1
-            if header and parens == 1:
+            if offset in mapping_opens or (header and parens == 1):
                 flush()
                 depth += 1
         elif word == ")":
@@ -267,7 +321,7 @@ def format_text(text, path=None, labels=None):
             brackets += 1
         elif word == "]":
             brackets -= 1
-        if word == "," and header and parens == 1 and not brackets:
+        if offset in mapping_commas or (word == "," and header and parens == 1 and not brackets):
             flush()
         if offset in header_ends:
             flush()
@@ -287,17 +341,23 @@ def format_text(text, path=None, labels=None):
         lines.extend(tail.splitlines())
     candidate = "\n".join(lines).rstrip() + "\n"
     candidate_tree = parse_text(candidate, path)
+    if align_instance_columns:
+        candidate = _align_mapping_columns(candidate, candidate_tree)
+        candidate_tree = parse_text(candidate, path)
     if not tree.root.isEquivalentTo(candidate_tree.root):
         raise ValueError("格式化候选的语法结构发生变化")
     return candidate
 
 
-def format_file(path, write=False, regions_only=False, *, labels=None):
+def format_file(path, write=False, regions_only=False, *, labels=None, align_instance_columns=False):
     path = Path(path)
     raw = path.read_bytes()
     bom = raw.startswith(b"\xef\xbb\xbf")
     before = raw.decode("utf-8-sig")
-    render = (lambda source: region_text(source, path, labels)[0]) if regions_only else (lambda source: format_text(source, path, labels))
+    def render(source):
+        if regions_only:
+            return region_text(source, path, labels)[0]
+        return format_text(source, path, labels, align_instance_columns=align_instance_columns)
     result = render(before)
     if render(result) != result:
         raise ValueError("二次格式化结果不稳定")

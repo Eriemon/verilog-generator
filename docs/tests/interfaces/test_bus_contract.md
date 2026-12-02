@@ -1,5 +1,7 @@
 # 总线参考与协作回归
 
+`test_uart_goal_loads_bus_before_spec_questions_and_rtl` 覆盖中文 UART 目标省略 --protocol 的规格入口、写 RTL 和修复动作的必读项，以及 rx_data 的方向和协议名建议。
+
 逐项验证存储、视频、调试与工业接口的请求拼写，IIS/CAN FD 仍落到原页；用 SSD→NVMe→PCIe、MIPI→CSI-2→D-PHY→Video 和 J-Link→SWD 组合检查调度。BT.656 测试从参考页直接编译 8 位 TRS 检测器，覆盖八种 F/V/H 合法 XY 字、每种保护位错误及无前缀的数据字。
 
 工业通信与采样回归检查别名、分层调度及各页端口前缀；从资料提取同一条 Modbus 请求，独立计算 RTU CRC16、ASCII LRC、TCP MBAP 长度并比较地址和 PDU。ADC 用例直接编译资料中的模块，以 14/16 位两种参数核对最小码、中点、最大码、负一和空拍保持。测试覆盖这些示例和软件交付，不替代完整协议栈或板级符合性验证。

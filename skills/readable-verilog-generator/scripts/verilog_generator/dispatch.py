@@ -4,10 +4,13 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 import tempfile
+import uuid
 
-from .orchestration import attach_plan, host_handoff, task_contract
+from .orchestration import WORKSPACE_ENTRY, attach_plan, host_handoff, task_contract, workspace_handoff
+from .existing_rtl import FLOWS, source_spec, task_type as select_task_type
 from .models.golden import cases_for, dependency_hashes, digest, run_model
 from .workspaces.layout import workspace, protected, source_issues
 
@@ -20,9 +23,12 @@ def assign_skills(result):
         return result
     lead = lead.removeprefix("readable-verilog-")
     teams = {
+        "review": ("核对原版行为、目标指标、约束和可复用基线", [
+            ("workspace", "", "确定基线、工具工程与交付报告的位置"),
+        ]),
         "generator": ("核对本次交付目标和宿主 Goal 状态", []),
         "workspace": ("核对工程布局、文件归属与本次源清单", []),
-        "spec": ("讨论输入组合、可见效果和采样边沿，展示波形并取得确认", [
+        "spec": ("按模块选取规格确认事项，展示本次约定、验收示例和波形，取得用户明确确认", [
             ("workspace", "", "定位规格版本、端口来源和波形目录"),
             ("model", "草稿中已有可推演场景，或确认前检查采样与判据时", "只读评估场景能否逐拍驱动和独立判定"),
         ]),
@@ -58,6 +64,15 @@ def assign_skills(result):
         ]),
     }
     primary, support = teams[lead]
+    if result.get("task_type") == "debug" and lead == "debug":
+        support.append(("spec", "首次读取已有代码现状或期望有歧义时", "对照 source_spec、已有需求及失败用例，区分实现事实与期望"))
+    if lead in {"generate", "edit"} or (lead == "verify" and result["status"] in {"write_testbench", "repair_trace"}):
+        support.append(("compact", "进入本次 Verilog 撰写或修改阶段时", "动笔前与主责同轮读取，逐分支选择紧凑写法并保留作用域和执行顺序"))
+    if lead in {"spec", "model", "generate", "edit", "format", "verify", "debug", "manual"}:
+        support.extend([
+            ("fsm", "本阶段涉及状态机时", "按转移表核对三段分工、非法恢复及输出采样拍"),
+            ("always", "本阶段涉及过程触发、寄存器更新或组合译码时", "核对时序块的单一写入目标、复位使能优先级与组合覆盖"),
+        ])
     workspace_task = {
         "await_confirmation": "绑定交给用户的规格版本、示例表和波形文件",
         "revise": "保留旧版本与反例，隔离待重新确认的规格和 golden",
@@ -69,10 +84,10 @@ def assign_skills(result):
     result["active_skills"] = [{"skill": owner, "entry": "SKILL.md" if lead == "generator" else f"../{owner}/SKILL.md",
                                 "role": "lead", "task": primary}]
     for name, when, task in support:
-        if lead == "spec" and name == "model" and result["status"] == "draft" and not result.get("interface_review"):
+        if lead == "spec" and name == "model" and result["status"] in {"draft", "select_spec_questions", "await_scope_confirmation"} and not result.get("interface_review"):
             continue
         if name == "workspace":
-            when = "本阶段定位、创建或核对工程产物时"
+            when = "定位或核对工程产物时；在指定工作目录创建或移动文件前必须同轮装载"
             task = workspace_task or task
         result["active_skills"].append({"skill": "readable-verilog-" + name, "role": "support",
                                         "when": when, "task": task, "handoff_to": owner})
@@ -92,9 +107,9 @@ def assign_skills(result):
                                         "when": "已选 FPGA，当前阶段涉及器件资源、IP 或厂商模型时",
                                         "task": duties[lead], "handoff_to": owner})
     if result.get("bus_contracts"):
-        duties = {"spec": "确认协议版本、角色、边沿、传输成立条件和板级边界",
+        duties = {"spec": "先读协议设计页，按 port_prefix 确定端口全名、方向、角色与采样边沿；落实到端口表、波形和检查点",
                   "model": "核对模型逐事务计数及等待、错误、恢复的周期约定",
-                  "generate": "核对通道分工、缓冲、CDC 和反压策略",
+                  "generate": "按同版 spec 的协议端口全名实现并绑定，核对通道分工、缓冲、CDC 和反压策略",
                   "edit": "核对变更影响的接口时序和对端兼容性",
                   "format": "核对协议通道分组与端口绑定顺序",
                   "verify": "按协议角色设计独立对端激励和边界检查",
@@ -118,10 +133,38 @@ def save(path, value):
         temporary.unlink(missing_ok=True)
 
 
+def require_dsh_answer(folder, session, challenge, revision):
+    if not isinstance(challenge, str) or not re.fullmatch("[0-9a-f]{32}", challenge):
+        raise ValueError("缺少有效的 DSH 提问记录")
+    approval = folder / f"spec-approval-{challenge}.json"
+    if protected(approval) or not approval.is_file():
+        raise ValueError("缺少本次用户确认，请调用 verilog_confirm_spec 等待真实用户答复")
+    answer = json.loads(approval.read_bytes())
+    if (answer.get("session") != session or answer.get("revision") != revision
+            or answer.get("challenge") != challenge or answer.get("approved") is not True or not answer.get("call_id")):
+        raise ValueError("用户答复与本会话、本轮问题或本次规格版本不匹配")
+    return answer["call_id"]
+
+
 def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, includes=(),
              keep_layout=None, pass_marker=None, fail_marker=None, protocols=(), design_only=None, goal=None,
-             host_observation=None):
+             host_observation=None, task_type=None, spec_questions=None, spec_answered=False, dsh_session=None):
     work = Path(work).resolve()
+    if (spec_questions is not None or spec_answered) and (confirm is not None or reopen is not None):
+        raise ValueError("规格问答与正式规格确认或退回须分别执行")
+    legacy = (work / "spec.json").is_file() or (work / "model.py").is_file()
+    folder = work / (".readable-verilog" if legacy else "reports/workflow")
+    snapshot = folder / "task.json"
+    safe_snapshot = not any(protected(p) for p in (folder.parent, folder, snapshot))
+    previous = json.loads(snapshot.read_bytes()) if safe_snapshot and snapshot.is_file() else {}
+    kind = select_task_type(task_type, goal, previous)
+    if kind in FLOWS:
+        if spec_questions or spec_answered:
+            raise ValueError("规格问题用于 design 路线")
+        if not safe_snapshot:
+            raise ValueError("调度产物目录及任务记录不能为链接")
+        return dispatch_existing(work, folder, kind, goal, sources, bench, includes, top,
+                                 pass_marker, fail_marker, host_observation)
     layout = workspace(work, initialize=True)
     if not layout["passed"]:
         folder = work / (".readable-verilog" if layout["legacy"] else "reports/workflow")
@@ -131,7 +174,10 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             previous = json.loads(snapshot.read_bytes())
         result = assign_skills({"passed": False, "status": "organize_workspace",
                                 "next_skill": "readable-verilog-workspace", "layout": layout})
-        return attach_plan(result, task_contract(previous, None, goal, design_only, protocols), host_observation)
+        task = task_contract(previous, None, goal, design_only, protocols)
+        if dsh_session or previous.get("dsh_session"):
+            task["dsh_session"] = dsh_session or previous["dsh_session"]
+        return attach_plan(result, task, host_observation)
     artifacts = work / (".readable-verilog" if layout["legacy"] else "reports/workflow")
     if protected(artifacts):
         raise ValueError("调度产物目录不能为链接")
@@ -144,13 +190,37 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             raise ValueError("任务目标文件不能为链接")
         previous = json.loads(task_file.read_bytes()) if task_file.exists() else {}
         task = task_contract(previous, work / layout["spec"], goal, design_only, protocols)
+        session = dsh_session or previous.get("dsh_session")
+        if session:
+            task["dsh_session"] = session
+        elif (Path(__file__).resolve().parents[4] / "cordis.patch.yml").is_file():
+            raise ValueError("DSH 安装包需要 verilog_runtime 返回的 --dsh-session 参数")
+        spec_path = work / layout["spec"]
+        prior = previous.get("spec_questions") if previous.get("objective") == task["objective"] else None
+        if spec_questions is not None or prior or spec_answered:
+            if protected(spec_path) or not spec_path.resolve().is_relative_to(work):
+                raise ValueError("规格路径不能指向工程外部或链接")
+            if spec_questions is not None:
+                questions = list(dict.fromkeys(q.strip() for q in spec_questions))
+                if not questions or "" in questions or "<本设计的具体规格问题>" in questions or spec_answered:
+                    raise ValueError("请传入非空的具体规格问题")
+                task["spec_questions"] = questions
+            elif prior and not spec_answered:
+                task["spec_questions"] = prior
+            elif spec_answered and (not spec_path.is_file() or confirm is not None):
+                raise ValueError("请先取得用户答复并将结论写入规格草稿")
+            if session and task.get("spec_questions"):
+                same_batch = prior == task["spec_questions"] and previous.get("dsh_session") == session
+                task["question_challenge"] = (previous.get("question_challenge") if same_batch else None) or uuid.uuid4().hex
+            elif session and spec_answered and prior:
+                require_dsh_answer(artifacts, session, previous.get("question_challenge"), None)
         handoff = host_handoff(task["objective"], host_observation)
         if sources or bench or top or includes or keep_layout or pass_marker or fail_marker:
             task["inputs"] = {"sources": [str(Path(p).resolve()) for p in sources],
                               "bench": [str(Path(p).resolve()) for p in bench],
                               "includes": [str(Path(p).resolve()) for p in includes],
                               "top": top, "keep_layout": keep_layout, "pass_marker": pass_marker, "fail_marker": fail_marker}
-        elif task["objective"] == previous.get("objective") and previous.get("inputs"):
+        elif previous.get("task_type", "design") == "design" and task["objective"] == previous.get("objective") and previous.get("inputs"):
             inputs = task["inputs"] = previous["inputs"]
             sources, bench, includes = inputs["sources"], inputs["bench"], inputs["includes"]
             top, keep_layout = inputs["top"], inputs["keep_layout"]
@@ -167,19 +237,25 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             if previous != task:
                 save(task_file, task)
             result = advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes,
-                             keep_layout, pass_marker, fail_marker, task["design_only"], task["objective"])
+                             keep_layout, pass_marker, fail_marker, task["design_only"], task["objective"],
+                             task.get("spec_questions", []), session)
         result["workspace_check"] = {"passed": layout["passed"], "root": layout["root"],
                                      "spec": layout["spec"], "model": layout["model"],
                                      "source_count": len(layout["sources"])}
         if result["next_skill"] not in (None, "readable-verilog-generator"):
             selected = list(task["protocols"])
-            if selected:
+            catalog = None
+            if selected or result["next_skill"] in {"readable-verilog-spec", "readable-verilog-generate", "readable-verilog-edit"}:
                 from .interfaces.catalog import profiles
-                catalog = profiles(selected)
-                result["bus_contracts"] = {"selected": [p["protocol"] for p in catalog["profiles"]],
+                catalog = profiles(selected, context=task["objective"] or "")
+            if catalog and (selected or catalog["profiles"]):
+                names = [p["protocol"] for p in catalog["profiles"]]
+                result["bus_contracts"] = {"selected": names if selected else [],
                                            "port_prefixes": {p["protocol"]:p["port_prefix"] for p in catalog["profiles"]},
                                            "references": {p["protocol"]:p["reference"] for p in catalog["profiles"]},
                                            "needs_specification": catalog["needs_specification"]}
+                if not selected:
+                    result["bus_contracts"]["mentioned"] = names
         assign_skills(result)
         attach_plan(result, task, host_observation)
         result["plan"]["changed"] = any(previous.get(k) != task[k] for k in ("objective", "design_only")) or not previous
@@ -189,7 +265,94 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
         lock.rmdir()
 
 
-def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective):
+def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, pass_marker, fail_marker, observation):
+    """Freeze the as-built spec, then hand off the entire route to the host without initializing a design project."""
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = folder / ".dispatch-lock"
+    lock.mkdir()
+    try:
+        task_file = folder / "task.json"
+        previous = json.loads(task_file.read_bytes()) if task_file.is_file() else {}
+        same = previous.get("task_type") == kind and (goal is None or goal.strip() == previous.get("objective"))
+        task = dict(previous) if same else {"task_type": kind, "objective": None}
+        if goal is not None:
+            if not goal.strip():
+                raise ValueError("--goal 需要具体的交付目标")
+            task["objective"] = goal.strip()
+        inputs = dict(task.get("inputs", {}))
+        for key, values in (("sources", sources), ("bench", bench), ("includes", includes)):
+            if values:
+                inputs[key] = [str(Path(p).resolve()) for p in values]
+        for key, value in (("top", top), ("pass_marker", pass_marker), ("fail_marker", fail_marker)):
+            if value:
+                inputs[key] = value
+        task["inputs"] = inputs
+        handoff = host_handoff(task["objective"], observation)
+        stages = [{"skill": "readable-verilog-" + name, "entry": f"../readable-verilog-{name}/SKILL.md",
+                   "task": instruction} for name, instruction in FLOWS[kind]]
+        for stage in stages:
+            if stage["skill"] in {"readable-verilog-spec", "readable-verilog-edit"}:
+                stage["required_if_defining_bus_ports"] = ["../readable-verilog-bus/SKILL.md"]
+            if stage["skill"] == "readable-verilog-edit":
+                stage["required_entries"] = [stage["entry"], "../readable-verilog-compact/SKILL.md", WORKSPACE_ENTRY]
+                if kind == "optimize":
+                    stage["support"] = {"合并控制分支时": "../readable-verilog-branch-simplify/SKILL.md",
+                                        "优化比较或译码时": "../readable-verilog-compare-optimize/SKILL.md"}
+            else:
+                stage["required_if_creating_or_moving_files"] = [WORKSPACE_ENTRY]
+        result = {"passed": False, "task_type": kind, "task": task, "host_goal": handoff,
+                  "plan": {"stages": stages, "changed": not same}}
+        files = inputs.get("sources", [])
+        if handoff["action"] in {"resolve_goal_conflict", "await_user_resume"}:
+            status, lead, action = handoff["action"], "generator", {"kind": "wait_for_user"}
+        elif not files:
+            status, lead = "select_existing_sources", "workspace"
+            action = {"kind": status, "instruction": "根据用户提供的源码和工程清单定位原设计，按原目录、编译顺序传入 --source；头文件搜索目录用 -I。",
+                      "resume_argv_template": [sys.executable, "-B", "-m", "verilog_generator", "dispatch",
+                                               "--work-dir", str(work), "--task-type", kind, "--source", "<rtl_file>"]}
+        else:
+            if any(not Path(p).is_file() for p in files):
+                raise ValueError("已有 RTL 源文件缺失：" + "、".join(p for p in files if not Path(p).is_file()))
+            context = inputs.get("includes", [])
+            old_inputs = previous.get("inputs", {})
+            if not same or files != old_inputs.get("sources") or context != old_inputs.get("includes", []):
+                task.pop("baseline", None)
+            revision = task.get("baseline", "")
+            if revision and not re.fullmatch("[a-f0-9]{64}", revision):
+                raise ValueError("现状规格基线标识无效")
+            baseline = folder / ("source-spec-" + revision + ".json")
+            if not task.get("baseline"):
+                spec = source_spec(files, context)
+                revision = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+                baseline = folder / ("source-spec-" + revision + ".json")
+                save(baseline, spec)
+                task["baseline"] = revision
+            else:
+                if protected(baseline) or not baseline.is_file():
+                    raise ValueError("原版现状规格缺失或路径不安全")
+                spec = json.loads(baseline.read_bytes())
+                if hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest() != revision:
+                    raise ValueError("原版现状规格已改变，请恢复该基线再续跑")
+            status = "diagnose_existing_rtl" if kind == "debug" else "baseline_optimization"
+            lead = "debug" if kind == "debug" else "review"
+            action = {"kind": status, "objective": task["objective"], "source_spec": str(baseline),
+                      "existing_specs": [str(p) for p in (work / "spec.json", work / "docs/spec/spec.json") if p.is_file()],
+                      "inputs": inputs, "steps": stages,
+                      "changed_sources": [p for p, sha in spec["sources_sha256"].items()
+                                          if not Path(p).is_file() or digest(Path(p)) != sha],
+                      "instruction": "当前宿主先读取现状规格，再按 steps 和用户要求执行到交付；记录实测证据。"}
+        result.update(status=status, next_skill="readable-verilog-" + lead, next_action=action)
+        assign_skills(result)
+        workspace_handoff(action, result["active_skills"][0]["entry"])
+        if action["kind"] != "wait_for_user":
+            save(task_file, task)
+        save(folder / "last-run.json", result)
+        return result
+    finally:
+        lock.rmdir()
+
+
+def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session):
     from .workflows.full import check_ports, deliver, first_mismatch
     from .specs import specification as spec_renderer
     from .specs.specification import interface_summary, load_spec
@@ -197,11 +360,11 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     receipt = artifacts / "state.json"
     state = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
 
-    if state.get("objective") != objective:
+    if state.get("objective") != objective or state.get("dsh_session") != dsh_session:
         state = {}
 
     def save_state(value):
-        save(receipt, {**value, "objective": objective})
+        save(receipt, {**value, "objective": objective, "dsh_session": dsh_session})
 
     target = {}
     language = "Chinese"
@@ -216,22 +379,34 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                 "next_skill": "readable-verilog-" + skill if skill else None, "implementation_target": target,
                 "comment_language": language, **evidence}
 
-    target_question = "本次 RTL 面向 FPGA、ASIC（IC）还是纯仿真？代码注释使用中文（Chinese，默认）、English，还是自定义语言？"
+    if questions:
+        if confirm is not None:
+            raise ValueError("请先取得这些规格问题的答复，再确认最终规格")
+        if state.get("confirmed") or state.get("presented"):
+            save_state({})
+        before_draft = not spec.is_file()
+        status = "await_scope_confirmation" if before_draft else "await_spec_answers"
+        heading = f"本次目标：{objective}\n\n" if objective else ""
+        question = heading + "\n".join(f"{i}. {q}" for i, q in enumerate(questions, 1))
+        if before_draft:
+            question += "\n\n请答复上述规格事项，并确认或修正本次范围。"
+        return step("spec", status, path=str(spec), spec_questions=questions, question=question)
     if not spec.is_file():
-        if not objective:
-            target_question = "请确定要交付的功能和验收结果（--goal）。" + target_question
-        return step("spec", "draft", path=str(spec), question=target_question, choices=spec_renderer.TARGET_KINDS)
+        if objective:
+            return step("spec", "select_spec_questions", path=str(spec))
+        return step("spec", "await_scope_confirmation", path=str(spec), question="本次需要交付什么功能或结果？")
     revision = digest(spec)
     try:
         document = json.loads(spec.read_text(encoding="utf-8-sig"))
         target = spec_renderer.implementation_target(document)
         language = spec_renderer.comment_language(document)
     except ValueError as error:
-        return step("spec", "draft", path=str(spec), problem=str(error), question=target_question)
+        return step("spec", "draft", path=str(spec), problem=str(error))
     if not objective:
-        return step("spec", "draft", path=str(spec), question="请从需求确定具体交付目标和验收结果（--goal）。", choices=spec_renderer.TARGET_KINDS)
-    if not target.get("kind"):
-        return step("spec", "draft", path=str(spec), question=target_question, choices=spec_renderer.TARGET_KINDS)
+        return step("spec", "draft", path=str(spec), question="本次需要交付什么功能或结果？")
+    missing_tools = spec_renderer.tool_location_questions(target)
+    if missing_tools:
+        return step("spec", "draft", question=" ".join(row["question"] for row in missing_tools), tool_fields=missing_tools)
     drafts = artifacts if layout["legacy"] else work / "docs/spec/revisions"
     if protected(drafts):
         raise ValueError("规格版本目录不能为链接")
@@ -254,9 +429,9 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         preview = "svg" if shutil.which("wavedrom") else "wavejson"
         draft = drafts / f"spec-{revision}-{layout_hash}-{preview}"
         try:
+            cases_for(spec)
             if not draft.exists():
                 deliver(spec, draft)
-            cases_for(spec)
         except (ValueError, KeyError, TypeError) as error:
             try:
                 proposed = interface_summary(load_spec(spec, check_contract=False))
@@ -271,15 +446,21 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             return step("spec", "render_waveform", documents=str(draft), pending_waveforms=missing,
                         problem="请使用已有 WaveDrom CLI 渲染必需时序图后重新调度")
         if confirm is None and state.get("confirmed") != revision:
-            state = {"presented": revision}
+            if state.get("presented") != revision:
+                state = {"presented": revision}
+            if dsh_session and not state.get("challenge"):
+                state["challenge"] = uuid.uuid4().hex
             save_state(state)
             return step("spec", "await_confirmation", revision=revision, documents=str(draft),
                         interface_review=interface_summary(load_spec(spec, check_contract=False)),
-                        question=f"请确认本版代码注释语言（{language}）、实现目标、模块接口（角色、方向、位宽表达式与默认展开、参数范围、时钟复位）及相应波形和周期行为。")
+                        question="请核对本版规格中约定的行为和验收示例。如需修改，请指出对应项；如已符合要求，请明确确认本版。")
         if state.get("confirmed") != revision:
             if state.get("presented") != revision or confirm != revision:
                 raise ValueError("请先展示并确认当前版本的规格和波形")
-            state = {"confirmed": revision}
+            confirmed_state = {"confirmed": revision}
+            if dsh_session:
+                confirmed_state["approval_call_id"] = require_dsh_answer(artifacts, dsh_session, state.get("challenge"), revision)
+            state = confirmed_state
             save_state(state)
     if confirm is not None and confirm != revision:
         raise ValueError("确认版本与当前规格不一致")
@@ -376,7 +557,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     region_findings = []
     for path in sources:
         try:
-            before, after = format_file(path, labels=labels)
+            before, after = format_file(path, labels=labels, align_instance_columns=document.get("align_instance_columns", False))
         except MissingRegionTitle as error:
             return step("spec", "revise", path=str(spec), question=str(error))
         except (ValueError, UnicodeError) as error:
@@ -406,13 +587,18 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         detail = diagnose(sources, "elaboration", raw, includes=includes)
         return step("debug", "diagnose_structure", review=review_report, diagnosis=detail, **evidence)
     try:
-        check_ports(load_spec(spec), sources, includes)
+        modules = load_spec(spec)
+        check_ports(modules, sources, includes)
     except ValueError as error:
         return step("edit", "repair_interface", problem=str(error), **evidence)
     if not bench or not top:
         return step("verify", "write_testbench", review=review_report, **evidence)
-    sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker)
+    observed = []
+    sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker, observed_trace=observed)
     if not sim["passed"]:
+        if sim.get("trace_error"):
+            return step("verify", "repair_trace", simulation=sim, problem=sim["trace_error"],
+                        functional_verdict="fail", **evidence)
         failed = sim["stages"][-1]
         log = (failed["stderr"] + "\n" + failed["stdout"]).strip() or "未观察到自检通过标记"
         # verify records Icarus compilation first, then vvp only if compilation succeeded.
@@ -422,7 +608,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         status = "diagnose_structure" if compile_failed else "diagnose_simulation"
         return step("debug", status, simulation=sim, functional_verdict=sim["functional_verdict"], diagnosis=detail, **evidence)
     reference = json.loads(golden.read_text(encoding="utf-8"))["trace"]
-    mismatch = first_mismatch(sim, reference)
+    model_top = document.get("model_top") or next(iter(modules))
+    mismatch = first_mismatch(sim, reference, modules[model_top], observed=observed)
     if (digest(spec), digest(model), dependency_hashes(document, model)) != (revision, model_hash, dependencies):
         raise ValueError("验收期间规格或模型已变更，请重新调度")
     if mismatch:
@@ -430,9 +617,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         pin = None
         if isinstance(expected, dict) and isinstance(actual, dict) and isinstance(actual.get("outputs"), dict):
             if (expected["case"], expected["cycle"]) == (actual.get("case"), actual.get("cycle")):
-                pin = next((p for p,v in expected["outputs"].items() if v != actual["outputs"].get(p)), None)
-        contract = json.loads(spec.read_text(encoding="utf-8-sig"))
-        dut = contract.get("model_top") or next(iter(load_spec(spec)))
+                pin = mismatch.get("port")
+        dut = model_top
         detail = diagnose([*sources, *bench], "simulation", f"Golden mismatch at trace index {mismatch['index']}",
                           signal=pin, top=top, includes=includes, module=dut)
         return step("debug", "diagnose_mismatch", functional_verdict="fail", first_mismatch=mismatch, diagnosis=detail, **evidence)

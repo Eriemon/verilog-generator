@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-DIRECTORIES = ("rtl", "sim", "ip", "tools", "scripts", "docs", "spec", "model", "tb", "reports")
+DIRECTORIES = ("rtl", "sim", "prj", "ip", "tools", "scripts", "docs", "spec", "model", "tb", "reports")
 HDL = {".v", ".sv", ".vh", ".svh", ".vhd", ".vhdl"}
 LAUNCHERS = {".ps1", ".psm1", ".bat", ".cmd", ".sh", ".bash", ".zsh", ".ksh", ".csh", ".fish"}
 SCRIPTS = {".py", ".tcl", ".pl", ".do", ".mk"} | LAUNCHERS

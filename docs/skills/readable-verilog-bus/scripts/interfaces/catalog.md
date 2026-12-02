@@ -1,5 +1,7 @@
 # 接口参考目录
 
+`profiles(requested, context=...)` 优先按显式参数查表。没有显式参数时，可在需求文本中匹配目录标题及别名，使用 ASCII 字母数字的词界区分协议与长标识符，支持中文紧邻 UART。CAN 使用原拼写以避开英文助动词。文本匹配结果由调度器标记为待核实的协议线索。
+
 storage 与 fabric-debug 分开记录存储层次、片上互连和调试接口；原族增补高速链路、摄像头/显示、串行和现场接口。TL-UL/UH/C 共用 tilelink 工程前缀，Aurora 和 SFP 的变体保留自身条目；PS/2、J-Link、1-Wire、D-PHY 和 CSI-2 采用可直接用作 Verilog 标识符的协议标记。
 
 industrial 族按网络传输、寄存器协议、现场控制器和编码器边界查询；sampling 族把转换方向、物理采样接口、JESD 版本及 DSP 样本接口分别列出。CANopen 的应用端口使用 canopen；SPI/LVDS/并行转换器以 adc 或 dac 标识所属采样端；I/Q 样本用 iq。跨层任务可同时选择多个端点。

@@ -1,4 +1,4 @@
-"""打包并在一个平台目录内安装十三个技能。"""
+"""打包并在一个平台目录内安装套件中的技能。"""
 import argparse
 import hashlib
 import json

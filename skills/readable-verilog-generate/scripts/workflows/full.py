@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from verilog_generator.specs.specification import load_spec, port_width, write_specs
+from verilog_generator.specs.specification import load_spec, port_width, valid_when_rules, write_specs
+from verilog_generator.verification.simulate import trace_values
 
 
 def check_ports(modules, sources, includes):
@@ -47,14 +48,43 @@ def check_ports(modules, sources, includes):
         raise ValueError(f"RTL 缺少规格模块: {sorted(modules.keys() - observed)}")
 
 
-def first_mismatch(simulation, reference):
-    lines = simulation["stages"][-1]["stdout"].splitlines()
-    observed = [json.loads(line[len("RVG_TRACE "):]) for line in lines if line.startswith("RVG_TRACE ")]
+def first_mismatch(simulation, reference, contract=None, *, observed=None):
+    if observed is None:
+        observed = list(trace_values(simulation["stages"][-1]["stdout"]))
+    module, ports = contract or ({}, [])
+    rules = valid_when_rules(ports)
+    checks = {(case["id"], check["cycle"], pin) for case in module.get("model_cases", [])
+              for check in case["checks"] for pin in check["outputs"]}
     for i in range(max(len(reference), len(observed))):
         expected = reference[i] if i < len(reference) else None
         actual = observed[i] if i < len(observed) else None
-        if i >= min(len(reference), len(observed)) or json.dumps(expected, sort_keys=True) != json.dumps(actual, sort_keys=True):
+        compared = actual
+        invalid_pin = None
+        if rules and isinstance(expected, dict) and isinstance(actual, dict):
+            left, right = expected.get("outputs"), actual.get("outputs")
+            if isinstance(left, dict) and isinstance(right, dict):
+                normalized = right.copy()
+                for pin, (guard, active) in rules.items():
+                    if type(right.get(guard)) is not int or right[guard] not in (0, 1):
+                        invalid_pin = guard
+                        break
+                    if right[guard] == active and (right.get(pin) is None or
+                            isinstance(right[pin], str) and re.fullmatch(r"[01xz?_]*[xz?][01xz?_]*", right[pin], re.I)):
+                        invalid_pin = pin
+                        break
+                    if (pin in left and pin in right and type(left.get(guard)) is int and type(right.get(guard)) is int
+                            and left[guard] == right[guard] == 1 - active
+                            and (expected.get("case"), expected.get("cycle"), pin) not in checks):
+                        normalized[pin] = left[pin]
+                compared = {**actual, "outputs": normalized}
+        if invalid_pin or i >= min(len(reference), len(observed)) or json.dumps(expected, sort_keys=True) != json.dumps(compared, sort_keys=True):
+            pin = invalid_pin
+            if pin is None and isinstance(expected, dict) and isinstance(compared, dict):
+                left, right = expected.get("outputs"), compared.get("outputs")
+                if isinstance(left, dict) and isinstance(right, dict):
+                    pin = next((p for p in left if p not in right or left[p] != right[p]), None)
             return {"index": i, "expected": expected, "actual": actual,
+                    "port": pin,
                     "expected_count": len(reference), "actual_count": len(observed)}
     return None
 
@@ -71,7 +101,7 @@ def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(
         staging = Path(work, "results")
         staging.mkdir()
         documents = write_specs(modules, staging)
-        missing_svg = [p for p in documents if p.endswith(".json") and str(Path(p).with_suffix(".svg")).replace("\\", "/") not in documents]
+        missing_svg = [p for p in documents if Path(p).parts[1:2] == ("waveforms",) and p.endswith(".json") and str(Path(p).with_suffix(".svg")).replace("\\", "/") not in documents]
         modern = json.loads(Path(spec).read_text(encoding="utf-8-sig")).get("schema") == "readable-verilog-spec"
         report = {"passed": not (modern and missing_svg), "documents": documents, "wavejson_without_svg": missing_svg}
         if bench:
@@ -91,14 +121,18 @@ def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(
             report["review"] = review(sources, includes)
             report["passed"] = report["passed"] and report["review"]["passed"]
             if report["passed"]:
-                simulation = verify([*sources, *bench], top, includes, True, 120)
+                observed = []
+                simulation = verify([*sources, *bench], top, includes, True, 120, observed_trace=observed)
                 report["simulation"] = simulation
-                mismatch = first_mismatch(simulation, reference)
-                report["trace_matches"] = mismatch is None
+                model_top = json.loads(Path(spec).read_bytes()).get("model_top") or next(iter(modules))
+                mismatch = first_mismatch(simulation, reference, modules[model_top], observed=observed) if simulation["passed"] else None
+                report["trace_matches"] = simulation["passed"] and mismatch is None
                 report["first_mismatch"] = mismatch
                 report["passed"] = simulation["passed"] and report["trace_matches"]
                 if simulation["passed"]:
                     report["functional_verdict"] = "pass" if report["trace_matches"] else "fail"
+                elif simulation.get("trace_error"):
+                    report["functional_verdict"] = "fail"
         (staging / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         staging.rename(out)
     return report

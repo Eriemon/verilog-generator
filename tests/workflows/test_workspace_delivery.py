@@ -11,6 +11,28 @@ from verilog_generator.workspaces.layout import DIRECTORIES, workspace
 
 
 class WorkspaceDelivery(unittest.TestCase):
+    def test_tool_projects_are_preserved_outside_the_source_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIn("prj", workspace(root)["missing"])
+            self.assertFalse((root / "prj").exists())
+            self.assertTrue(workspace(root, initialize=True)["passed"])
+            for tool, file in (("vivado", "build.xpr"), ("vcs", "generated.v"), ("dc", "run.tcl")):
+                folder = root / "prj" / tool
+                folder.mkdir()
+                (folder / file).write_text("tool project fixture")
+            result = workspace(root, initialize=True)
+            self.assertTrue(result["passed"], result["issues"])
+            self.assertEqual(result["sources"], [])
+            self.assertEqual((root / "prj/vcs/generated.v").read_text(), "tool project fixture")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "prj").write_text("occupied")
+            result = workspace(root, initialize=True)
+            self.assertFalse(result["passed"])
+            self.assertTrue(any("prj" in issue for issue in result["issues"]))
+            self.assertEqual((root / "prj").read_text(), "occupied")
+
     def test_hung_automatic_export_retries_only_clean_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

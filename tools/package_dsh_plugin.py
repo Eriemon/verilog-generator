@@ -1,5 +1,6 @@
 """Build the optional offline-installable DSH bundle from the same payload as the skill installer."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,11 @@ def build(root, destination):
         package(root, stage)
         for name in ("package.json", "cordis.patch.yml", "index.js"):
             shutil.copy2(plugin / name, stage / name)
+        source_hash = hashlib.sha256((stage / "RELEASE_RECEIPT.json").read_bytes())
+        for name in ("package.json", "cordis.patch.yml", "index.js"):
+            source_hash.update((stage / name).read_bytes())
+        manifest["rvg_bundle_source_sha256"] = source_hash.hexdigest()
+        (stage / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         shutil.copy2(root / "docs/plugins/deepseek-harness/index.md", stage / "README.md")
         result = subprocess.run([npm, "pack", "--offline", "--ignore-scripts", "--json", "--pack-destination", tmp],
                                 cwd=stage, capture_output=True, text=True, errors="replace")

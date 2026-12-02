@@ -1,5 +1,9 @@
 # 审查回归
 
+`test_real_and_cached_output_drivers` 同时展开嵌套重复实例、真实悬空输出、不同参数实例，核对精确的悬空层次集合。
+
 `test_structural_errors` 分别创建不同过程驱动同一变量、连续赋值环路和悬空输出，核对诊断规则及失败状态。
+
+`test_clocked_always_counts_distinct_written_registers` 对比时序拼接、组合拼接、分开的寄存器及同一变量的多次切片写入，并核对建议行号。`test_state_register_transition_and_output_are_independent` 先用比较表达式作为独立输出，再引入非阻塞次态赋值和非法态自保持，核对默认审查的诊断。
 
 `test_source_location_and_architecture_selection` 对比四个异或运算在默认与专项检查下的结果，另以过程驱动 wire 检查真实错误位置。

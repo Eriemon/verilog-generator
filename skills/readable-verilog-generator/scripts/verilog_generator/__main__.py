@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 
-def compact_report(report, evidence_path):
+def compact_report(report, evidence_path, *, brief=False):
     """Keep actionable failures and hand large traces back by file path."""
     result = dict(report, report_path=str(evidence_path))
     if report.get("plan", {}).get("changed") is False:
@@ -19,6 +20,57 @@ def compact_report(report, evidence_path):
         result["simulation"] = {k: v for k, v in sim.items() if k != "stages"}
     for field in ("invocation", "verified_sources", "golden_sha256"):
         result.pop(field, None)
+    if brief:
+        if report.get("status") == "draft" and report.get("problem"):
+            # Keep actionable renames in the brief without echoing every port and parameter.
+            suggestions = [{"module": module["module"], "name": pin["name"], "suggested_protocol_name": pin["suggested_protocol_name"]}
+                           for module in result.pop("interface_review", []) for pin in module["ports"]
+                           if "suggested_protocol_name" in pin]
+            if suggestions:
+                result["port_name_suggestions"] = suggestions
+            issues = result.get("draft_issues", [])
+            if len(issues) > 12:
+                result["draft_issue_count"] = len(issues)
+                result["draft_issues"] = issues[:12]
+            result["problem"] = report["problem"][:1200]
+        for field in ("plan", "task", "workspace_check"):
+            result.pop(field, None)
+        result["active_skills"] = [{k: row[k] for k in ("entry", "when", "task") if k in row}
+                                   for row in result["active_skills"]]
+        action = dict(result["next_action"])
+        if "after_user_reply" in action:
+            action["after_user_reply"] = dict(action["after_user_reply"])
+        for step in (action, action.get("after_user_reply", {})):
+            for key, argv in step.items():
+                if isinstance(argv, list) and argv[2:5] == ["-m", "verilog_generator", "dispatch"]:
+                    step[key] = [*argv, "--brief"]
+        result["next_action"] = action
+        if result["passed"]:
+            result.pop("manuals", None)
+            result.pop("review", None)
+    return result
+
+
+def verification_summary(report, directory, fail_marker):
+    """Save the complete simulator transcript and return a bounded CLI response."""
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                                     prefix="verify-", suffix=".json", delete=False) as evidence:
+        json.dump(report, evidence, ensure_ascii=False)
+    stages = report["stages"]
+    result = {key: report[key] for key in ("passed", "functional_verdict", "self_check")}
+    result.update(report_path=str(Path(evidence.name).resolve()), compile_exit=stages[0]["returncode"],
+                  simulation_exit=stages[1]["returncode"] if len(stages) > 1 else None)
+    stdout = stages[-1]["stdout"].splitlines()
+    result["trace_rows"] = report["trace_rows"]
+    if not report["passed"]:
+        lines = [line.strip() for line in stages[-1]["stderr"].splitlines() + stdout
+                 if line.strip() and not line.startswith("RVG_TRACE ")]
+        marker = next((line for line in lines if fail_marker and
+                       (line == fail_marker or line.startswith(fail_marker + " "))), None)
+        error = next((line for line in lines if "error" in line.lower() or "fatal" in line.lower()), None)
+        fallback = (lines[0] if lines else "工具以非零状态退出") if stages[-1]["returncode"] else "未观察到通过标记"
+        result["diagnostic"] = (report.get("trace_error") or marker or error or fallback)[:500]
     return result
 
 
@@ -43,6 +95,7 @@ def main(argv=None):
     fmt = sub.add_parser("format", help="比较或写回排版结果")
     fmt.add_argument("file", type=Path)
     fmt.add_argument("--spec", type=Path, help="按工程规格中的注释语言生成和检查区域标题")
+    fmt.add_argument("--align-instance-columns", action="store_true", help="分组对齐具名实例参数和端口映射的括号")
     mode = fmt.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check-regions", action="store_true", help="只读检查区域标题与代码位置，输出源码行号")
@@ -67,18 +120,26 @@ def main(argv=None):
     sim.add_argument("--timeout", type=int, default=120)
     sim.add_argument("--pass-marker", help="自检完成行的标记")
     sim.add_argument("--fail-marker", help="自检失败行的标记")
+    sim.add_argument("--report-dir", type=Path, help="保存完整日志到此目录，仅回显验收摘要")
     draft = sub.add_parser("init-spec", help="从参数化模板创建待讨论的规格")
     from .specs.specification import TARGET_KINDS
     draft.add_argument("--comment-language", default="Chinese", help="Chinese（默认）、English 或自定义语言")
     draft.add_argument("--target", choices=TARGET_KINDS, help="已确定的 RTL 实现目标")
+    draft.add_argument("--simulator", help="本次需要记录的仿真软件")
+    draft.add_argument("--synthesis-tool", help="本次需要记录的综合软件")
     draft.add_argument("--module", action="append", required=True)
     draft.add_argument("--out", type=Path, required=True)
     model = sub.add_parser("run-model", help="按规格场景检查独立 Python 模型并冻结 golden")
     model.add_argument("--spec", type=Path, required=True)
     model.add_argument("--model", type=Path, required=True)
     model.add_argument("--out-dir", type=Path, required=True)
-    flow = sub.add_parser("dispatch", help="推进规格讨论、模型检查和 RTL 验收")
+    flow = sub.add_parser("dispatch", help="判定任务并调度新设计、已有 RTL 排错或优化")
     flow.add_argument("--work-dir", type=Path, required=True)
+    flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
+    flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
+    discussion = flow.add_mutually_exclusive_group()
+    discussion.add_argument("--spec-question", action="append", help="宿主按当前任务选出的具体规格问题；每个问题传一次")
+    discussion.add_argument("--spec-answered", action="store_true", help="收到用户回复并处理当前草稿的问题；仍须单独确认最终规格")
     flow.add_argument("--goal", help="用户要求交付的具体结果及验收条件；续跑时复用")
     flow.add_argument("--host-goal-file", type=Path, help="本轮原生 get_goal 的 JSON 回读，可用 - 从 stdin 输入")
     delivery = flow.add_mutually_exclusive_group()
@@ -106,7 +167,9 @@ def main(argv=None):
             workflow.add_argument("--testbench", type=Path, action="append", required=True)
             workflow.add_argument("--top", required=True)
             workflow.add_argument("--expected", type=Path, required=True)
-    for command in (flow, model, sub.choices["run-workflow"]):
+    display = flow.add_mutually_exclusive_group()
+    display.add_argument("--brief", action="store_true", help="只回显当前阶段交接、证据和续跑动作")
+    for command in (display, model, sub.choices["run-workflow"]):
         command.add_argument("--full-report", action="store_true", help="在标准输出包含完整逐拍证据")
     for command in (check, sim, debug):
         command.add_argument("files", type=Path, nargs="+")
@@ -116,11 +179,13 @@ def main(argv=None):
         if args.command == "format":
             from .formatting.render import format_file, region_text
             labels = None
+            align_columns = args.align_instance_columns
             if args.spec:
                 from .formatting.regions import region_labels
                 from .specs.specification import comment_language
                 doc = json.loads(args.spec.read_bytes())
                 labels = region_labels(comment_language(doc), doc.get("region_titles", {}))
+                align_columns = align_columns or doc.get("align_instance_columns", False)
             if args.check_regions:
                 _, findings = region_text(args.file.read_bytes().decode("utf-8-sig"), args.file, labels)
                 checked = not any(f["rule"] == "region.skipped" for f in findings)
@@ -129,7 +194,7 @@ def main(argv=None):
                 if not checked:
                     return 2
                 return 1 if findings else 0
-            before, after = format_file(args.file, args.write, args.regions_only, labels=labels)
+            before, after = format_file(args.file, args.write, args.regions_only, labels=labels, align_instance_columns=align_columns)
             if args.write:
                 print(f"> INFO: [Format] {args.file}")
             else:
@@ -146,13 +211,13 @@ def main(argv=None):
                     raise ValueError("宿主 Goal 回读应为 JSON 对象")
             report = dispatch(args.work_dir, args.confirm, args.reopen, args.source, args.testbench,
                               args.top, args.include, args.keep_layout, args.pass_marker, args.fail_marker, args.protocol, args.design_only,
-                              args.goal, observation)
+                              args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session)
             if not args.full_report and report["status"] != "organize_workspace":
                 root = args.work_dir.resolve()
                 folder = root / (".readable-verilog" if (root / "spec.json").is_file() or
                                  (root / "model.py").is_file() else "reports/workflow")
-                report = compact_report(report, folder / "last-run.json")
-            print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=2))
+                report = compact_report(report, folder / "last-run.json", brief=args.brief)
+            print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.brief else 2))
             return 0 if report["passed"] else 1
         if args.command == "bus":
             from .interfaces.catalog import profiles
@@ -171,7 +236,7 @@ def main(argv=None):
                           audit(root, inventory, prepare=True))
         elif args.command == "init-spec":
             from .specs.specification import create_draft
-            report = create_draft(args.module, args.out, args.target, args.comment_language)
+            report = create_draft(args.module, args.out, args.target, args.comment_language, args.simulator, args.synthesis_tool)
         elif args.command == "run-model":
             from .models.golden import run_model
             from .dispatch import save
@@ -203,6 +268,8 @@ def main(argv=None):
                 raise ValueError("timeout 必须大于零")
             report = verify(args.files, args.top, args.include, args.run, args.timeout,
                             args.pass_marker, args.fail_marker)
+            if args.report_dir is not None:
+                report = verification_summary(report, args.report_dir, args.fail_marker)
         print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=2))
         return 0 if report["passed"] else 1
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError, SyntaxError, subprocess.SubprocessError) as error:

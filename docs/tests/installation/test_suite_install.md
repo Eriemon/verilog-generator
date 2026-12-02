@@ -8,21 +8,23 @@
 
 安装副本的独立导入检查包含 debug 子技能，核对实际加载的定位实现属于该子技能的 scripts 目录。
 
-`test_menu_selects_only_the_requested_platform` 在临时用户根模拟终端选择。空输入和越界编号后只剩原发布包，选择 DeepSeek 后核对唯一新增的平台目录及其中的十三个技能，并确认拒绝创建环境后没有 .venv。
+`test_menu_selects_only_the_requested_platform` 在临时用户根模拟终端选择。空输入和越界编号后只剩原发布包，选择 DeepSeek 后核对唯一新增的平台目录及其中按清单安装的技能，并确认拒绝创建环境后没有 .venv。
 
 `test_environment_prompt_uses_installed_target` 在自定义总技能目录模拟确认和配置失败，核对初始化脚本的路径、.venv 路径、非零退出码及已安装文件的保留。
 
-`test_skill_directories_carry_runtime_without_installer` 只拷贝十三个技能目录，从仓库之外的临时路径启动 Python，逐个核对生成、编辑、排版、审查、验证模块的真实加载位置，并在副本中执行 review。
+`test_skill_directories_carry_runtime_without_installer` 只拷贝清单中的技能目录，从仓库之外的临时路径启动 Python，核对 FSM 和 always 入口与相对链接，逐个核对生成、编辑、排版、审查、验证模块的真实加载位置，并在副本中执行 review。
 
 `test_mid_install_restores_all_members` 在替换第三个技能时注入失败，验证先前移动的各成员和总技能自己的 .venv 均恢复。
 
-`test_install_update_and_receipt` 在临时目录生成载荷；校验 dry-run 无写入、十三个同级入口、升级时保留用户笔记、从安装副本审查源码和篡改回执拒绝。
+`test_install_update_and_receipt` 在临时目录生成载荷；校验 dry-run 无写入、清单中的同级入口、升级时保留用户笔记、从安装副本审查源码和篡改回执拒绝。
 
 `test_arbitrary_package_and_main_target_directory` 用任意中文及空格路径验证同级源和安装目标、dry-run、实际落盘及专项导入。`test_two_members_cannot_share_one_target` 检查两个不同技能映射到同一目录的冲突。
 
 `test_standard_release_carries_wheels_once` 核对发布包只有一份 wheel、一份回执和一个 BAT 入口，并验证篡改依赖后安装器拒绝该包。
 
 FPGA 成员提供参考文档。测试解析其入口的相对链接，在临时安装布局内逐一定位资源页。
+
+单语句紧凑写法、分支化简与比较判断优化以 SKILL.md 提供规则。复制技能目录后，测试核对这些入口的名称及其跨技能链接，覆盖脱离仓库后的独立布局。
 
 标准发行包测试还核对 UART 参考位于总线技能的 references/profiles/serial/，并确认其脚本目录中没有第二份资料树。
 

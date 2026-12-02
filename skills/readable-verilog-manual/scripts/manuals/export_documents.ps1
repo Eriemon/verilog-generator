@@ -10,6 +10,60 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+function Format-ReadableTable($match, $widths) {
+    # Markdown produces rectangular tables. Leave hand-authored spanning cells to the importer.
+    $html = $match.Value
+    $rows = [regex]::Matches($html, '(?is)<tr\b[^>]*>(.*?)</tr>')
+    if ($rows.Count -lt 2 -or $html -match '(?i)\b(colspan|rowspan)\s*=') {
+        $widths.Add(@())
+        return $html
+    }
+    $headers = [regex]::Matches($rows[0].Groups[1].Value, '(?is)<th\b[^>]*>(.*?)</th>')
+    $count = $headers.Count
+    if ($count -lt 2) { $widths.Add(@()); return $html }
+    $sizes = [double[]]::new($count)
+    $records = @()
+    $longest = 0
+    foreach ($row in $rows) {
+        $cells = [regex]::Matches($row.Groups[1].Value, '(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>')
+        if ($cells.Count -ne $count) { $widths.Add(@()); return $html }
+        $records += ,$cells
+        for ($i = 0; $i -lt $count; $i++) {
+            $plain = [Net.WebUtility]::HtmlDecode(($cells[$i].Groups[1].Value -replace '<[^>]*>', ''))
+            $length = ($plain -replace '[^\x00-\x7f]', 'xx').Length
+            $longest = [Math]::Max($longest, $length)
+            $sizes[$i] = [Math]::Max($sizes[$i], [Math]::Clamp($length, 10, 42))
+        }
+    }
+    # Long prose across many columns becomes labelled facts. Keep inline code and links intact.
+    if ($count -gt 8 -or ($count -ge 5 -and $longest -gt 20 -and @($sizes | Where-Object { $_ -gt 16 }).Count -ge 2)) {
+        $blocks = for ($rowIndex = 1; $rowIndex -lt $records.Count; $rowIndex++) {
+            $cells = $records[$rowIndex]
+            $label = $headers[0].Groups[1].Value
+            "<h4>${label}：$($cells[0].Groups[1].Value)</h4><ul>"
+            $previous = ''
+            for ($i = 1; $i -lt $count; $i++) {
+                $value = $cells[$i].Groups[1].Value
+                if ($value.Trim() -eq '同左' -and $i -gt 1) { $value = $previous }
+                $labels = @($headers[$i].Groups[1].Value)
+                while ($i + 1 -lt $count -and $cells[$i+1].Groups[1].Value.Trim() -in @($value.Trim(), '同左')) {
+                    $i++
+                    $labels += $headers[$i].Groups[1].Value
+                }
+                "<li><strong>$($labels -join '、')</strong>：$value</li>"
+                $previous = $value
+            }
+            '</ul>'
+        }
+        return $blocks -join [Environment]::NewLine
+    }
+    $total = ($sizes | Measure-Object -Sum).Sum
+    $fractions = @($sizes | ForEach-Object { $_ / $total })
+    $widths.Add($fractions)
+    $colgroup = ($fractions | ForEach-Object { '<col width="' + [Math]::Round(100 * $_) + '%">' }) -join ''
+    return $html.Replace('<table>', '<table align="center" width="100%" style="table-layout:fixed"><colgroup>' + $colgroup + '</colgroup>')
+}
+
 function Test-WordWorkFolders {
     if (-not $IsWindows) { throw 'Word COM 需要 Windows 桌面用户环境' }
     $cache = [Environment]::GetFolderPath('InternetCache','DoNotVerify')
@@ -165,7 +219,11 @@ try {
         # 与成品使用同一目录，导入时保留 WaveJSON 等本地相对链接。
         $html = Join-Path $entry.DirectoryName ('.render-' + [guid]::NewGuid() + '.html')
         $body = [regex]::Replace($body, '<p>\s*(<img [^>]+>)\s*</p>', '<p align="center" style="text-align:center">$1</p>')
-        $body = $body.Replace('<table>', '<table align="center" width="100%">')
+        # Keep the picture and its reading note in one paragraph in both print backends.
+        $body = [regex]::Replace($body, '(?is)(<p align="center"[^>]*>)(<img [^>]*>)</p>\s*(</div>\s*)?<p>(<strong>读图(?:与效果)?</strong>(?:(?!</p>).)*?)</p>', '$1$2<br>$4</p>$3')
+        $body = [regex]::Replace($body, '(?i)<p><a href="[^"]+\.json">完整激励与检查点[^<]*</a></p>', '')
+        $widths = [Collections.Generic.List[object]]::new()
+        $body = [regex]::Replace($body, '(?is)<table>.*?</table>', { param($m) Format-ReadableTable $m $widths })
         $style = 'body{font-family:Calibri,"Microsoft YaHei",sans-serif;font-size:11pt;color:#182331}h1,h2,h3{color:#162e48}table{border-collapse:collapse;margin:auto;width:100%;font-size:9pt}table,tr,th,td{background:transparent}th,td{text-align:center;border:1px solid #b6c2cb;padding:4px}pre,code{font-family:Consolas,"Microsoft YaHei",monospace;font-size:9pt}'
         [IO.File]::WriteAllText($html, "<html><head><meta charset='utf-8'><style>$style</style></head><body>$body</body></html>")
         $base = [IO.Path]::Combine($entry.DirectoryName, $entry.BaseName)
@@ -189,6 +247,7 @@ try {
             $doc.PageSetup.PaperSize = 7 # wdPaperA4
             $doc.PageSetup.LeftMargin = 42
             $doc.PageSetup.RightMargin = 42
+            $tableIndex = 0
             foreach ($table in $doc.Tables) {
                 $table.AutoFitBehavior(2)
                 $bodyWidth = $doc.PageSetup.PageWidth - $doc.PageSetup.LeftMargin - $doc.PageSetup.RightMargin
@@ -198,11 +257,15 @@ try {
                 $table.Range.ParagraphFormat.Alignment = 1
                 $first = $table.Cell(1, 1).Range.Text.TrimEnd([char]13, [char]7)
                 $specTable = $first -in @('信号', '参数', '对应功能') -and $table.Rows.First.Cells.Count -eq 3
+                $weights = @()
+                if ($widths.Count -eq $doc.Tables.Count) { $weights = $widths[$tableIndex] }
+                $tableIndex++
                 if ($specTable) {
-                    # Word can mark an imported rectangular HTML table as nonuniform.
-                    $table.AutoFitBehavior(0)
                     $weights = if ($first -eq '对应功能') { @(0.28,0.32,0.40) } else { @(0.24,0.25,0.51) }
-                    for ($col = 1; $col -le 3; $col++) {
+                }
+                if ($weights.Count -gt 0 -and $weights.Count -eq $table.Rows.First.Cells.Count) {
+                    $table.AutoFitBehavior(0)
+                    for ($col = 1; $col -le $weights.Count; $col++) {
                         $table.Columns.Item($col).SetWidth($bodyWidth * $weights[$col-1], 0)
                     }
                 }
@@ -220,6 +283,7 @@ try {
                 if ($shape.Type -eq 4) { $shape.LinkFormat.SavePictureWithDocument=$true; $shape.LinkFormat.BreakLink() }
                 if ($shape.Width -gt 480) { $shape.LockAspectRatio=-1; $shape.Width=480 }
                 $shape.Range.ParagraphFormat.Alignment = 1
+                $shape.Range.ParagraphFormat.KeepTogether = -1
             }
             $doc.SaveAs2("$base.doc", 0) # wdFormatDocument97
             $doc.ExportAsFixedFormat("$base.pdf", 17) # wdExportFormatPDF

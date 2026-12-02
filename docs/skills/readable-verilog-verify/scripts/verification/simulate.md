@@ -1,5 +1,7 @@
 # 编译仿真
 
+`trace_values` 逐行解析 `RVG_TRACE` 后的 JSON（兼容原有标量轨迹）。格式错误返回 stdout 行、列及可定位的 case、cycle 和 port。`verify` 在首次运行中校验所有轨迹行，自检标记无法覆盖解析错误。`trace_rows` 统计已解析行；工作流可传 `observed_trace` 接收同一批已解析值，独立执行时不另存大数组。
+
 `verify` 在当前 Python 虚拟环境的 tools/iverilog 查找编译器、ivl 后端和 vvp。使用显式顶层、include 目录和 2001 模式编译到临时文件，成功后按请求运行 vvp。返回进程状态与真实 stdout/stderr，testbench 的功能性通过取决于其自检条件。
 
 直接运行本技能的 simulate.py 即使用公共 verify 参数，驱动私有环境内的 Icarus。

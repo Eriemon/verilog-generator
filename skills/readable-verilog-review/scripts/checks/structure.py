@@ -77,8 +77,7 @@ def module_findings(module, specialized):
                 yield ("finding", "architecture.comb", f"{target} 的模块内组合锥有 {len(inputs[target])} 个来源和 {count} 个运算",
                        locations[target].sourceRange.start)
     processes = nodes(module, {"AlwaysBlock"})
-    if specialized:
-        yield from fsm_findings(processes)
+    yield from fsm_findings(processes, constants, specialized)
     for process in processes:
         timing = process.statement
         if timing.kind.name != "TimingControlStatement":
@@ -89,52 +88,120 @@ def module_findings(module, specialized):
                 yield "warning", "comb.incomplete", f"{name} 在部分组合路径保留原值，请核对锁存意图", timing.sourceRange.start
 
 
-def fsm_findings(processes):
-    """用时钟写入及状态译码识别候选 FSM，并检查三个独立过程。"""
+def fsm_findings(processes, constants, specialized):
+    """默认核对带 ST_* 分支的状态译码，专项审查也报告无命名线索的候选。"""
     facts = []
+    state_labels = {name for name in constants if name.startswith("ST_")}
+    if not specialized and not state_labels:
+        return
+    labeled_states = set()
     for process in processes:
         writes = {}
         for expr in nodes(process, {"AssignmentExpression", "NonblockingAssignmentExpression"}):
             if expr.left.kind.name == "IdentifierName":
                 writes.setdefault(expr.left.identifier.valueText, set()).update(
                     n.identifier.valueText for n in nodes(expr.right, {"IdentifierName"}))
-        cases = {n.expr.identifier.valueText for n in nodes(process, {"CaseStatement"})
-                 if n.expr.kind.name == "IdentifierName"}
+        cases = set()
+        transition_decoder = False
+        for case in nodes(process, {"CaseStatement"}):
+            if case.expr.kind.name != "IdentifierName":
+                continue
+            state = case.expr.identifier.valueText
+            cases.add(state)
+            labels = {expr.identifier.valueText for item in case.items if item.kind.name == "StandardCaseItem"
+                      for expr in item.expressions if isinstance(expr, syntax.SyntaxNode) and expr.kind.name == "IdentifierName"}
+            if not labels & state_labels:
+                continue
+            labeled_states.add(state)
+            if "state_next" not in writes:
+                continue
+            transition_decoder = True
+            defaults = [item for item in case.items if item.kind.name == "DefaultCaseItem"]
+            # 复杂恢复条件交人工核对；只把直接赋给已声明状态视为可确认的恢复。
+            if not any(expr.left.kind.name == expr.right.kind.name == "IdentifierName"
+                       and expr.left.identifier.valueText == "state_next" and expr.right.identifier.valueText in state_labels
+                       for item in defaults for expr in nodes(item.clause, {"AssignmentExpression"})):
+                yield ("review", "fsm.default_recovery", "请核实 default 是否将非法状态恢复到确定的 ST_* 状态",
+                       case.sourceRange.start)
+        if transition_decoder:
+            for expr in nodes(process, {"NonblockingAssignmentExpression"}):
+                if expr.left.kind.name == "IdentifierName" and expr.left.identifier.valueText == "state_next":
+                    yield "review", "fsm.next_assignment", "组合次态 state_next 应使用阻塞赋值", expr.sourceRange.start
         edges = any(n.edge.rawText in {"posedge", "negedge"} for n in nodes(process, {"SignalEventExpression"}))
-        facts.append((edges, writes, cases, process))
-    for index, (clocked, writes, _, process) in enumerate(facts):
+        references = {n.identifier.valueText for n in nodes(process, {"IdentifierName"})}
+        facts.append((edges, writes, cases, references, process))
+    for index, (clocked, writes, _, _, process) in enumerate(facts):
         if not clocked:
             continue
         for state, sources in writes.items():
-            decoders = [i for i, (_, _, cases, _) in enumerate(facts) if state in cases]
+            if not specialized and state not in labeled_states:
+                continue
+            decoders = [i for i, (_, _, cases, _, _) in enumerate(facts) if state in cases]
             if not decoders:
                 continue
-            next_process = {i for i in decoders if not facts[i][0] and sources & facts[i][1].keys()}
-            outputs = {i for i in decoders if i != index and facts[i][1].keys() - {state} - sources}
-            if not any(n != out for n in next_process for out in outputs):
+            next_process = {i for i in decoders if not facts[i][0] and len(facts[i][1]) == 1 and sources & facts[i][1].keys()}
+            outputs = {i for i, (_, targets, _, refs, _) in enumerate(facts)
+                       if targets and not targets.keys() & ({state} | sources) and state in refs}
+            if len(writes) != 1 or not any(n != out for n in next_process for out in outputs):
                 yield ("review", "architecture.fsm", f"状态候选 {state} 的寄存、转移和输出尚未确认由三个独立过程承担",
                        process.sourceRange.start)
 
 
+def output_has_driver(target, analyzer, within=None):
+    for driver in analyzer.getDrivers(target):
+        owner = driver.containingSymbol
+        if within is None or (owner is not None and
+                              (owner.hierarchicalPath == within or owner.hierarchicalPath.startswith(within + "."))):
+            return True
+    # An identical hierarchy can have analysis records only on its canonical body.
+    body = target.parentScope.containingInstance
+    while body is not None:
+        instance = body.parentInstance
+        canonical = instance.canonicalBody
+        if canonical is not None:
+            prefix = body.hierarchicalPath + "."
+            relative = target.hierarchicalPath.removeprefix(prefix)
+            shared = canonical.lookupName(relative)
+            matching_path = canonical.hierarchicalPath + "." + relative
+            if (isinstance(shared, ast.ValueSymbol) and shared.hierarchicalPath == matching_path
+                    and shared != target and output_has_driver(shared, analyzer, canonical.hierarchicalPath)):
+                return True
+        if body.hierarchicalPath == within:
+            break
+        body = instance.parentScope.containingInstance
+    return False
+
+
 def drivers(compilation, analyzer):
     results = []
+    process_targets = {}
     def inspect(symbol):
         if isinstance(symbol, ast.PortSymbol) and symbol.direction.name == "Out":
             target = symbol.internalSymbol
-            if isinstance(target, ast.ValueSymbol) and not analyzer.getDrivers(target):
+            if isinstance(target, ast.ValueSymbol) and not output_has_driver(target, analyzer):
                 results.append(("error", "port.undriven", f"输出 {symbol.hierarchicalPath} 无驱动", symbol.location))
         if not isinstance(symbol, ast.VariableSymbol):
             return
         ranges = []
+        reported_overlap = False
         for driver in analyzer.getDrivers(symbol):
             owner = driver.containingSymbol
             if owner is None or owner.kind.name != "ProceduralBlock" or owner.procedureKind.name == "Initial":
                 continue
+            process_targets.setdefault(owner, set()).add(symbol.hierarchicalPath)
             a, b = sorted(driver.bounds)
-            if any(other != owner and max(a, low) <= min(b, high) for other, low, high in ranges):
+            if not reported_overlap and any(other != owner and max(a, low) <= min(b, high) for other, low, high in ranges):
                 results.append(("error", "reg.multiple_drivers", f"{symbol.hierarchicalPath} 存在重叠的过程驱动",
                                 driver.sourceRange.start))
-                break
+                reported_overlap = True
             ranges.append((owner, a, b))
     compilation.getRoot().visit(inspect)
+    for owner, targets in process_targets.items():
+        if len(targets) < 2 or owner.syntax is None or owner.syntax.kind.name != "AlwaysBlock":
+            continue
+        event = getattr(owner.syntax.statement, "timingControl", None)
+        if event and any(n.edge.rawText in {"posedge", "negedge"} for n in nodes(event, {"SignalEventExpression"})):
+            results.append(("review", "always.multiple_registers",
+                            "同一时序 always 写入多个寄存器，请核对拆分后的复位、使能和采样：" + "、".join(sorted(targets)),
+                            owner.location))
     return results

@@ -1,12 +1,32 @@
 """使用 Icarus Verilog 编译并按请求执行 testbench。"""
 from pathlib import Path
+import json
+import re
 import shutil
 import subprocess
 import tempfile
 import sys
 
 
-def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=None):
+def trace_values(stdout):
+    """Yield JSON values from simulator stdout; retain legacy scalar traces."""
+    for number, line in enumerate(stdout.splitlines(), 1):
+        if not line.startswith("RVG_TRACE "):
+            continue
+        payload = line[len("RVG_TRACE "):]
+        try:
+            yield json.loads(payload)
+        except json.JSONDecodeError as error:
+            prefix = payload[:error.pos]
+            case = re.search(r'"case"\s*:\s*("(?:[^"\\]|\\.)*")', prefix)
+            cycle = re.search(r'"cycle"\s*:\s*(\d+)', prefix)
+            field = re.search(r'"([^"]+)"\s*:\s*$', prefix)
+            where = f"case={case[1] if case else '?'} cycle={cycle[1] if cycle else '?'} port={field[1] if field else '?'}"
+            raise ValueError(f"RVG_TRACE stdout 行 {number} 列 {error.colno} {where}: {error.msg}；"
+                             "TB 须输出合法 JSON，四态值用字符串，无效载荷可输出 null。") from error
+
+
+def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=None, *, observed_trace=None):
     if pass_marker is not None or fail_marker is not None:
         if not run or not pass_marker or not fail_marker or pass_marker == fail_marker:
             raise ValueError("自检须指定 --run 以及两个不同的非空 --pass-marker / --fail-marker")
@@ -47,7 +67,16 @@ def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=Non
     verdict = "not_checked"
     if self_check is not None and (self_check["fail_seen"] or results[-1]["returncode"] == 0):
         verdict = "pass" if passed else "fail"
-    return {"passed": passed, "functional_verdict": verdict, "self_check": self_check, "stages": results}
+    report = {"passed": passed, "functional_verdict": verdict, "self_check": self_check, "stages": results, "trace_rows": 0}
+    if run and len(results) == 2:
+        try:
+            for row in trace_values(results[-1]["stdout"]):
+                report["trace_rows"] += 1
+                if observed_trace is not None:
+                    observed_trace.append(row)
+        except ValueError as error:
+            report.update(passed=False, functional_verdict="fail", trace_error=str(error))
+    return report
 
 
 if __name__ == "__main__":

@@ -23,3 +23,7 @@ HTML 输出将独立图片段落和表格置中，表头及单元格使用透明
 规格参数、接口表按 A4 可用正文宽度设置三个物理列宽。Word 可能把从 HTML 导入的规则矩形表标为非 Uniform，故按已知表头及列数识别，切换打印视图并关闭自动调整。首行跟随首条数据一起分页，后续行正常续页。打印版略去 WaveJSON 附件链接。
 
 -CheckDependencies 试转一个标题和表格，报告选中的 Markdown 解析器，再按 -Backend 或 READABLE_VERILOG_DOC_BACKEND 检查 Word COM 注册或 Writer 程序。实际导出沿用相同选择逻辑。cmdlet 不可用时从 $PSHOME 加载 Markdig.Signed.dll，并启用其 Markdown 扩展；两条路径都不可用时在创建临时目录和启动 Office 前返回错误。-CheckWordFolders 仍单独检查目录写权限。
+
+Format-ReadableTable 在 HTML 导入前处理规则 Markdown 表。按文字展示长度估算列宽，对宽说明矩阵改用每行一个标题、每列一条带标签的事实，相邻相同内容合并。简短比较表使用正文宽度和有下限的列权重；Word 和 Writer 共用 HTML，Word 对规则表再按页边距设定列宽。已有合并单元格保留原布局。
+
+规格图与紧邻的读图说明在 HTML 中合并为同一段，Word 图段启用 KeepTogether，避免解释被单独排到下一页。

@@ -5,6 +5,8 @@ import sys
 
 
 def task_contract(previous, spec, goal, design_only, protocols):
+    if previous.get("task_type", "design") != "design":
+        previous = {}
     if goal is not None and not goal.strip():
         raise ValueError("--goal 需要具体的交付目标")
     objective = goal.strip() if goal is not None else previous.get("objective")
@@ -31,7 +33,7 @@ def task_contract(previous, spec, goal, design_only, protocols):
                             objective = description.strip()
     if previous.get("objective") and previous["objective"] != objective:
         previous = {}
-    return {"objective": objective or None,
+    return {"task_type": "design", "objective": objective or None,
             "design_only": previous.get("design_only", False) if design_only is None else design_only,
             "protocols": list(dict.fromkeys([*protocols, *declared])) or previous.get("protocols", [])}
 
@@ -70,31 +72,110 @@ def host_handoff(objective, observation, finished=False):
     return {**binding, "action": action, "objective": objective}
 
 
+WORKSPACE_ENTRY = "../readable-verilog-workspace/SKILL.md"
+
+
+def workspace_handoff(action, lead_entry):
+    """Bind the workspace skill before known writes, or when a read-only action turns into a file operation."""
+    if action["kind"] in {"prepare_spec", "edit_spec", "revise", "render_waveform", "organize_workspace",
+                          "write_model", "repair_model", "write_rtl", "repair_interface", "write_testbench", "repair_trace",
+                          "write_manuals", "export_manuals"}:
+        entries = action.setdefault("required_entries", [lead_entry])
+        if WORKSPACE_ENTRY not in entries:
+            entries.append(WORKSPACE_ENTRY)
+    elif action["kind"] not in {"wait_for_user", "deliver"}:
+        action["required_if_creating_or_moving_files"] = [WORKSPACE_ENTRY]
+    return action
+
+
 def next_action(result, task):
+    action = _stage_action(result, task)
+    if action["kind"] == "organize_workspace" and task.get("dsh_session"):
+        action["resume_after_work"].extend(["--dsh-session", task["dsh_session"]])
+    if action["kind"] == "ask_user" and task.get("dsh_session"):
+        action.update(tool="verilog_confirm_spec", wait_for_user_reply=True)
+    if result.get("active_skills"):
+        lead = result["active_skills"][0]["entry"]
+        workspace_handoff(action, lead)
+        if result["next_skill"] in {"readable-verilog-spec", "readable-verilog-generate", "readable-verilog-edit"}:
+            bus_entry = "../readable-verilog-bus/SKILL.md"
+            if any(pin.get("suggested_protocol_name") for module in result.get("interface_review", ())
+                   for pin in module["ports"]):
+                action["instruction"] += " 对照端口表的 suggested_protocol_name 修正协议端口及引用；固定外部名称须记录绑定依据，再提交本版确认。"
+            for step in (action, action.get("after_user_reply")):
+                if step is None:
+                    continue
+                if result.get("bus_contracts"):
+                    step.setdefault("required_entries", [lead]).append(bus_entry)
+                else:
+                    step["required_if_defining_bus_ports"] = [bus_entry]
+    return action
+
+
+def _stage_action(result, task):
     status = result["status"]
     root = result.get("workspace_check", result.get("layout", {})).get("root")
     cli = [sys.executable, "-B", "-m", "verilog_generator"]
-    if status == "draft":
+    if status == "select_spec_questions":
+        return {"kind": status, "required_entries": [result["active_skills"][0]["entry"]],
+                "instruction": "先读 spec 技能的确认事项表，对照当前请求、已有接口及工程资料选出真正未定的规格问题。"
+                               "写出信号、触发条件、可选行为或采样拍，每题一个 --spec-question。若条件已明确，"
+                               "用已知输入和预期输出写一条行为验收确认题。然后运行该命令，把返回的问题呈给用户。",
+                "argv_template": [*cli, "dispatch", "--work-dir", root, "--spec-question", "<本设计的具体规格问题>"]}
+    if status == "await_spec_answers":
+        return {"kind": "ask_user", "wait_for_user_reply": True, "question": result["question"],
+                "instruction": "在当前对话逐条展示本轮问题并等待用户。取得答复后将选择、优先级或验收值写入当前草稿，再续跑。",
+                "path": result["path"], "argv_after_answers": [*cli, "dispatch", "--work-dir", root, "--spec-answered"]}
+    if status in {"draft", "await_scope_confirmation"}:
         spec = Path(result["path"])
-        if not spec.exists():
-            fields = [{"name": "module", "source": "derive_or_ask"},
-                      {"name": "target", "choices": list(result["choices"])},
-                      {"name": "comment_language", "choices": ["Chinese", "English", "custom"],
-                       "default": "Chinese", "custom": "填写具体语言名称"}]
+        resume = [*cli, "dispatch", "--work-dir", root]
+        if not task["objective"]:
+            resume.extend(["--goal", "<goal>"])
+        if status == "await_scope_confirmation":
+            if not task["objective"] and not result.get("spec_questions"):
+                return {"kind": "ask_user", "wait_for_user_reply": True, "question": result["question"],
+                        "after_user_reply": {"kind": "select_spec_questions", "argv_template": resume}}
+            resume.extend(["--spec-answered"])
+            fields = [{"name": "module", "source": "derive_or_ask"}]
             if not task["objective"]:
                 fields.insert(0, {"name": "goal", "source": "derive_or_ask"})
-            return {"kind": "prepare_spec", "path": str(spec), "fields": fields,
-                    "argv_template": [*cli, "init-spec", "--module", "<module>", "--target", "<target>",
-                                      "--comment-language", "<comment_language>", "--out", str(spec)]}
-        return {"kind": "edit_spec", "path": str(spec), "instruction": "按 draft_issues 和 problem 修改现有规格；仅汇总尚无依据的设计选择询问用户。"}
+            return {"kind": "ask_user", "wait_for_user_reply": True, "question": result["question"],
+                    "instruction": "在当前对话逐条展示 question 中的具体规格问题，并等待用户回答。只确认范围而未回答未决问题时继续讨论。"
+                                   "取得答复后起草，把具体选择写入规格和验收场景。此次答复不代替正式规格确认。",
+                    "after_user_reply": workspace_handoff(
+                        {"kind": "prepare_spec", "path": str(spec), "fields": fields, "resume_after_work": resume,
+                         "argv_template": [*cli, "init-spec", "--module", "<module>", "--out", str(spec)]},
+                        result["active_skills"][0]["entry"])}
+        if result.get("tool_fields"):
+            return {"kind": "ask_user", "path": str(spec), "fields": result["tool_fields"], "question": result["question"],
+                    "instruction": "先核对该软件仍用于本次任务；旧稿中超出范围的选择应更新。对适用的工具复用已给位置，仅就缺失位置提问或请用户确认检测到的路径。",
+                    "resume_after_work": resume}
+        return {"kind": "edit_spec", "path": str(spec), "resume_after_work": resume,
+                "instruction": "按任务范围解释 draft_issues 和 problem，从需求与工程补齐已知值。出现会改变行为或验收的未决项时，"
+                               "在续跑命令按题追加 --spec-question，由 ask_user 展示并等待答复；信息齐备才提交草稿评审。"}
     if status == "await_confirmation":
-        return {"kind": "ask_user", "documents": result["documents"], "question": result["question"],
+        if task.get("dsh_session"):
+            return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"],
+                    "question": result["question"], "tool": "verilog_confirm_spec",
+                    "instruction": "先在当前对话展示本版适用约定、独立检查点与波形，再调用宿主确认工具。只有该工具收到用户同意才返回确认命令。"}
+        return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "question": result["question"],
+                "instruction": "按 spec 技能的确认事项表，从当前版本提取功能、外部接口、验收判据，以及适用的总线、并行、状态、缓冲等约定。"
+                               "在当前对话展示“事项｜本次约定或待选方案｜验收示例”和相应波形，发出确认问题后停止。"
+                               "只有收到用户明确同意本版的下一条回复，才执行 argv_after_approval。要求修改则修订并重新展示。",
                 "argv_after_approval": [*cli, "dispatch", "--work-dir", root, "--confirm", result["revision"]]}
     if status in ("resolve_goal_conflict", "await_user_resume"):
         return {"kind": "wait_for_user", "reason": status}
     if result["next_skill"] is None:
         return {"kind": "deliver", "evidence": "reports/delivery.json" if status == "complete" else "reports/verification.json"}
     action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
+    if status == "repair_trace":
+        action["instruction"] = f"修复 testbench 的轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
+    for row in result["active_skills"]:
+        if row["skill"] == "readable-verilog-compact":
+            action["required_entries"] = [result["active_skills"][0]["entry"], row["entry"]]
+            break
+    if status == "inspect_format" and result.get("region_findings"):
+        action["instruction"] = "按 files 预览排版差异，再看 region_findings 的文件、行号和区域；核对依赖后只调整涉及的标题或声明组，再续跑。"
     if result.get("path"):
         action["path"] = result["path"]
     if root:
@@ -122,9 +203,10 @@ def next_action(result, task):
 
 
 def attach_plan(result, task, observation):
+    result["task_type"] = "design"
     stages = [
         ("workspace", "工作区目录与源文件归属明确"),
-        ("spec", "已生成 spec 讨论稿，用户已确认本版实现目标、注释语言、接口、行为和波形"),
+        ("spec", "用户已确认与本次交付相关的行为、接口、验收示例及设计约定"),
         ("model", "独立模型通过场景并产生同版 golden"),
         ("generate", "交付目标涉及的 RTL 已编写或由 edit 修复"),
         ("format", "排版差异已处理或已说明保留原因"),

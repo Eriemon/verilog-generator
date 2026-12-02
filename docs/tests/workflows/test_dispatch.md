@@ -1,5 +1,15 @@
 # 完整设计调度回归
 
+完整工作流的错误轨迹用例核对 TB 修复交接与首个坏值位置。DSH 规格问答回归使用独立临时工作区，检查缺失回执、错误会话、拒绝答复不能清除问题，正确的同批答复才允许进入草稿阶段。
+
+首轮 I²S 用例检查主责选出的时隙位宽、欠载策略两题均进入实际 ask_user 文本。再次调度保留原题，创建草稿后仍等待回答，未回答时拒绝 --confirm；答复后恢复草稿编辑。
+
+`test_simulation_only_skips_synthesis_questions` 以功能仿真任务进入草稿，检查首轮没有预设问卷，续跑只保留已选的 simulation 和 iverilog。`test_revision_model_retry_and_rtl_trace` 从无平台字段的可移植 RTL 规格进入正式确认，并在确认后运行模型与验证。对未确认的同一版本连续调用实际 CLI（完整、brief 输出），两次均须停在 await_confirmation。
+
+`test_first_action_replays_into_path_specific_draft_feedback` 验证最小 init-spec 命令无需平台或软件，且草稿未写入未经选择的工具。`test_external_tools_require_their_own_locations` 验证 Icarus + DC 只问 DC 路径，改用 XSim 只补仿真路径，选择其他须填实际名称，填写后恢复正常编辑。
+
+`test_revision_model_retry_and_rtl_trace` 核对正式确认动作包含本设计的约定表展示指令、面向用户的明确确认问题，以及绑定同一 revision 的批准命令。现有续跑场景覆盖拒绝旧版本与规格变更后再次确认。
+
 确认请求须携带逐模块接口清单。用组合模块核对端口顺序、方向和实际展开位数。
 
 对规格确认和手册阶段分别核对主责、协作技能及 workspace 的阶段任务。
@@ -22,10 +32,14 @@ TB 引用不存在的模块时，实际 Icarus 编译失败。回归核对只有
 
 使用不同默认标准输入编码运行子进程，核对 UTF-8 JSON 的中文原生 Goal 与命令行目标能准确匹配。
 
-核对首轮询问语言、正式规格确认显示选项值、旧规格默认中文和多模块工程级继承；续跑读取同一选择。
+核对已给目标时首轮展示范围问题、注释语言随规格记录、旧规格默认中文和多模块工程级继承；续跑读取同一选择。
 
 普通新设计不传交付范围参数：测试先确认 spec，再实际运行 RTL/TB；代码手册缺失时须进入 write_manuals，宿主 Goal 继续，不能产生交付完成回执。
 
 回归用真实生成草稿重放 next_action，并检查字段路径、责任归属及重复计划的压缩。用读取外部 offset.txt 的 capture 模型复现被缓存的旧期望；检查已声明/未声明输入的失配、历史保留、文件缺失与缓存命中。
 
-协作回归在空草稿和含 FPGA/SPI 的 RTL 生成阶段检查入场条件、技能入口相对路径和回交主责。
+`test_writing_actions_require_compact_before_work` 检查写 RTL、修 RTL 和撰写测试台的必读入口，并验证 brief 输出保留主责、compact 与 workspace 三个入口。排版预览只有创建或移动文件时才要求装载 workspace。端到端调度用例在模型冻结后通过真实的 `dispatch --brief` CLI 再次取得 `write_rtl`，核对生成、压缩和 workspace 三条必读路径。
+
+协作回归在空草稿和含 FPGA/SPI 的 RTL 生成阶段检查状态机、always、单语句紧凑写法、总线和器件专项的入场条件、技能入口相对路径和回交主责。
+
+草稿回归核对无回复时重复调度仍等待、未生成规格，以及 after_user_reply 中的 prepare_spec 和 edit_spec 的续跑命令定位同一工程。简报沿用 --brief，init-spec 命令保持自身参数；原有报告继续提供完整阶段计划。

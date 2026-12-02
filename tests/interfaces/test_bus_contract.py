@@ -12,6 +12,29 @@ from verilog_generator.verification.simulate import verify
 
 
 class BusContract(unittest.TestCase):
+    def test_uart_goal_loads_bus_before_spec_questions_and_rtl(self):
+        from verilog_generator.dispatch import assign_skills
+        from verilog_generator.orchestration import next_action
+        from verilog_generator.specs.specification import interface_summary
+
+        bus = "../readable-verilog-bus/SKILL.md"
+        with tempfile.TemporaryDirectory() as folder:
+            start = dispatch(Path(folder), goal="设计一个UART收发模块")
+            contracts = start["bus_contracts"]
+            self.assertEqual(contracts["mentioned"], ["UART"])
+            self.assertEqual(contracts["selected"], [])
+            self.assertEqual(contracts["port_prefixes"]["UART"], "uart")
+            self.assertTrue(Path(contracts["references"]["UART"]).is_file())
+            self.assertIn(bus, start["next_action"]["required_entries"])
+            for skill, status in (("generate", "write_rtl"), ("edit", "repair_interface")):
+                stage = assign_skills({"status": status, "next_skill": f"readable-verilog-{skill}", "bus_contracts": contracts})
+                self.assertIn(bus, next_action(stage, {})["required_entries"])
+        ports = [{"name": "rx_data", "direction": "output", "width": 8},
+                 {"name": "i_uart_rx_serial", "direction": "input", "width": 1}]
+        review = interface_summary({"receiver": ({"bus_interfaces": [{"protocol": "UART"}]}, ports)})
+        self.assertEqual(review[0]["ports"][0]["suggested_protocol_name"], "o_uart_rx_data")
+        self.assertNotIn("suggested_protocol_name", review[0]["ports"][1])
+
     def test_requested_protocol_spellings(self):
         names = ["OCP", "OPB", "NoC", "XAUI", "XLAUI", "CAUI", "USB2.0", "USB3.0",
                  "TDM", "Camera Link", "PowerLink", "Profibus-DP", "Modbus-RTU", "CAUI-10", "CAUI-4"]

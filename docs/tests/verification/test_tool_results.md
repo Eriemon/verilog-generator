@@ -1,6 +1,10 @@
 # 仿真回归
 
+`test_marker_cannot_hide_malformed_four_state_trace` 用真实 Icarus 输出无引号的 x 和成功标记，要求第一次 verify 即失败并给出场景、拍号及端口。
+
 `test_clocked_capture` 创建独立的时钟采样模块及自检 testbench，断言编译、运行状态和 CAPTURE_OK 输出。
 `test_self_check_markers_control_the_verdict` 在临时目录运行三种零退出码的自检台。核对带计数的完成行通过、相似前缀不能充当完成行、同时出现成功与失败行时失败优先。
 
 同一 TB 打印 TEST_FAIL 后用 $finish 正常退出，分别验证仅编译、无标记运行及显式标记三种模式的功能判定。
+
+`test_cli_summary_preserves_the_full_simulation_transcript` 使用真实 Icarus 运行各含 753 行轨迹的通过和失配 TB。它核对进程退出码、回显长度、失败标记、轨迹计数及两个独立日志中的完整行数。

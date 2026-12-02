@@ -15,7 +15,8 @@ def digest(path):
 def cases_for(spec):
     doc = json.loads(Path(spec).read_text(encoding="utf-8-sig"))
     modules = load_spec(spec)
-    validate_contract(modules)
+    if doc.get("schema") != "readable-verilog-spec":
+        validate_contract(modules)
     name = doc.get("model_top") or (next(iter(modules)) if len(modules) == 1 else None)
     if name not in modules:
         raise ValueError("多模块规格须指定 model_top")

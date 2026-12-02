@@ -214,7 +214,7 @@ def plan(tree, data, modules, labels=None):
             active = inferred
         if active in ORDER:
             if last_ordered and ORDER[active] < ORDER[last_ordered]:
-                issue(at, "region.order", f"{active} 位于 {last_ordered} 之后，请核对依赖和区域顺序")
+                issue(at, "region.order", f"{active} 位于 {last_ordered} 之后；预期在其之前。请核对此行实体及相邻声明的依赖，再局部调整。")
             last_ordered = active
         previous = inferred
     return edits, issues

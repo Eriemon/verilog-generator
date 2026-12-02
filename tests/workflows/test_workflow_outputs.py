@@ -11,6 +11,50 @@ from verilog_generator.specs.specification import diagram_wave, load_spec, wave_
 
 
 class FullWorkflow(unittest.TestCase):
+    def test_trace_validity_requires_a_matching_known_guard(self):
+        from verilog_generator.workflows.full import first_mismatch
+        ports = [{"name": "empty", "width": 1, "direction": "output"},
+                 {"name": "data", "direction": "output", "valid_when": {"port": "empty", "equals": 0}}]
+        module = {}
+        def compare(empty, observed, data, want=13):
+            expected = {"case": "read", "cycle": 2, "outputs": {"empty": empty, "data": want}}
+            actual = {"case": "read", "cycle": 2, "outputs": {"empty": observed, "data": data}}
+            sim = {"stages": [{"stdout": "RVG_TRACE " + json.dumps(actual)}]}
+            return first_mismatch(sim, [expected], (module, ports))
+        self.assertIsNone(compare(1, 1, None))
+        self.assertIsNone(compare(1, 1, "x"))
+        self.assertIsNone(compare(0, 0, 13))
+        self.assertEqual(compare(0, 0, "x")["port"], "data")
+        self.assertEqual(compare(1, "x", 13)["port"], "empty")
+        self.assertIsNotNone(compare(0, 1, None))
+        module["model_cases"] = [{"id": "read", "checks": [{"cycle": 2, "outputs": {"data": 13}}]}]
+        self.assertIsNotNone(compare(1, 1, None))
+
+    def test_spec_reports_both_value_errors_and_validates_short_bound_wave(self):
+        from verilog_generator.specs.specification import draft_issues, load_spec
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        document = json.loads(example.read_bytes())
+        block = document["implementation"][0]
+        original_kind = block["kind"]
+        block["kind"] = "structural"
+        diagram = document["timing_diagrams"][0]
+        diagram["samples"] = diagram["samples"][1:]
+        issues = draft_issues(document)
+        self.assertTrue(any("implementation[0].kind" in i["paths"] and "sequential" in i["fact"] for i in issues))
+        self.assertTrue(any("samples=2" in i["fact"] and "inputs=3" in i["fact"] for i in issues))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spec.json")
+            path.write_text(json.dumps(document))
+            with self.assertRaisesRegex(ValueError, r"(?s)implementation\[0\].kind.*timing_diagrams\[0\].samples"):
+                load_spec(path)
+            block["kind"] = original_kind
+            diagram["start_cycle"] = 1
+            path.write_text(json.dumps(document))
+            self.assertTrue(load_spec(path))
+            diagram["samples"][0]["q"] = 0
+            path.write_text(json.dumps(document))
+            with self.assertRaisesRegex(ValueError, "第 1 拍 q"):
+                load_spec(path)
     def test_scalar_holds_keep_sample_times_and_real_pulses(self):
         original = {"signal": [["I2S", {"name": "ws", "wave": "00.|00", "node": "a....b", "phase": 0.5},
                                 {"name": "sd", "wave": "0010110", "period": 2}],
@@ -82,6 +126,30 @@ class FullWorkflow(unittest.TestCase):
             self.assertNotIn("| 周期 | 输入激励", md)
             chart = json.loads((root / "capture/waveforms/cases/late-1.json").read_text())
             self.assertEqual(chart["signal"][0]["data"], ["0", "40"])
+    def test_dense_case_uses_one_captioned_window_and_keeps_all_evidence(self):
+        root_spec = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        modules = load_spec(root_spec)
+        case = {"id": "dense_event", "illustrate_cycle": 30, "description": "检查稳定输入条件下的返回值。",
+                "effect": "这一拍返回更新后的数据。",
+                "inputs": [{f"in{k}": (i + k) % 2 for k in range(9)} for i in range(64)],
+                "checks": [{"cycle": i, "outputs": {"q": i}} for i in range(0, 64, 2)]}
+        modules["capture"][0]["model_cases"].append(case)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_specs(modules, root)
+            folder = root / "capture"
+            charts = list((folder / "waveforms/cases").glob("dense_event-*.json"))
+            self.assertEqual(len(charts), 1)
+            lanes = json.loads(charts[0].read_bytes())["signal"]
+            self.assertIn("30", lanes[0]["data"])
+            self.assertLessEqual(len(lanes[0]["data"]), 6)
+            self.assertLessEqual(len(lanes), 7)
+            self.assertEqual(json.loads((folder / "model_cases/dense_event.json").read_bytes()), case)
+            md = (folder / "capture_spec.md").read_text(encoding="utf8")
+            self.assertIn("第 30 拍应观察到 `q=30`", md)
+            self.assertIn(case["effect"], md)
+            self.assertIn("model_cases/dense_event.json", md)
+
     def test_compare_actual_trace(self):
         with tempfile.TemporaryDirectory() as base:
             root = Path(base)

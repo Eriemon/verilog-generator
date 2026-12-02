@@ -159,10 +159,17 @@ class SuiteInstallation(unittest.TestCase):
             copied = Path(work, "skills")
             shutil.copytree(ROOT / "skills", copied, ignore=shutil.ignore_patterns(".venv", "__pycache__"))
             total = copied / TOTAL
+            optimizers = {"readable-verilog-branch-simplify", "readable-verilog-compare-optimize", "readable-verilog-compact"}
+            self.assertTrue(optimizers.issubset(MEMBERS))
             for member in MEMBERS:
                 if member == "readable-verilog-fpga":
                     for link in re.findall(r"\]\((references/[^)]+)\)", (copied / member / "SKILL.md").read_text(encoding="utf8")):
                         self.assertTrue((copied / member / link).is_file(), link)
+                elif member in optimizers or member in {"readable-verilog-fsm", "readable-verilog-always"}:
+                    entry = copied / member / "SKILL.md"
+                    self.assertIn(f"name: {member}", entry.read_text(encoding="utf8"))
+                    for link in re.findall(r"\]\((\.\./[^)]+)\)", entry.read_text(encoding="utf8")):
+                        self.assertTrue((entry.parent / link).is_file(), link)
                 else:
                     self.assertTrue(list((copied / member / "scripts").rglob("*.py")), member)
             for rel in ("scripts/verilog_generator/__main__.py", "scripts/verilog_generator/resources/platforms.json",

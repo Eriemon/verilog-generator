@@ -7,6 +7,98 @@ from verilog_generator.formatting.regions import banner, display_width
 
 
 class FormatOutput(unittest.TestCase):
+    def test_uart_named_maps_keep_order_and_support_column_alignment(self):
+        src = """module top;
+uart_baud_gen #(.C_CLK_FREQ(C_CLK_FREQ),.C_BAUD_RATE(C_BAUD_RATE)) u_baud_gen(.i_clk(i_clk),.i_rst(i_rst),.o_tick16(tick16));
+endmodule"""
+        expected = """	uart_baud_gen #(
+		.C_CLK_FREQ(C_CLK_FREQ),
+		.C_BAUD_RATE(C_BAUD_RATE)
+	)u_baud_gen(
+		.i_clk(i_clk),
+		.i_rst(i_rst),
+		.o_tick16(tick16)
+	);"""
+        plain = format_text(src)
+        self.assertIn(expected, plain)
+        self.assertEqual(format_text(plain), plain)
+        aligned = format_text(src, align_instance_columns=True)
+        rows = [s.expandtabs(4) for s in aligned.splitlines() if s.lstrip().startswith(".")]
+        for group in (rows[:2], rows[2:]):
+            self.assertEqual(len({s.index("(") for s in group}), 1)
+            self.assertEqual(len({s.rindex(")") for s in group}), 1)
+        self.assertEqual(format_text(aligned, align_instance_columns=True), aligned)
+
+    def test_named_maps_inside_generate_and_nested_expression_commas(self):
+        src = """module top;
+generate if (1) begin : gen_u
+leaf u(.z({a,b}), // data
+       .a(f(x,y)),.unused()), v(.z(b),.a(x),.unused());
+end endgenerate
+leaf pos(a,b);
+endmodule"""
+        for align in (False, True):
+            result = format_text(src, align_instance_columns=align)
+            self.assertIn("// data", result)
+            self.assertIn("{a, b}", result)
+            self.assertIn("f(x, y)", result)
+            self.assertLess(result.index(".z"), result.index(".a"))
+            self.assertIn("pos(a, b);", result)
+            self.assertEqual(format_text(result, align_instance_columns=align), result)
+
+    def test_compact_task_calls_in_conditions_and_loops(self):
+        src = """module m;
+reg a,b;
+integer i;
+task drive; input d; a = d; endtask
+initial begin
+    if (a) drive(0); else if (b) drive(1); else drive(b);
+    for (i=0;i<2;i=i+1) drive(i);
+    repeat (2) drive(b);
+    while (a) drive(0);
+    case (a) 1'b0: drive(1); default: begin drive(0); drive(b); end endcase
+end
+endmodule"""
+        result = format_text(src)
+        for arm in ("if(a)drive(0);", "else if(b)drive(1);", "else drive(b);", ")drive(i);",
+                    "repeat(2)drive(b);", "while(a)drive(0);", "1'b0:drive(1);", "default:begin"):
+            self.assertIn(arm, result)
+        self.assertEqual(format_text(result), result)
+
+    def test_compact_single_assignment_keeps_outer_else_binding(self):
+        source = """module div(input clk,rst_n,idle,valid,edge_pulse,cpol,output reg q);
+always @(posedge clk) begin
+    if (! rst_n) q <= 1'b0;
+    else if (idle) begin
+        if (valid) q <= cpol;
+    end else if (edge_pulse) q <= ~ q;
+end
+endmodule"""
+        result = format_text(source)
+        self.assertIn("if(!rst_n)q <= 1'b0;", result)
+        self.assertIn("else if(idle)begin\n", result)
+        self.assertIn("if(valid)q <= cpol;", result)
+        self.assertIn("end else if(edge_pulse)q <= ~q;", result)
+        self.assertEqual(format_text(result), result)
+        multiple = source.replace("if (valid) q <= cpol;", "if (valid) begin q <= cpol; q <= ~q; end")
+        self.assertRegex(format_text(multiple), r"if\(valid\)begin\s+q <= cpol;\s+q <= ~q;\s+end\s+end else")
+
+    def test_based_literals_keep_their_spelling(self):
+        src = """module m(input [2:0] sel, output reg [31:0] y);
+always @* case (sel)
+3 'd 2: y = {1 'b 0, 1'b0, 1 'b 1, 1'b0};
+default: y = 32 'h 0000_0000;
+endcase
+localparam signed [7:0] S = -8 'sH A_F;
+localparam U = 'o 7, X = 4 'b xZ?1;
+initial $display("32 'h 0000_0000"); // 1 'b 0
+endmodule"""
+        result = format_text(src)
+        for literal in ("3'd2:", "{1'b0, 1'b0, 1'b1, 1'b0}", "32'h0000_0000",
+                        "8'sHA_F", "'o7", "4'bxZ?1", '"32 \'h 0000_0000"', "// 1 'b 0"):
+            self.assertIn(literal, result)
+        self.assertEqual(format_text(result), result)
+
     def test_region_width_and_attachment(self):
         self.assertEqual(banner("寄存器信号"), "//" + "-" * 16 + "寄存器信号" + "-" * 16 + "//")
         self.assertEqual(banner("RGMII总线"), "//" + "-" * 17 + "RGMII总线" + "-" * 16 + "//")

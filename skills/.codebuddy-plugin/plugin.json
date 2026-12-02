@@ -1,6 +1,6 @@
 {
   "name": "readable-verilog",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "RTL design, simulation, debugging and documentation skills",
   "author": {
     "name": "Eriemon"

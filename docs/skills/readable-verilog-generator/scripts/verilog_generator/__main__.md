@@ -1,5 +1,17 @@
 # 命令入口
 
+DSH 首次派发携带 --dsh-session。`compact_report` 对有错误的草稿保留具体问题及前 12 条路径，省略重复的完整接口表，保留命名建议；所有细节仍在 report_path。`verification_summary` 复用 verify 已验证的轨迹行数；轨迹解析错误优先作为 diagnostic 返回。
+
+`compact_report` 的简报保留 ask_user 的等待标志；在独立副本上为 after_user_reply 中的 dispatch 续跑命令追加 --brief，起草命令仍属于回复后的动作。
+
+`dispatch --spec-question` 接收宿主为本设计拟定的问题，可重复传入。--spec-answered 在实际答复写入规格后结束这一批问答，和 --confirm 的正式批准分开进行。
+
+`format --align-instance-columns` 对齐实例连接的括号；`--spec` 指定的规格顶层可设置同名布尔键 align_instance_columns。命令行显式打开对齐优先，普通多行布局为默认值。
+
+`init-spec --simulator <名称> --synthesis-tool <名称>` 将选项传给 create_draft。两个参数均可省略，未选择的软件不写入规格；内置功能仿真的执行工具仍为 Icarus。多模块工程共用已记录的选择。
+
+`dispatch --task-type` 接受 design、debug、optimize，和目标、原版源清单一起交给调度器。简报保留任务类型、现状规格路径和专项步骤。
+
 `bus` 无参数列出协议，重复传 `--protocol` 查询多个端点。dispatch 接受同名选项，在尚未形成规格时即可协作；后续从模块 bus_interfaces 读取。未收录协议返回待补的规范名称。
 
 `workspace --work-dir` 检查目录与源清单，`--init` 初始化或补齐。 `manual --work-dir` 返回逐文件说明清单，`--export --spec-md` 消费一份或多份确认稿，输出规格册、实现册和逐文件 DOC/PDF。完整 dispatch 只在对拍与手册交付都通过时返回 complete。
@@ -33,3 +45,7 @@ init-spec 的 --comment-language 接受含空格的自定义语言。format --sp
 新任务省略两个交付范围开关即采用完整出版范围；--with-manuals 也可用于恢复此前显式缩减的任务。
 
 compact_report 在目标与交付范围相同的续跑中省去 plan.stages；完整报告文件和 --full-report 始终保留阶段清单。
+
+`dispatch --brief` 用于宿主按步执行。已有 last-run.json 时，`compact_report` 从回显中省去全程计划、持久任务和工作区摘要，保留当前问题、协作条件、入口与 `next_action`。返回动作中的 dispatch 命令自动延续简报模式；独立子命令沿用各自参数。工作区布局冲突时尚无本轮落盘报告，直接返回诊断。
+
+`verify --report-dir <目录>` 先按正常路径编译或仿真。`verification_summary` 将已返回的完整 stages 写入目录中的唯一 JSON 文件，成功与失败的多次运行可分别复查。stdout 给出该路径、编译和仿真退出码、自检结果及仿真 stdout 的 RVG_TRACE 行数。失败时优先返回实际失败标记，其次返回工具错误，单条诊断最多 500 字符。参数、工具启动或超时异常仍走 CLI 的错误出口。省略该选项继续在 stdout 返回完整报告。
