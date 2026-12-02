@@ -32,13 +32,23 @@ def build(root, destination):
         package(root, stage)
         market = Path(".codebuddy-plugin/marketplace.json")
         manifest = Path("skills/.codebuddy-plugin/plugin.json")
-        entry, = json.loads((stage / market).read_bytes())["plugins"]
-        metadata = json.loads((stage / manifest).read_bytes())
+        if (root / market).exists() or (root / manifest).exists():
+            listing = json.loads((root / market).read_bytes())
+            metadata = json.loads((root / manifest).read_bytes())
+        else:
+            metadata = {"name": "readable-verilog", "version": version, "skills": "./",
+                        "description": "RTL design, simulation, debugging and documentation skills",
+                        "author": {"name": "Eriemon"}, "license": "Apache-2.0"}
+            listing = {"name": "readable-verilog-tools", "owner": metadata["author"],
+                       "plugins": [{"name": metadata["name"], "source": "./skills", "version": version,
+                                    "description": metadata["description"]}]}
+        entry, = listing["plugins"]
         if entry["name"] != metadata["name"] or metadata["version"] != version or entry["version"] != version:
             raise ValueError("WorkBuddy plugin and marketplace must match the suite version")
         archive = Path(tmp) / market_output.name
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
-            bundle.write(stage / market, market.as_posix())
+            bundle.writestr(market.as_posix(), json.dumps(listing, ensure_ascii=False, indent=2))
+            bundle.writestr(manifest.as_posix(), json.dumps(metadata, ensure_ascii=False, indent=2))
             for path in sorted((stage / "skills").rglob("*")):
                 if path.is_file():
                     bundle.write(path, path.relative_to(stage).as_posix())

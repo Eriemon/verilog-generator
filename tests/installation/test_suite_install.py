@@ -42,6 +42,8 @@ class SuiteInstallation(unittest.TestCase):
             version = re.escape(tag.removeprefix("v"))
             receipt = json.loads((bundle / "RELEASE_RECEIPT.json").read_bytes())
             self.assertEqual(receipt["version"], tag)
+            self.assertFalse(list(bundle.rglob(".codebuddy-plugin")))
+            self.assertFalse(any(".codebuddy-plugin" in Path(name).parts for name in receipt["files"]))
             for filename in ("pyproject.toml", "CITATION.cff"):
                 with self.subTest(filename=filename):
                     self.assertRegex((bundle / filename).read_text(encoding="utf-8"),

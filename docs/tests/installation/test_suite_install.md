@@ -1,5 +1,7 @@
 # 安装回归
 
+`test_standard_release_carries_wheels_once` 同时检查默认包目录和文件回执，防止本地 WorkBuddy 市场元数据进入发布 ZIP。
+
 环境修复用例在交互安装中捕获英文提示 `Repair the shared environment`，并检查拒绝修复后仍报告缺失依赖和失败状态。
 
 安装副本的导入测试也核对接口查询来自 bus 专项自己的脚本目录。

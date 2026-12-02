@@ -3,7 +3,6 @@
   "version": "v3.2.0",
   "scope": "source",
   "files": {
-    ".codebuddy-plugin/marketplace.json": "15bc6c1aa2ba1555c77da1711f86c76504e601dc7cbcb7b0e4f2aee98239daff",
     "assets/examples/readme/axis_packet_meter.v": "618ce60618d676218d7ec29d17d4c4b05a58807172722fd46261024a06f41ff3",
     "assets/offline/windows-x64-cp311/wheelhouse/nanobind_backend-1.0.0-cp311-cp311-win_amd64.whl": "691be892dcd6b4b1317d628b49bf3e688470f4f927ac316dca233ee19fab7ecd",
     "assets/offline/windows-x64-cp311/wheelhouse/pyslang-12.0.0-cp311-abi3-win_amd64.whl": "90848d0a3853f7f4ed7f021df4af83c8e2130d7a498449c26f27a4509934596e",
@@ -23,7 +22,7 @@
     "CONTRIBUTING.md": "dd0e11e3e2902b0e324336118b66c906b3da8a21313284729d99e23aea65dfd0",
     "docs/plugins/deepseek-harness/index.md": "3afbe3b9caf01771506ecd7c0334a9e89cf76cdc9daf919b586fd40f9ab4e33e",
     "docs/plugins/workbuddy.md": "7c0802b817e6e5cb9513637c84486e5433ce95ac3da13400a8cdfa2c56001452",
-    "docs/tools/install_suite.md": "4bdafd50caa990e1101d86e47eaca3597f8f45e4a0277e191679905b5347acc5",
+    "docs/tools/install_suite.md": "5dc9a04394559304f3ef9fc42e776b1946b25c6942de5c98b85c6a1814d3dba8",
     "docs/tools/setup_environment.md": "c07e641cef884593024fb2bc02e0795b053052c3f8d013934c73169c1dcd968c",
     "install.bat": "a82f18f02ab6ea9d9705a1bb2cd6033092659a6f0c6a58cd0193894469a36fae",
     "install.ps1": "95f76d1f58a1e9cd474cb2db9fae6bace9029843cf02da897704b9e7ce2fcca1",
@@ -35,7 +34,6 @@
     "README.md": "f5777a144fdc164c253c426852d7a7dc79d6352ded35a21c35f8f395da320eb2",
     "requirements.txt": "609afcd08d261bfca9899084a540db004dfb598c8a0f96af7b4c1756efffd03c",
     "SECURITY.md": "be8628301f6e11bae4d08aa4526adfbdfa6d1336d5bd8e137e3c9db2ea11004e",
-    "skills/.codebuddy-plugin/plugin.json": "69692e8571882829222c2ae982394e803a7938d2b87970af5a4f286cf88093e0",
     "skills/readable-verilog-always/SKILL.md": "931eeebe8c9081991b462b7d7b1aa49820192ac7acc8f78172e1bac1931be152",
     "skills/readable-verilog-branch-simplify/SKILL.md": "9386ec5fb3f338ce4628b79a9477c225841a45ad41cab053b9eaafb58fa59231",
     "skills/readable-verilog-bus/references/adc-to-udp.md": "a735beedf2f989897f63834b8f35d5fcac868374f3d44ef7e0fdde0b5b6a12ae",
@@ -311,7 +309,7 @@
     "skills/readable-verilog-verify/SKILL.md": "cd4843f1122e52e1d4ee819c4fe6a13ba2ddf235aa01e7e4007080a43675f9b4",
     "skills/readable-verilog-workspace/scripts/workspaces/layout.py": "64a6c1535dab6b4482d065b72b80af741dc93f46d9774ec7d31228ef4a140c5b",
     "skills/readable-verilog-workspace/SKILL.md": "d4ec801571bd9d74f842e70e5057a04fbeabb511148632f1d65568eda99560d5",
-    "tools/install_suite.py": "9aadafdcb50ee05defd4fc3d3332d188deef6624a66eff4c726fe5e1ba3edaed",
+    "tools/install_suite.py": "5899c08d4267512e80aad6ed7d21f67861b037c6cdc45a3a53913a0afccc9b82",
     "tools/setup_environment.py": "6e1dfe6561110c473217b45ef8803011dec031293f10224796a13d3ba90a01a3",
     "VERSION": "2cd4ab5444b04c763f9864518ade0005512c803496726444ad14630adffd6844"
   }

@@ -1,5 +1,7 @@
 # WorkBuddy 打包
 
+`build` 将两份市场清单仅写入本地市场 ZIP。工作树内如有自定义清单，则读取并核对配对关系和版本；从干净源码构建时用当前版本生成默认清单。默认套件、源码回执及 Git 跟踪均排除这些目录。
+
 运行 `python tools/package_workbuddy_plugin.py`，默认输出到 dist/，可用 --out-dir 指定位置。build 复用标准套件打包清单与正式技能内容，生成两种 ZIP。
 
 - 开放平台单技能包：根 SKILL.md 使用发布专用双语元数据并填入 VERSION。scripts、references、templates 中存放明文文件，每个路径最多两段；templates/suite-files.json 映射原文件及摘要。拒绝扁平文件名冲突，保留各项技能职责、依赖清单、脚本与参考资料。

@@ -27,7 +27,7 @@ def digest(path):
 
 def files_below(directory, preserve_environment=False):
     for parent, folders, files in os.walk(directory):
-        folders[:] = sorted(f for f in folders if f != "__pycache__" and
+        folders[:] = sorted(f for f in folders if f not in {"__pycache__", ".codebuddy-plugin"} and
                             not (preserve_environment and Path(parent) == directory and f == ".venv"))
         for name in (*folders, *sorted(files)):
             entry = Path(parent, name)
@@ -57,8 +57,7 @@ def payload_files(source, groups):
               "installer.manifest.env", "tools/install_suite.py", "tools/setup_environment.py",
               "requirements.txt", "assets/readme-workflow.png",
               "docs/tools/install_suite.md", "docs/tools/setup_environment.md",
-              "docs/plugins/deepseek-harness/index.md", ".codebuddy-plugin/marketplace.json",
-              "skills/.codebuddy-plugin/plugin.json", "docs/plugins/workbuddy.md")
+              "docs/plugins/deepseek-harness/index.md", "docs/plugins/workbuddy.md")
     payload.update(source / name for name in public)
     return payload
 
