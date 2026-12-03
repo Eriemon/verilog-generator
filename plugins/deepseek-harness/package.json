@@ -1,6 +1,7 @@
 {
   "name": "dsh-readable-verilog",
   "version": "3.3.0",
+  "author": "eriemon",
   "description": "Readable Verilog skill suite and session-aware RTL runtime lookup for DeepSeek Harness.",
   "license": "Apache-2.0",
   "type": "module",

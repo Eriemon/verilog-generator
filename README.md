@@ -20,7 +20,7 @@
   把设计意图交给 AI，先看行为预览，再获得可以检查和验证的结果。
 </p>
 
-Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。v2.0.0 适合弱 LLM，v3.0.0 及后续版本适配 GPT、Claude、DeepSeek、Gemini 等模型。
+Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。v2.0.0 适合弱 LLM，v3.0.0 及后续版本适配 GPT、Claude、DeepSeek、Gemini 等模型。v3.3.0 开始，`dsh-readable-verilog` 已上架 npm，可通过 `dsh-readable-verilog@3.3.0` 发现后直接安装，也支持 `dsh plugin --profile web add dsh-readable-verilog@3.3.0` 命令。
 
 ## 演示
 
