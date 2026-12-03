@@ -21,23 +21,37 @@ def compact_report(report, evidence_path, *, brief=False):
     for field in ("invocation", "verified_sources", "golden_sha256"):
         result.pop(field, None)
     if brief:
-        if report.get("status") == "draft" and report.get("problem"):
+        plan = report.get("plan", {})
+        if plan.get("current_stage"):
+            result["current_stage"] = plan["current_stage"]
+            if plan.get("current_order"):
+                result["stage_done_when"] = plan["stages"][plan["current_order"] - 1]["done_when"]
+        if report.get("status") == "await_confirmation" or (report.get("status") == "draft" and report.get("problem")):
             # Keep actionable renames in the brief without echoing every port and parameter.
             suggestions = [{"module": module["module"], "name": pin["name"], "suggested_protocol_name": pin["suggested_protocol_name"]}
                            for module in result.pop("interface_review", []) for pin in module["ports"]
                            if "suggested_protocol_name" in pin]
             if suggestions:
                 result["port_name_suggestions"] = suggestions
+        if report.get("status") == "draft" and report.get("problem"):
             issues = result.get("draft_issues", [])
             if len(issues) > 12:
                 result["draft_issue_count"] = len(issues)
                 result["draft_issues"] = issues[:12]
             result["problem"] = report["problem"][:1200]
-        for field in ("plan", "task", "workspace_check"):
+        for field in ("plan", "task", "workspace_check", "testbench_inputs"):
             result.pop(field, None)
+        if report.get("status") == "write_testbench":
+            result.pop("review", None)
         result["active_skills"] = [{k: row[k] for k in ("entry", "when", "task") if k in row}
                                    for row in result["active_skills"]]
         action = dict(result["next_action"])
+        if action.get("tool") == "verilog_confirm_spec" and report.get("spec_questions"):
+            # The native tool reads the full handoff and returns the continuation after an actual reply.
+            for key in ("question", "spec_questions"):
+                result.pop(key, None)
+            for key in ("after_user_reply", "argv_after_answers"):
+                action.pop(key, None)
         if "after_user_reply" in action:
             action["after_user_reply"] = dict(action["after_user_reply"])
         for step in (action, action.get("after_user_reply", {})):
@@ -45,6 +59,11 @@ def compact_report(report, evidence_path, *, brief=False):
                 if isinstance(argv, list) and argv[2:5] == ["-m", "verilog_generator", "dispatch"]:
                     step[key] = [*argv, "--brief"]
         result["next_action"] = action
+        if report.get("status") == "await_confirmation" and action.get("tool") == "verilog_confirm_spec":
+            # Lead with the native card, which already reads the version-bound Markdown and links.
+            for key in ("question", "spec_files", "documents"):
+                result.pop(key, None)
+            result = {"status": result.pop("status"), "next_action": result.pop("next_action"), **result}
         if result["passed"]:
             result.pop("manuals", None)
             result.pop("review", None)
@@ -138,7 +157,10 @@ def main(argv=None):
     flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
     flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
     discussion = flow.add_mutually_exclusive_group()
-    discussion.add_argument("--spec-question", action="append", help="宿主按当前任务选出的具体规格问题；每个问题传一次")
+    discussion.add_argument("--spec-question", action="append", nargs="+", metavar="TEXT",
+                            help="一道选择题：题干、可点击的答案依次作为独立参数传入；可重复")
+    flow.add_argument("--spec-input", dest="spec_question", action="append", metavar="QUESTION",
+                      help="仅需用户填写实际路径或其他无法列举的值时使用；可与选择题混用")
     discussion.add_argument("--spec-answered", action="store_true", help="收到用户回复并处理当前草稿的问题；仍须单独确认最终规格")
     flow.add_argument("--goal", help="用户要求交付的具体结果及验收条件；续跑时复用")
     flow.add_argument("--host-goal-file", type=Path, help="本轮原生 get_goal 的 JSON 回读，可用 - 从 stdin 输入")
@@ -163,6 +185,8 @@ def main(argv=None):
         workflow.add_argument("--out-dir", type=Path, required=True)
         workflow.add_argument("--source", type=Path, action="append", required=name == "run-workflow", default=[])
         workflow.add_argument("-I", "--include", type=Path, action="append", default=[])
+        if name == "write-spec":
+            workflow.add_argument("--fix-parameter-names", action="store_true", help="原子修正草稿参数名与引用后生成规格")
         if name == "run-workflow":
             workflow.add_argument("--testbench", type=Path, action="append", required=True)
             workflow.add_argument("--top", required=True)
@@ -248,8 +272,16 @@ def main(argv=None):
                     report = compact_report(report, args.out_dir / "golden.json")
         elif args.command in {"write-spec", "run-workflow"}:
             from .workflows.full import deliver
+            renames = []
+            if getattr(args, "fix_parameter_names", False):
+                from .specs.parameter_names import normalize_draft
+                if args.source or args.out_dir.exists():
+                    raise ValueError("--fix-parameter-names 仅用于新草稿，请选择新输出目录并省略已有 RTL 源清单")
+                renames = normalize_draft(args.spec)
             report = deliver(args.spec, args.out_dir, args.source, getattr(args, "testbench", ()),
                              getattr(args, "top", None), getattr(args, "expected", None), args.include)
+            if renames:
+                report["parameter_renames"] = renames
             if args.command == "run-workflow" and not args.full_report:
                 report = compact_report(report, args.out_dir / "report.json")
         elif args.command == "comment-check":
@@ -270,7 +302,7 @@ def main(argv=None):
                             args.pass_marker, args.fail_marker)
             if args.report_dir is not None:
                 report = verification_summary(report, args.report_dir, args.fail_marker)
-        print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=2))
+        print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.command == "init-spec" else 2))
         return 0 if report["passed"] else 1
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError, SyntaxError, subprocess.SubprocessError) as error:
         print(f"> ERR: [Verilog] {error}", file=sys.stderr)

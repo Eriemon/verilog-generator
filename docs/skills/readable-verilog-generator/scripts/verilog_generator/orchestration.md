@@ -1,5 +1,23 @@
 # 交付目标、阶段编排和宿主回读
 
+prepare_spec 直接使用 init-spec 回执中的 authoring 和已创建的草稿。它指向共用初值、稀疏场景、独立检查点及按场景选信号作图的公开格式，避免逐拍数据被重复撰写。
+
+prepare_spec 将寄存器写入职责、握手取数拍和端口拼写的核对放在提交之前。next_action 在正式送审时直接返回展示动作，避免将文件创建、协议改名等起草指令追加到当前版本的提问里。
+
+select_spec_questions 返回两条用途明确的命令。有实质取舍时在 argv_template 中填写题干和候选答案；范围及验收已给全时直接执行 argv_if_scope_known。后者复用 dispatch 记录的目标，并提供一个确认按钮和自填入口。两条命令都先返回问答，正式批准仍绑定后续生成的规格正文。
+
+`_stage_action` 在范围答复后交出创建命令和编辑路径。草稿校验失败沿用同一路径，按场景、拍号或字段局部修复。选择 RTL 时仅在候选唯一时将其工程绝对路径填入续跑模板，多源工程由宿主按编译顺序选择。写 TB 的动作携带已确认的场景文件、DUT 名、输出端口、轨迹行格式和续跑参数。
+
+select_spec_questions 的命令模板分别传题干与答案，宿主可以直接在首次 dispatch 提供选题。prepare_spec 要求用共享初值和变化拍缩减长激励，并先以一个实际事务核对宽总线的位段及掩码。
+
+范围问题回答后的 prepare_spec 交接直接提示 C_XXXX 公开参数命名，并要求参数默认表达式、位宽、覆盖和后续 RTL 绑定使用相同拼写。
+
+DSH 规格问题批次的 next_action 指向原生 verilog_confirm_spec；通用工具无法完成该批次回执。prepare_spec 中给出原位起草、变化拍激励、独立检查点和 resume_after_work，供宿主在真实答复后继续，无需先实现一个逐拍模型。
+
+`_stage_action` 将 classify 加入 generate/edit 的必读技能，与 compact 和 workspace 一同交接。`document_always` 要求编辑主责按缺注释的位置说明每个过程的硬件作用，随后按原源清单复查。
+
+`await_confirmation` 的两类宿主交接都携带 spec_files。先在对话中提供当前版本每份模块规格的文件或链接，再等待用户决定；DSH 通过原生 Markdown 审阅卡呈现正文。简报模式保留同一文件清单。
+
 DSH 绑定任务的 ask_user 动作携带 verilog_confirm_spec 并要求等待。repair_trace 动作指向具体轨迹错误并要求修 TB，同时加载代码与工作区技能。正式规格阶段只返回展示信息与宿主工具入口；肯定答复后由工具返回当前 revision 的续跑参数。独立 CLI 仍由调用者在取得用户确认后传 --confirm。
 
 `next_action` 在规格、生成、编辑阶段检查 bus_contracts，有协议依据时在当前动作及回复后的起草动作补入 bus 必读入口。无协议依据时提供定义总线端口时装载的条件入口。

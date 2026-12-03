@@ -1,10 +1,20 @@
 # 命令入口
 
+init-spec 的 JSON 回执用单行输出，让完整示例和字段约定在同一个工具结果中可见。回执中的示例可以单独保存并校验，实际写入工程的文件使用命令参数和待填写模板。
+
+DSH 正式送审简报先输出 status 和 next_action。宿主从 next_action.question 和 next_action.spec_files 展示同版正文，并调用指定工具；documents、spec_files 和 question 只在该行动项中输出一次。完整报告仍保留接口细节和顶层字段。
+
+`compact_report` 从完整设计计划提取当前阶段和对应验收条件。正式送审时保留版本、每份规格链接及等待动作，完整端口表由 Markdown 和原始报告提供，存在协议改名建议时单独列出。写 TB 的简报仅在行动项列出场景文件和输出端口，上一阶段的完整静态审查记录可从 report_path 读取。
+
+独立 write-spec 的 --fix-parameter-names 用于新草稿及新的输出目录。先检查调用范围，再按模块归一化参数，复用 deliver 渲染修正后的规格，同时返回 parameter_renames。普通 write-spec 和 run-workflow 继续只读消费输入规格。
+
+DSH `dispatch --brief` 的规格范围问答只保留可展示的问题及原生工具入口；已选问题的重复顶层文本和答复后的命令从简报副本移除。完整 last-run.json 保留后续动作，供原生工具收到真实答复时交接。正式规格文件清单继续显示。
+
 DSH 首次派发携带 --dsh-session。`compact_report` 对有错误的草稿保留具体问题及前 12 条路径，省略重复的完整接口表，保留命名建议；所有细节仍在 report_path。`verification_summary` 复用 verify 已验证的轨迹行数；轨迹解析错误优先作为 diagnostic 返回。
 
 `compact_report` 的简报保留 ask_user 的等待标志；在独立副本上为 after_user_reply 中的 dispatch 续跑命令追加 --brief，起草命令仍属于回复后的动作。
 
-`dispatch --spec-question` 接收宿主为本设计拟定的问题，可重复传入。--spec-answered 在实际答复写入规格后结束这一批问答，和 --confirm 的正式批准分开进行。
+`dispatch --spec-question` 将题干与各答案作为独立参数收集，`--spec-input` 接收显式开放题，两者可按显示顺序混用。--spec-answered 在实际答复写入规格后结束这一批问答，和 --confirm 的正式批准分开进行。
 
 `format --align-instance-columns` 对齐实例连接的括号；`--spec` 指定的规格顶层可设置同名布尔键 align_instance_columns。命令行显式打开对齐优先，普通多行布局为默认值。
 

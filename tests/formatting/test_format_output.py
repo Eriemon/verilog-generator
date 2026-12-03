@@ -7,6 +7,28 @@ from verilog_generator.formatting.regions import banner, display_width
 
 
 class FormatOutput(unittest.TestCase):
+    def test_separates_processes_and_retains_functional_groups(self):
+        src = """module m(input clk, data);
+reg z_count;
+
+reg a_sample;
+wire z_enable;
+
+wire a_event;
+assign z_enable = data;
+
+assign a_event = z_count;
+// Advance the divider when enabled.
+always @(posedge clk) if(z_enable) z_count <= ~z_count;
+always @(posedge clk) a_sample <= a_event;
+endmodule"""
+        rendered = format_text(src)
+        for before, after in (("reg z_count;", "reg a_sample;"), ("wire z_enable;", "wire a_event;"),
+                              ("assign z_enable = data;", "assign a_event = z_count;"),
+                              ("~z_count;", "always@")):
+            self.assertIn(before + "\n\n\t" + after, rendered)
+        self.assertEqual(format_text(rendered), rendered)
+
     def test_uart_named_maps_keep_order_and_support_column_alignment(self):
         src = """module top;
 uart_baud_gen #(.C_CLK_FREQ(C_CLK_FREQ),.C_BAUD_RATE(C_BAUD_RATE)) u_baud_gen(.i_clk(i_clk),.i_rst(i_rst),.o_tick16(tick16));

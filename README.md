@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.2.0" src="https://img.shields.io/badge/version-v3.2.0-8ce85d">
+  <img alt="VERSION v3.3.0" src="https://img.shields.io/badge/version-v3.3.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -55,6 +55,8 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
 | [分支化简](skills/readable-verilog-branch-simplify/SKILL.md) | 合并等效的 case 或 if/else 分支，核对优先级、保持行为与分支数。 |
+| [组合长路径流水化](skills/readable-verilog-pipeline/SKILL.md) | 对算术链、循环归约及深优先选择器分级打拍，核对延迟、吞吐、反压和分支优先级。 |
+| [RTL 代码分类](skills/readable-verilog-classify/SKILL.md) | 按职责归组 reg、wire、assign 和 always，分隔相邻过程并逐块说明用途。 |
 | [比较判断优化](skills/readable-verilog-compare-optimize/SKILL.md) | 检查阈值、相等译码与互补判断的等价范围，比较资源和时序。 |
 | [排版](skills/readable-verilog-format/SKILL.md) | 预览并应用 Verilog 格式调整。 |
 | [静态审查](skills/readable-verilog-review/SKILL.md) | 检查端口、驱动、组合逻辑和握手行为。 |
@@ -77,7 +79,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 安装
 
-克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/verilog-suite-v3.2.0.zip)，在根目录运行对应命令，按提示选择平台。
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/verilog-suite-v3.3.0.zip)，在根目录运行对应命令，按提示选择平台。
 
 - Windows：`.\install.bat` 或 `.\install.ps1`
 - Linux / macOS（Bash 4.2+）：`bash install.sh`
@@ -104,10 +106,10 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness 插件
 
-下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/dsh-readable-verilog-3.2.0.tgz)，在下载目录运行：
+下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/dsh-readable-verilog-3.3.0.tgz)，在下载目录运行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.2.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
 ```
 
 ## 需要准备什么
@@ -256,7 +258,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.2.0},
+  version      = {3.3.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

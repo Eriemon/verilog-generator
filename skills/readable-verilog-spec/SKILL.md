@@ -5,9 +5,15 @@ description: Discuss a new RTL contract or an unresolved behavior with the user.
 
 # 讨论 RTL 规格
 
-完整新设计由[总调度器](../readable-verilog-generator/SKILL.md)登记目标。新设计先从下面的规格事项表选题。逐条写出需要用户决定的具体行为，用 `dispatch --spec-question "具体问题"` 登记；多题重复传参。将返回的问题和范围一起发给用户，等待回答后再起草。草稿中发现新歧义也按此方式提问。起草时和用户讨论会改变功能、接口、时序、资源约束或验收结果的选择。按 path 更新草稿，运行 resume_after_work；正式确认以 await_confirmation 返回的版本为准。用户明确同意该版后再建模、冻结 golden、编写 RTL。独立使用 write-spec 可生成讨论稿；交付为已确认规格同样需要用户明确答复。
+完整新设计由[总调度器](../readable-verilog-generator/SKILL.md)登记目标。新设计先从下面的规格事项表选题。逐条写出需要用户决定的具体行为，把题干与候选答案一起登记，多题可在一次 dispatch 中传入。将返回的问题和范围一起发给用户，等待回答后再起草。草稿中发现新歧义也按此方式提问。起草时和用户讨论会改变功能、接口、时序、资源约束或验收结果的选择。按 path 更新草稿，运行 resume_after_work；正式确认以 await_confirmation 返回的版本为准。用户明确同意该版后再建模、冻结 golden、编写 RTL。独立使用 write-spec 可生成讨论稿；交付为已确认规格同样需要用户明确答复。
 
 ## 与用户确认的规格事项
+
+`select_spec_questions` 只做选题。已明确时执行 `argv_if_scope_known`，有未决项时填写 `argv_template`。返回 `ask_user` 就提问。收到答复后按 `next_action` 创建或续写草稿。字段取值、稀疏激励及波形窗口见[规格字段契约](references/contract.md)；用 `resume_after_work` 一次校验并生成正式讨论稿。设计任务中检索范围是用户工程，套件自身的 Python 源码留给工具维护任务。
+
+对可枚举的取舍优先出单选按钮。每题只问一个实质决定，题干与答案分别作为参数，例如 `--spec-question "每方向允许几笔在途？" "单笔，严格保序" "多笔，同 ID 保序"`。用户可自填不同答案。对已有明确约定可给一个具体的确认按钮。确实只能填写路径或数值时用 `--spec-input`。若已依据需求与资料完成选题，首条 design dispatch 就带上本批参数，一次进入用户问答；板卡、接口及综合工具等仅按实际范围询问。
+
+提交草稿前，按功能块核对寄存器写入职责和各分支优先级，按握手拍核对实际采样数据，并对照场景检查端口拼写。把发现的行为矛盾集中修正，再运行续跑命令。到 `await_confirmation` 时直接将 `next_action.spec_files` 的全部正文链接发到当前对话，随即展示确认卡。用户指出问题或已发现具体行为错误时，修订并重新展示对应版本。
 
 例如，只写组合加法器时，位宽和溢出行为已明确就合并成一句范围确认，用户同意后起草；若满量程加一的结果未定，只问饱和还是回绕。只做功能仿真时，从已有 TB、激励和期望结果入手，普通 Verilog 用套件 Icarus。用户要求 DC 面积数据时，才需要考虑综合库、约束和报告口径；工程中已有的值直接复用。
 
@@ -37,6 +43,12 @@ description: Discuss a new RTL contract or an unresolved behavior with the user.
 
 ## 起草与确认接口
 
+**自动修正。** 新设计草稿进入 dispatch 时，脚本按模块将可确定的名字改为 `C_XXXX`，同步修改表达式和场景覆盖键，按新摘要生成规格 Markdown。改名映射见 `parameter_renames`。独立起草可运行 `write-spec --spec <草稿> --out-dir <新目录> --fix-parameter-names`。若存在同名目标或缺少可辨认的功能名，按返回的字段定位处理。已有 RTL/模型和此前确认的工程另行迁移。
+
+**先定配置参数名。** 新模块所有可由上层覆盖的参数，在 `parameters[].name` 中使用 `C_XXXX`（大写英文、数字和下划线），例如 `C_MST_N`、`C_DATA_W`、`C_SLV0_BASE`。参数默认值的引用、端口位宽、场景覆盖、模型和 RTL 具名绑定共用同一拼写。例如配置项 `C_STRB_W` 的默认值写成 `C_DATA_W/8`。只有内部推导而不可覆盖的量列入实现说明；厂商 IP 的固定 formal 在实例处映射到工程参数。命名问题由规格主责在展示前修正。
+
+DSH 返回 scope 问答时，直接调用 `next_action.tool` 指定的 `verilog_confirm_spec`。它一次展示本批问题，收到完整答复后返回 answers 与下一步起草命令。直接编辑该命令创建的 spec.json，再运行返回的 resume_after_work。正式批准前以输入、协议边沿和独立检查点足以区分候选行为为准；完整逐拍模型和 TB 由后续阶段编写。无需为填写规格另写一个 DUT 行为生成器，也不要从待验证模型倒推出预期结果。
+
 识别 UART 等接口后，在拟定问题和命名端口前同轮读[总线技能](../readable-verilog-bus/SKILL.md)及协议页。新设计在对应模块的 `bus_interfaces` 记录确认的端点；将端口审阅中的 `suggested_protocol_name` 与角色、外部固定绑定逐一核对，并将最终拼写同步到模型、波形和 TB。
 
 1. **已知设置。** 只有与本次交付相关时，才在工程顶层记录 `implementation_target.kind`（fpga / asic / simulation）与 `comment_language`（Chinese 默认、English、自定义名称或约定）。注释语言默认中文，直接复用已知偏好；自定义语言按需在顶层 `region_titles` 填写分区译名。FPGA 用专用资源时，与[FPGA](../readable-verilog-fpga/SKILL.md)核对并记录 vendor、family、part、tool 及推断/原语/IP 依据；ASIC 说明工艺宏边界；纯仿真说明时标、事件顺序、模型假设与验收输出。
@@ -46,7 +58,9 @@ description: Discuss a new RTL contract or an unresolved behavior with the user.
 
 ## 把功能写成可验收的场景
 
-从少量有区分度的事务起草，先核对接口和独立检查点。长 UART 帧等完整输入只维护在 model_cases；展示某一段时，timing_diagrams 同时填写 model_case、start_cycle、该段 samples。按 draft_issues 的字段路径集中修订维护源，再生成一次，避免生成器覆盖对中间 JSON 的修复。使用独立 Python 模型且无文件依赖时，可明确声明 model_dependencies 为空数组来复用同版 golden。
+收到 `prepare_spec` 就执行其 `argv_template` 创建草稿，再编辑 `path`。已读的总线页直接复用。字段含义仍不清楚时只查契约对应小节。收到 `edit_spec` 时按报出的场景、拍号、端口或字段路径局部修正，沿用其他场景与波形。
+
+先执行 `init-spec`，回执 `authoring` 给出端口、功能块取值和一对场景与波形的填写示例。以 `cycle_behavior` 定义该设计在第几拍采样和观察。激励与独立检查点各写一次；功能图用 `model_case` 引用场景，`signals` 列出要显示的实际端口，长图加 `start_cycle` 和 `cycles` 截取。其余验收场景由脚本自动绘制代表窗口。多模块各自给出功能图，只有模型顶层能引用工程顶层场景。需要指定检查点以外的波形值时用原有 `samples` 或 `wavejson`。按 `draft_issues` 的字段路径修订。独立模型无文件依赖时可声明 `model_dependencies: []`。
 
 涉及[状态机](../readable-verilog-fsm/SKILL.md)时列出转移优先级、恢复和输出拍序。对[always 块](../readable-verilog-always/SKILL.md)记录时钟沿、复位和使能同拍的可见结果。
 

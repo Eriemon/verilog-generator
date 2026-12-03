@@ -77,35 +77,6 @@ def _split_plain_declarations(text, tree):
     return data.decode("utf-8")
 
 
-def _order_independent_declarations(text, tree):
-    """只排序可证明互不依赖的连续声明，实例绑定沿用作者顺序。"""
-    data = text.encode("utf-8")
-    edits = []
-    def emit(group):
-        if len(group) < 2:
-            return
-        start, end = group[0][0], group[-1][1]
-        if b"//" in data[start:end] or b"/*" in data[start:end]:
-            return
-        ordered = sorted(group, key=lambda entry: entry[2])
-        edits.append((start, end, b"\n".join(data[a:b] for a, b, _ in ordered)))
-    for module in _modules(tree):
-        group = []
-        for member in module.members:
-            a, b = member.sourceRange.start.offset, member.sourceRange.end.offset
-            literal = data[a:b]
-            match = re.fullmatch(rb"(wire|reg)\s+(?:signed\s+)?(?:\[\s*\d+\s*:\s*\d+\s*\]\s*)?([A-Za-z_]\w*)\s*;", literal)
-            if match and (not group or not data[group[-1][1]:a].strip()):
-                group.append((a, b, match.groups()))
-                continue
-            emit(group)
-            group = [(a, b, match.groups())] if match else []
-        emit(group)
-    for a, b, replacement in sorted(edits, reverse=True):
-        data = data[:a] + replacement + data[b:]
-    return data.decode("utf-8")
-
-
 def _named_mapping_lists(tree):
     groups = []
     def collect(node):
@@ -175,10 +146,6 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     if split != text:
         text = split
         tree = parse_text(text, path)
-    ordered = _order_independent_declarations(text, tree)
-    if ordered != text:
-        text = ordered
-        tree = parse_text(text, path)
     modules = _modules(tree)
     if not modules:
         return text
@@ -190,6 +157,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     compact_statements = set()
     decl_names = set()
     group_starts = set()
+    process_starts, process_ends, layout_members = set(), set(), set()
     mapping_opens, mapping_closes, mapping_commas, instance_names = set(), set(), set(), set()
     for owner, _, commas in _named_mapping_lists(tree):
         mapping_opens.add(owner.openParen.location.offset)
@@ -200,6 +168,11 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             instance_names.add(first_instance.sourceRange.start.offset)
     def record_layout(node):
         if isinstance(node, syntax.SyntaxNode):
+            if node.kind.name == "AlwaysBlock":
+                process_starts.add(node.sourceRange.start.offset)
+                process_ends.add(node.getLastToken().location.offset)
+            if node.kind.name in {"DataDeclaration", "NetDeclaration", "ContinuousAssign", "AlwaysBlock"}:
+                layout_members.add(node.sourceRange.start.offset)
             if node.kind.name == "CaseStatement":
                 case_headers.add(node.closeParen.location.offset)
             elif node.kind.name == "IntegerVectorExpression":
@@ -263,7 +236,10 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             gap = ""
         leading = gap.splitlines()
         has_banner = any(REGION_BANNER.fullmatch(raw.strip()) for raw in leading)
-        if offset in group_starts and not has_banner and any(raw.lstrip().startswith("//") for raw in leading):
+        adjacent_process = offset in process_starts and index > 0 and tokens[index - 1].location.offset in process_ends
+        explicit_gap = offset in layout_members and re.search(r"\n[ \t\r]*\n", gap)
+        if not has_banner and (adjacent_process or explicit_gap or
+                               (offset in group_starts and any(raw.lstrip().startswith("//") for raw in leading))):
             if lines and lines[-1] and not lines[-1].lstrip().startswith("//"):
                 lines.append("")
         for raw in leading:
@@ -274,6 +250,9 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
                     lines.append("")
             if comment and not comment.startswith("// ---- RVG /"):
                 lines.append(("\t" * depth if comment.startswith("//") else "") + raw.lstrip())
+        if (offset in process_starts and re.search(r"\n[ \t\r]*\n[ \t\r]*$", gap)
+                and leading and gap.strip() and not REGION_BANNER.fullmatch(gap.rstrip().splitlines()[-1].strip())):
+            lines.append("")
         if word in CLOSE:
             flush()
             depth = max(0, depth - 1)

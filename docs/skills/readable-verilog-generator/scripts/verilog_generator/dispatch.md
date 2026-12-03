@@ -1,5 +1,27 @@
 # 总技能调度实现
 
+`await_confirmation` 表示本版规格已通过校验并生成正文。此时 assign_skills 只分派正文展示，dispatch 跳过本阶段用不到的协议目录查询。起草及返修继续使用适用的总线、模型和过程块协作技能。
+
+若待答的新工程出现根目录 spec.json 或 model.py，dispatch 提示将文件放回登记的标准位置，避免误切换至旧版工程的独立状态目录。
+
+空工程取得设计目标时，dispatch 在 task.json 中记录 scope_questions_pending。工程随后出现草稿也先返回 select_spec_questions；已登记题批则返回相应的等待动作。宿主提交答复并写好草稿后清除待答状态，DSH 还须通过原有会话及批次回执检查。旧快照可从上一次选题报告恢复。首次接手已有草稿时，沿用校验和正式送审路径。
+
+`advance` 在端口核对通过且尚需 TB 或其顶层时，从已解析的 model_top 提取 output/inout 端口，按确认规格中的场景顺序定位本修订生成的 model_cases JSON 文件。调度器向 verify 提供这些输入，供 TB 驱动和采样，无须重读整份 golden 以推断轨迹格式。
+
+规格批次按用户目标保留经去重的题干和选项。dispatch 接受自由输入文本及由“题干、候选答案”组成的参数列表；题干相同而候选不同的同批定义报错。更新候选会更新 DSH 批次标识。advance 将候选同时列入通用宿主提问，原生宿主从批次读取结构化选项。
+
+新设计尚无自维护 HDL、模型或已确认版本时，advance 在创建讨论稿之前调用 normalize_draft 写回可确定的参数名，重新读取规格并绑定新摘要；本次动作报告 parameter_renames。已存在实现或正在提交旧版确认时沿用严格校验，避免单独改写已与实现绑定的规格。
+
+当旧状态已确认的同版规格存在配置参数命名错误时，advance 清除该设计确认状态，返回 draft 及可操作的参数路径，交给 spec 修正后重新展示。
+
+`advance` 为本次规格预览取得一次严格解析后的模块表；接下来用同一份模块校验逐拍场景、生成本修订的文档、枚举规格 Markdown 和生成接口审阅。沿用渲染后的原件摘要检查；校验失败时仍可用宽松解析取得定位信息。
+
+`assign_skills` 在 generate、edit、format 和人工 review 分派 classify。已有 RTL 的编辑步骤也列入该入口。完整设计运行静态审查后，`advance` 对本次自维护 RTL 的 always.missing_comment 返回 document_always 和原源码位置；供应商 IP 的发现仍留在审查报告中。已完成注释检查的验证回执才可复用。
+
+正式展示时，`advance` 按规格中的模块顺序取修订目录内实际存在的 `<模块>/<模块>_spec.md`，返回 spec_files 和可打开的逐文件链接，并保存相对于工作目录的路径及文件摘要。接收 --confirm 时重新核对本次展示的正文。缺档、异常路径或内容已变时，原展示不能直接获准。
+
+`assign_skills` 在生成阶段为明确需要分级打拍的设计列出 pipeline 协作入口。`dispatch_existing` 在 optimize 的 review、edit、verify 三步提供相同的条件入口，分别用于基线路径定位、实施寄存器切分、按约定延迟或事务比对。
+
 DSH 首次设计调度用 --dsh-session 绑定会话。待答规格问题绑定本批随机标识，正式待确认状态绑定会话、当前规格摘要和每次展示的标识；同一版等待时重复调度复用标识。`require_dsh_answer` 检查对应回执的会话、问题标识、版本、肯定答复和调用 ID；来源为 DSH 原生问答工具。续跑复用绑定，变更任务或规格后重新展示。设计验证前先校验场景再渲染波形，重用已加载的模块与已解析轨迹；轨迹编码错误转为 repair_trace，交给 verify 修正 TB 序列化；编译或 DUT 仿真故障继续交给 debug。
 
 规格、生成、编辑进入阶段前，若没有已选协议，dispatch 将目标交给目录匹配协议线索。返回 mentioned、port_prefixes 和独立协议页，显式选择仍记录在 selected。advance 的排版检查读取同版规格的 align_instance_columns。

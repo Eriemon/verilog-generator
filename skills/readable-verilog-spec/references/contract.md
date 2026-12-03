@@ -1,5 +1,25 @@
 # 规格与场景
 
+第一次填写时，用 `init-spec` 回执的 `authoring.example` 对照一份可直接校验的[采样寄存器规格](../scripts/specs/templates/sample-register.json)。同一回执给出标准总线端点的字段、参数默认值写法和外部工具位置。
+
+**从验收场景绘图。** 在功能图的 `id/feature/initial_state/input_condition/effect` 之外，加上 `"model_case":"hold_word","signals":["en","q"],"start_cycle":0,"cycles":3`，即可选用下例前三拍。省略窗口时显示整例。每个输入使用该拍激励；输出仅在该拍有独立检查点时显示预期值。阴影表示未指定或未知，不能当作输出保持。所选窗口至少包含一个所列输出的检查点。`signals`、`samples` 和手写 WaveJSON 是不同的波形来源；选用其中之一。原有 `clock` 边沿标注仍可用于展示时钟。
+
+同一组稀疏场景可在工程顶层填写 `input_defaults`，如 `{"reset":1,"en":0,"d":0}`。它给 model_top 的各场景提供独立初始值；场景第 0 拍的 set 覆盖共享值，以后逐拍保持或更新。稠密 inputs 原样保留。缺初值时按报错只补对应信号；先依据端口有效极性和驱动约定确定初值。总线矩阵的位段激励按实际通道索引打包，例如第 m 路地址移位 m × C_ADDR_W；用一个命中和一个不命中例核对掩码语义再扩展。
+
+配置参数从规格开始按 `C_XXXX` 命名。例如 AXI 端口数量写作 `C_MST_N` 和 `C_SLV_N`；派生配置的默认表达式写作 `$clog2(C_MST_N)` 或 `C_DATA_W/8`。端口位宽和 `model_cases[].parameters` 使用声明中的完整名称。设计内部的 localparam 和厂商 IP 的 formal 各自保留相应命名约定。
+
+**长激励只写变化拍。** 在一个 model_cases 场景中，原有 `inputs` 逐拍数组与以下写法任选其一。第 0 拍与顶层 input_defaults 共同声明该稀疏场景驱动的全部信号；后续 `set` 在所列拍生效，其余信号保持到下一次变化。拍号从 0 开始，须严格递增且小于 cycles。检查点仍是由需求确定的沿后期望。
+
+```json
+{"id":"hold_word","cycles":64,
+ "input_changes":[{"cycle":0,"set":{"reset":1,"en":0,"d":0}},
+                  {"cycle":1,"set":{"reset":0,"en":1,"d":60}},
+                  {"cycle":2,"set":{"en":0,"d":165}}],
+ "checks":[{"cycle":0,"outputs":{"q":0}},{"cycle":1,"outputs":{"q":60}},{"cycle":63,"outputs":{"q":60}}]}
+```
+
+此例用三条记录表示 64 拍。规格工具负责展开，模型和导出的检查点文件仍使用逐拍 inputs。规格阶段可据协议手推复位、首个有效样本、停顿保持等代表性检查点；将完整行为实现留给正式确认后的模型阶段。
+
 功能块 `implementation[].kind` 取 `combinational`、`sequential` 或 `instance`。绑定 model_case 的 samples 默认与激励等长；短波形用 `"start_cycle": 154` 表示从场景的第 154 拍开始，按实际原始拍号核对窗口内输入及已有输出检查点，完整激励与其他检查点仍参与验证。
 
 若载荷只在某个可观察输出有效时有定义，在载荷端口写 `"valid_when": {"port": "o_rx_empty", "equals": 0}`。有效标志须为无条件核对的单比特输出。两侧标志均为已知无效值时允许载荷不同；显式 model_cases 检查点继续生效。将“空时无定义”和“空时必须输出零”的差异提交规格讨论。
@@ -20,6 +40,7 @@
 | `parameters` | 各参数名称、默认值、合法范围、含义、对位宽/资源/延迟的影响。参数交叉约束入 `constraints`；固定设计用 `[]`。 |
 | `ports` | 每个信号的名称、方向、位宽或表达式、类型、用途、所属时钟域、触发方式、有效电平、采样或保持条件。 |
 | `clock_reset / cycle_behavior` | 时钟沿、复位有效极性、同步或异步、释放、输出初态；正常/停顿/冲突时哪一拍生效。组合模块明确无状态并写明传播关系。 |
+| `constraints / corner_cases` | 模块的约束、边界行为各用一个字符串数组，一条约定写成一句；`cycle_behavior` 则用一段非空文本。 |
 | `implementation` | 按功能块说明输入条件、算法或数据路径、状态转移、更新优先级，以及驱动的信号或内部状态。通过这些条款应能独立编写模型。 |
 | `timing_diagrams` | 每个模块至少一个可生成 WaveDrom 的场景，用逐拍 `samples` 或原生 `wavejson.signal`。可附 `ascii_waveform`，在 Markdown 中逐行保留，用于标出边沿与采样归属。 |
 | `model_cases` | 建模任务的逐拍激励、参数组合、独立输出检查点以及对应拍号；选择能区分不同解释的边界。 |

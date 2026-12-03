@@ -1,5 +1,7 @@
 # 审查回归
 
+`test_each_always_needs_its_own_attached_explanation` 对比相邻时序块中的独立说明、前块尾注、单独的区域标题和带属性的过程；核对两处缺说明的源码行号。
+
 `test_real_and_cached_output_drivers` 同时展开嵌套重复实例、真实悬空输出、不同参数实例，核对精确的悬空层次集合。
 
 `test_structural_errors` 分别创建不同过程驱动同一变量、连续赋值环路和悬空输出，核对诊断规则及失败状态。

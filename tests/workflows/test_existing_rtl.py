@@ -14,7 +14,8 @@ class ExistingRTL(unittest.TestCase):
     def test_intent_and_explicit_selection(self):
         for goal, expected in (("排查现有 SPI 的移位错误", "debug"), ("现有设计需要优化面积", "optimize"),
                                ("新写一个带 debug 输出的模块", "design"), ("帮我debug这个模块", "debug"),
-                               ("仿真失败", "debug")):
+                               ("给优先选择链分组打拍", "optimize"), ("Pipeline the existing reduction loop", "optimize"),
+                               ("pipeline mismatch", "debug"), ("仿真失败", "debug")):
             self.assertEqual(task_type(None, goal, {}), expected)
         self.assertEqual(task_type("design", "调试接口", {}), "design")
 
@@ -51,6 +52,8 @@ class ExistingRTL(unittest.TestCase):
             optimized = run("--goal", "优化 top 的组合路径", "--source", str(src))
             self.assertEqual(optimized["task_type"], "optimize")
             steps = optimized["next_action"]["steps"]
+            for stage in steps:
+                self.assertIn("../readable-verilog-pipeline/SKILL.md", stage["support"].values())
             self.assertEqual([s["skill"].split("-")[-1] for s in steps], ["review", "edit", "verify"])
             self.assertIn("../readable-verilog-compact/SKILL.md", steps[1]["required_entries"])
             self.assertIn("../readable-verilog-workspace/SKILL.md", steps[1]["required_entries"])

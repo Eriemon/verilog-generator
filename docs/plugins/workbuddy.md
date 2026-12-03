@@ -1,10 +1,10 @@
 # WorkBuddy 技能与插件
 
-**开放平台「发布技能 → 上传代码包」**：直接选择 `workbuddy-readable-verilog-3.2.0.zip`。ZIP 根是一个带中英文展示名、描述、版本和作者的 SKILL.md；scripts、references、templates 内均只有文件。构建器以 3,000,000 字节为上限。根入口直接展示规范调度器的 0 号入口和 1–8 阶段、协作分工与完成条件；平台专用内容是发布字段与准备命令。首次调用由 scripts/prepare_suite.py 在独立缓存准备完整套件；运行时和资料均来自包内明文文件。平台审核由上传页面完成。[开放平台技能规范](https://open.workbuddy.cn/docs/skill)
+**开放平台「发布技能 → 上传代码包」**：直接选择 `workbuddy-readable-verilog-3.3.0.zip`。ZIP 根是一个带中英文展示名、描述、版本和作者的 SKILL.md；scripts、references、templates 内均只有文件。构建器以 3,000,000 字节为上限。根入口直接展示规范调度器的 0 号入口和 1–8 阶段、协作分工与完成条件；平台专用内容是发布字段与准备命令。首次调用由 scripts/prepare_suite.py 在独立缓存准备完整套件；运行时和资料均来自包内明文文件。平台审核由上传页面完成。[开放平台技能规范](https://open.workbuddy.cn/docs/skill)
 
 **直接安装到桌面版**：在套件根运行 `.\install.bat -Platform workbuddy`、`.\install.ps1 -Platform workbuddy` 或 `bash install.sh --platform workbuddy`。默认安装到用户的 `~/.workbuddy/skills/`。在交互菜单选择 workbuddy 也可安装。WorkBuddy Code CLI 使用独立的 `~/.codebuddy/skills/`；需要该位置时用 `-PlatformRoot` 或 `--platform-root` 指向 `.codebuddy`。各平台独立，两个入口可任选一种，避免重复发现同名技能。
 
-**客户端市场插件**：将 `workbuddy-marketplace-3.2.0.zip` 解压，在支持本地市场的 WorkBuddy/Code 插件管理器中添加含 `.codebuddy-plugin/marketplace.json` 的解压根目录。支持 CLI 的环境可运行：
+**客户端市场插件**：将 `workbuddy-marketplace-3.3.0.zip` 解压，在支持本地市场的 WorkBuddy/Code 插件管理器中添加含 `.codebuddy-plugin/marketplace.json` 的解压根目录。支持 CLI 的环境可运行：
 
 ```sh
 codebuddy plugin marketplace add ./workbuddy-marketplace

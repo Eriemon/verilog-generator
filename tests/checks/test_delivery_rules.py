@@ -7,6 +7,22 @@ from verilog_generator.checks.design import review
 
 
 class DeliveryRules(unittest.TestCase):
+    def test_each_always_needs_its_own_attached_explanation(self):
+        src = """module m(input clk,d,output reg a,b,c,e);
+// Capture the incoming bit.
+always @(posedge clk) a <= d; // tail comment on a
+always @(posedge clk) b <= a;
+//-----------Pipeline-----------//
+always @(posedge clk) c <= b;
+// Capture the final stage.
+(* keep = 1 *) always @(posedge clk) e <= c;
+endmodule"""
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work, "m.v")
+            path.write_text(src)
+            hits = [f for f in review([path], [])["findings"] if f["rule"] == "always.missing_comment"]
+            self.assertEqual([f["line"] for f in hits], [4, 6])
+
     def test_real_and_cached_output_drivers(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work, "pair.v")

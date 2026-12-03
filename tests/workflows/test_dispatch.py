@@ -15,10 +15,67 @@ from verilog_generator.specs.specification import create_draft, load_spec
 
 
 class DesignDispatch(unittest.TestCase):
+    def test_new_design_requires_scope_answers_even_when_a_spec_appears(self):
+        sample = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            selection = dispatch(root, goal="设计采样寄存器", dsh_session="scope-test")
+            path = Path(selection["path"])
+            misplaced = root / "spec.json"
+            misplaced.write_bytes(sample.read_bytes())
+            with self.assertRaisesRegex(ValueError, "docs/spec/spec.json"):
+                dispatch(root)
+            misplaced.rename(path)
+            for flags in ({}, {"confirm": "unreviewed"}):
+                self.assertEqual(dispatch(root, **flags)["status"], "select_spec_questions")
+            with self.assertRaisesRegex(ValueError, "尚未登记"):
+                dispatch(root, spec_answered=True)
+            # Old installations have the last stage but no pending flag in their task snapshot.
+            snapshot = root / "reports/workflow/task.json"
+            task = json.loads(snapshot.read_bytes())
+            del task["scope_questions_pending"]
+            snapshot.write_text(json.dumps(task))
+            self.assertEqual(dispatch(root)["status"], "select_spec_questions")
+            command = selection["next_action"]["argv_if_scope_known"]
+            result = json.loads(subprocess.run(command, capture_output=True).stdout)
+            self.assertEqual(result["status"], "await_spec_answers")
+            self.assertEqual(len(result["spec_questions"][0]["options"]), 1)
+            self.assertEqual(result["next_action"]["tool"], "verilog_confirm_spec")
+            with self.assertRaisesRegex(ValueError, "缺少本次用户确认"):
+                dispatch(root, spec_answered=True)
+            self.assertEqual(path.read_bytes(), sample.read_bytes())
+            self.assertFalse((root / "reports/workflow/state.json").exists())
+
+    def test_spec_choice_cli_batched_on_first_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = [sys.executable, "-m", "verilog_generator", "dispatch", "--work-dir", tmp, "--brief",
+                    "--goal", "设计 AXI 总线矩阵", "--dsh-session", "axi-choices"]
+            def run(*args):
+                proc = subprocess.run([*base, *args], capture_output=True, text=True)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                return json.loads(proc.stdout)
+            args = ["--spec-question", "在途策略？", "单笔按序", "多笔跨 ID 乱序", "--spec-input", "外部 IP 在哪？"]
+            first = run(*args)
+            self.assertEqual(first["status"], "await_scope_confirmation")
+            self.assertIn("多笔跨 ID 乱序", first["next_action"]["question"])
+            state = Path(tmp) / "reports/workflow/task.json"
+            task = json.loads(state.read_bytes())
+            self.assertEqual(task["spec_questions"][1], "外部 IP 在哪？")
+            self.assertEqual(run()["next_action"], first["next_action"])
+            run(*args, "--spec-question", "仲裁策略？", "轮询", "固定优先级")
+            self.assertNotEqual(task["question_challenge"], json.loads(state.read_bytes())["question_challenge"])
+            bad = subprocess.run([*base, "--spec-question", "在途策略？"], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("--spec-input", bad.stderr)
     def test_dsh_scope_answers_are_bound_to_the_batch_and_session(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             pending = dispatch(root, goal="设计 UART", spec_questions=["帧格式为 8N1 吗？"], dsh_session="session-a")
+            from verilog_generator.__main__ import compact_report
+            brief = compact_report(pending, "report.json", brief=True)
+            self.assertNotIn("after_user_reply", brief["next_action"])
+            self.assertIn("after_user_reply", pending["next_action"])
+            self.assertIn("8N1", brief["next_action"]["question"])
             create_draft(["uart"], Path(pending["path"]))
             self.assertEqual(pending["next_action"]["tool"], "verilog_confirm_spec")
             with self.assertRaisesRegex(ValueError, "缺少本次用户确认"):
@@ -52,7 +109,11 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(first["comment_language"], "Chinese")
             self.assertEqual(first["next_action"]["kind"], "select_spec_questions")
             p = Path(first["path"])
+            known = first["next_action"]["argv_if_scope_known"]
+            pending = json.loads(subprocess.run(known, capture_output=True).stdout)
+            self.assertEqual(pending["status"], "await_scope_confirmation")
             create_draft(["tx", "rx"], p, "fpga", "日本語")
+            dispatch(root, spec_answered=True)
             doc = json.loads(p.read_text(encoding="utf8"))
             self.assertTrue(all("comment_language" not in m for m in doc["modules"]))
             for m in doc["modules"]:
@@ -211,7 +272,8 @@ class DesignDispatch(unittest.TestCase):
         self.assertEqual({s["skill"] for s in support}, {"readable-verilog-workspace", "readable-verilog-verify",
                                                         "readable-verilog-fpga", "readable-verilog-bus",
                                                         "readable-verilog-fsm", "readable-verilog-always",
-                                                        "readable-verilog-compact"})
+                                                        "readable-verilog-compact", "readable-verilog-pipeline",
+                                                        "readable-verilog-classify"})
         for row in support:
             self.assertTrue((main / row["entry"]).is_file())
             self.assertTrue(row["when"] and row["task"])
@@ -221,9 +283,9 @@ class DesignDispatch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             goal = "设计一个 SPI 控制器"
-            path = Path(dispatch(root, goal=goal)["path"])
+            path = Path(dispatch(root, goal=goal, spec_questions=[["是否使用 DC？", "使用 DC"]])["path"])
             create_draft(["spi"], path, "asic", simulator="iverilog", synthesis_tool="Design Compiler (DC)")
-            action = dispatch(root)["next_action"]
+            action = dispatch(root, spec_answered=True)["next_action"]
             self.assertEqual(action["kind"], "ask_user")
             self.assertEqual([f["name"] for f in action["fields"]], ["implementation_target.tool_path"])
             self.assertIn("Design Compiler (DC)", action["question"])
@@ -278,6 +340,7 @@ class DesignDispatch(unittest.TestCase):
             else:
                 self.assertEqual(action["required_entries"], [f"../readable-verilog-{lead}/SKILL.md",
                                                               "../readable-verilog-compact/SKILL.md",
+                                                              *(["../readable-verilog-classify/SKILL.md"] if lead in ("generate", "edit") else []),
                                                               "../readable-verilog-workspace/SKILL.md"])
 
     def test_target_discussion_and_parallel_fpga_bus_routing(self):
@@ -350,6 +413,15 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(pending["status"], "await_confirmation")
             ask = pending["next_action"]
             self.assertEqual(ask["kind"], "ask_user")
+            markdown = Path(pending["documents"]) / "toggle/toggle_spec.md"
+            self.assertEqual(ask["spec_files"], [str(markdown)])
+            self.assertIn("[toggle_spec.md]", ask["question"])
+            self.assertIn("## 模块功能", markdown.read_text(encoding="utf8"))
+            shown = markdown.read_bytes()
+            markdown.write_bytes(shown + b"\nChanged after presentation\n")
+            with self.assertRaisesRegex(ValueError, "正文与上次展示"):
+                dispatch(root, confirm=pending["revision"])
+            markdown.write_bytes(shown)
             self.assertTrue(ask["wait_for_user_reply"])
             for options in ([], ["--brief"]):
                 waiting = subprocess.run([sys.executable, "-m", "verilog_generator", "dispatch", "--work-dir", str(root), *options],
@@ -358,6 +430,13 @@ class DesignDispatch(unittest.TestCase):
                 blocked = json.loads(waiting.stdout)
                 self.assertEqual(blocked["status"], "await_confirmation")
                 self.assertTrue(blocked["next_action"]["wait_for_user_reply"])
+                self.assertEqual(blocked["next_action"]["spec_files"], [str(markdown)])
+                if options:
+                    self.assertEqual(blocked["current_stage"], "spec")
+                    self.assertTrue(blocked["stage_done_when"])
+                    self.assertNotIn("interface_review", blocked)
+                    self.assertEqual(json.loads(Path(blocked["report_path"]).read_bytes())["interface_review"],
+                                     pending["interface_review"])
                 self.assertNotIn("golden", blocked)
             self.assertIn("本次约定或待选方案", ask["instruction"])
             self.assertIn("明确确认本版", ask["question"])
@@ -366,9 +445,7 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(pending["interface_review"][0]["module"], "toggle")
             self.assertEqual([(p["name"], p["direction"], p["default_bits"]) for p in pending["interface_review"][0]["ports"]],
                              [("a", "input", 1), ("y", "output", 1)])
-            self.assertEqual([s["skill"] for s in pending["active_skills"]],
-                             ["readable-verilog-spec", "readable-verilog-workspace", "readable-verilog-model",
-                              "readable-verilog-fsm", "readable-verilog-always"])
+            self.assertEqual([s["skill"] for s in pending["active_skills"]], ["readable-verilog-spec"])
             self.assertEqual(pending["active_skills"][0]["role"], "lead")
             wave = Path(pending["documents"]) / "toggle/waveforms/toggle.json"
             self.assertEqual(json.loads(wave.read_text())["signal"][0]["wave"], "01")
@@ -397,6 +474,7 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(writing["kind"], "write_rtl")
             self.assertEqual(writing["required_entries"], ["../readable-verilog-generate/SKILL.md",
                                                           "../readable-verilog-compact/SKILL.md",
+                                                          "../readable-verilog-classify/SKILL.md",
                                                           "../readable-verilog-workspace/SKILL.md"])
             self.assertEqual(len(json.loads(Path(frozen["golden"]).read_text())["trace"]), 2)
             frozen_path = Path(frozen["golden"])
@@ -407,6 +485,20 @@ class DesignDispatch(unittest.TestCase):
             self.assertNotEqual(dispatch(root)["golden"], frozen["golden"])
             rtl.write_text("module toggle(input a,output y);assign y=~a;endmodule")
             self.assertEqual(dispatch(root, sources=[rtl])["next_skill"], "readable-verilog-format")
+            format_file(rtl, write=True)
+            bench_step = dispatch(root, sources=[rtl])
+            self.assertEqual(bench_step["status"], "write_testbench")
+            handoff = bench_step["next_action"]
+            self.assertEqual((handoff["dut"], handoff["output_ports"]), ("toggle", ["y"]))
+            self.assertEqual([json.loads(Path(p).read_bytes()) for p in handoff["case_files"]], doc["model_cases"])
+            rtl.write_text("module toggle(input a,output reg y);\nalways @* y=~a;\nendmodule\n")
+            format_file(rtl, write=True)
+            needs_comment = dispatch(root, sources=[rtl])
+            self.assertEqual(needs_comment["status"], "document_always")
+            self.assertIn("../readable-verilog-classify/SKILL.md", needs_comment["next_action"]["required_entries"])
+            line = needs_comment["missing_comments"][0]["line"]
+            self.assertIn("always", rtl.read_text(encoding="utf8").splitlines()[line-1])
+            rtl.write_text("module toggle(input a,output reg y);\n// Invert the input without storing it.\nalways @* y=~a;\nendmodule\n")
             format_file(rtl, write=True)
             self.assertEqual(dispatch(root, sources=[rtl])["status"], "write_testbench")
             rtl.write_text("module toggle(input a,output [1:0] y);assign y={a,a};endmodule")
@@ -454,7 +546,7 @@ end endmodule''')
             delivery = dispatch(root, sources=[rtl], bench=[tb], top="witness", design_only=False, host_observation=native)
             self.assertEqual(delivery["host_goal"]["action"], "continue")
             self.assertEqual(delivery["status"], "write_manuals")
-            self.assertNotEqual(delivery["active_skills"][1]["task"], pending["active_skills"][1]["task"])
+            self.assertIn("readable-verilog-workspace", [s["skill"] for s in delivery["active_skills"]])
             self.assertEqual(delivery["next_skill"], "readable-verilog-manual")
             self.assertTrue(delivery["design_verified"])
             self.assertFalse(delivery["passed"])

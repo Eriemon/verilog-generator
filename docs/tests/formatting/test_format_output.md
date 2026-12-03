@@ -1,5 +1,7 @@
 # 排版回归
 
+`test_separates_processes_and_retains_functional_groups` 用逆字母顺序的声明和连续赋值分组，检验原有空行及先后关系，并在两个相邻过程（后者无注释）之间检查空行和二次排版幂等。
+
 UART 波特率发生器的实例回归核对具名参数与端口的完整换行、原顺序、分组对齐和二次稳定。generate 内的多实例用例核对注释、拼接、函数实参中的逗号、空连接与位置绑定。
 
 `test_compact_task_calls_in_conditions_and_loops` 检查 if/else 链、case 项及三种循环体直接调用 task 的格式。带两条调用的 default 保留块，输出再次排版保持一致。

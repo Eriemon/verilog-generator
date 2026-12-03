@@ -7,6 +7,12 @@ description: Route RTL requests before starting work. Use for new designs, debug
 
 ## 交付与调用顺序
 
+新设计首次 dispatch 即可带上本批具体规格问题。若返回 `select_spec_questions`，直接提交选题；需求已给全时运行 `argv_if_scope_known`。待答阶段只展示问题。答复后的 `resume_after_work` 负责校验、绘图和送审。
+
+先核对 `task_type` 与用户目标。每次调度读取完整的 `--brief` JSON，按 `status` 和 `next_action` 执行当前动作。新设计的 `current_stage` 与 `stage_done_when` 标明阶段和完成条件。复用返回的路径和命令；需要解释具体错误时，再从 `report_path` 取对应字段。正常设计读取工程输入和本阶段的技能入口。只有可复现的工具错误与公开用法矛盾、任务确实需要诊断套件时，才查看对应实现文件。
+
+正式规格确认时，把 `next_action.spec_files` 的 Markdown 原文件逐个发到当前对话。支持附件时可直接附上，否则使用 `question` 中的文件链接。多模块逐一列出。等用户能打开当前讨论稿，再发起确认；DSH 的确认卡同时展示该版完整 Markdown。最终出版的 `spec/spec.md` 属于后续交付阶段。
+
 DSH 首次读取 `verilog_runtime` 的版本与构建指纹。环境准备后使用其 `dispatch_args`（暖环境直接用 `first_dispatch`），保留 `--dsh-session`。遇到带 `tool: verilog_confirm_spec` 的 ask_user，向用户展示具体条款及波形并调用该工具，等待真实答复。正式确认使用工具在用户同意后返回的续跑参数；用户要求修改时更新规格重新评审。命令执行许可与用户批准规格分别处理。
 
 ### 先判定任务，再进入阶段
@@ -48,10 +54,23 @@ debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_act
 
 ## 执行与续跑
 
-已有 RTL 在 optimize 路线确定基线后，按目标调用[分支化简](../readable-verilog-branch-simplify/SKILL.md)或[比较判断优化](../readable-verilog-compare-optimize/SKILL.md)。同时涉及两者时，先确定各分支的优先级与生效范围，再化简其中的判断，最后对整块复验。
+**DSH 的两次答复各有用途。** 范围问答显示 `tool: verilog_confirm_spec` 时，直接调用该工具收集规格问题的答复；用返回的 `next_action` 起草并续跑。通用提问工具不能为该批问题出具回执。正式审阅仍先发送当前 Markdown，再通过同一工具请求批准该版本。只在调度到 model/verify 后准备逐拍模型或 TB。
+
+**代码分类。** 生成和编辑 RTL 前，同轮装载[代码分类](../readable-verilog-classify/SKILL.md)。排版和人工审查涉及分组时复用该技能。新设计出现 `document_always` 时，按 `missing_comments` 的路径和行号为自维护 RTL 的每个缺注释块补上用途，复核功能分组后续跑。
+
+**流水化子技能的装载时机。** 宿主按下表在对应阶段同轮读取[组合长路径流水化](../readable-verilog-pipeline/SKILL.md)。新设计从 `active_skills` 取条件和入口；已有 RTL 优化从 `next_action.steps[].support` 取当前步骤的条件和入口。
+
+| 路线与主责 | 何时装载、做什么 |
+|---|---|
+| 新设计 · generate（`write_rtl`） | 已确认的规格要求切分组合长路径或将选择器流水化时，写 RTL 前装载；按允许的拍数布置各级寄存器，对齐数据、有效位与控制信号。 |
+| 已有 RTL 优化 · review | 评估长链是否需要打拍时装载；定位路径起止点，核对原版延迟、吞吐、停顿协议和时序基线。 |
+| 已有 RTL 优化 · edit | 实施打拍时装载；切分算术链、循环依赖或分支选择器，保留优先级、反馈关系及事务顺序。 |
+| 已有 RTL 优化 · verify | 验证流水化候选时装载；按批准的拍差或握手事务对照原版，并用同一约束复测关键路径。 |
+
+若切分会超出已确认的输出延迟，先交 spec 确认，再进入实现。仅化简控制分支或比较表达式的任务分别使用[分支化简](../readable-verilog-branch-simplify/SKILL.md)或[比较判断优化](../readable-verilog-compare-optimize/SKILL.md)。
 
 1. **定位环境。** 复用已知解释器。DSH 首次调用 `verilog_runtime`，以返回的 workspace 为工作目录。若有 first_dispatch，填写任务类型和目标，按需追加已有 RTL 源清单后执行；否则运行 runtime_lookup，成功时使用实际解释器，缺少环境时按 setup 提示配置。遇到访问拒绝先处理所报路径的权限。独立安装用总技能的 `scripts/setup_environment.py --check`。[运行时说明](references/runtime.md)
 2. **登记目标。** 宿主提供 `get_goal` 时核对会话目标；没有原生 Goal 工具时直接用 dispatch 记录工程目标。用户要求联动且宿主允许时创建或复用同一 Goal；冲突或暂停交用户裁决。[宿主调用约定](references/host-goal.md)
 3. **启动调度。** 从工程根运行 `python -m verilog_generator dispatch --brief --work-dir <工程> --task-type <design|debug|optimize> --goal "<交付目标和验收条件>"`。已执行 first_dispatch 时直接使用其结果。design 默认包含两册；仅用户明确省略最终文档时传 `--design-only`，仍需确认 spec。已知接口可重复传 `--protocol`。规格、生成和编辑阶段也会从目标中的协议名获取参考页；同轮装载 bus 后先核实端点，再按协议前缀确定端口名。`required_if_defining_bus_ports` 适用于稍后才识别出的接口。
-4. **推进当前阶段。** 收到 `wait_for_user_reply: true` 时，在原对话向用户提出 `question` 并停下等待。新设计有目标时，先执行 `select_spec_questions`：读规格技能的确认事项表，从当前需求和工程资料选题。把每条具体问题用一个 `--spec-question` 交回 dispatch；在当前对话展示返回的完整问题列表，再请用户确认范围。若无未决项，用已知输入和预期输出提一条具体验收确认题。得到相关答复后进入 `after_user_reply`，把答案写入草稿并按 `--spec-answered` 续跑。 由当前 LLM 判断本次交付涉及哪些事项，按已知需求填 argv_template；只对会改变设计或验收的未定事项追加问题。范围核对和整版确认均须取得用户回复。工具选择只展示本次需要决定的类别。选外部软件后，把用户填写或确认的安装目录或可执行文件路径写入对应位置字段，再续跑。按 path 修改草稿后执行 resume_after_work。到 await_confirmation，按 spec 的确认事项表展示本模块的约定、验收示例和波形；适用的总线、并行、状态、缓冲等设计决定一并列出。在当前对话展示本版并停下；只有用户随后明确同意该版本，才执行 argv_after_approval。模型、RTL、TB 依次消费该版规格。退出 1 时按 status 继续。摘要不足时按 report_path 查具体证据；公开入口与实测矛盾时再查工具实现。
+4. **推进当前阶段。** LLM 依据本次需求和已有资料选题。能确定的值直接写入草稿；可选事项用 `--spec-question "题干" "方案一" "方案二"`，需要用户给出路径等开放值时用 `--spec-input`。题目已知可随首次 dispatch 一并传入。DSH 遇到 ask_user 直接调用指定工具，把用户点选或自填的答案写入草稿；有未答项只补问该项。按 resume_after_work 提交讨论稿，到 await_confirmation 向用户展示每份当前 Markdown 与波形，等待对本版的明确批准。
 5. **退回或完成。** 模型揭示歧义交 spec 修订并重新确认；编译或对拍失败交 debug 后复验。`write_manuals`、`export_manuals` 交 manual。完成时从 next_action.evidence 读取交付文件路径，核对所列文件并汇报结果。[状态与退回条件](references/dispatch.md)

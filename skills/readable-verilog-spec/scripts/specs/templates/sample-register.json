@@ -1,0 +1,29 @@
+{
+  "schema": "readable-verilog-spec",
+  "name": "sample_enable",
+  "description": "在上升沿采入使能位，可配置输入极性。",
+  "implementation_target": {"kind": "fpga", "simulator": "iverilog"},
+  "bus_interfaces": [],
+  "parameters": [
+    {"name": "C_INVERT", "default": "1'b0", "range": "0 或 1", "meaning": "输入取反", "affects": "决定采入的极性"}
+  ],
+  "ports": [
+    {"name": "i_clk", "direction": "input", "width": 1, "kind": "clock", "role": "采样时钟", "domain": "i_clk", "event": "posedge", "active": "both", "condition": "上升沿更新"},
+    {"name": "i_en", "direction": "input", "width": 1, "kind": "control", "role": "采样输入", "domain": "i_clk", "event": "posedge", "active": "high", "condition": "沿前稳定"},
+    {"name": "o_valid", "direction": "output", "width": 1, "kind": "status", "role": "采样结果", "domain": "i_clk", "event": "posedge", "active": "high", "condition": "沿后观察"}
+  ],
+  "clock_reset": "单时钟上升沿，无复位。首次采样前输出未定义。",
+  "cycle_behavior": "第 n 拍先驱动 i_en，上升沿后观察 o_valid 等于该拍的 i_en 与 C_INVERT 的异或。",
+  "implementation": [
+    {"block": "采样寄存器", "kind": "sequential", "inputs": ["i_clk", "i_en"], "drives": ["o_valid"], "behavior": "上升沿采入指定极性的输入，其余时间保持。"}
+  ],
+  "input_defaults": {"i_en": 0},
+  "model_cases": [
+    {"id": "sample_en", "cycles": 2, "input_changes": [{"cycle": 0, "set": {}}, {"cycle": 1, "set": {"i_en": 1}}],
+     "checks": [{"cycle": 1, "outputs": {"o_valid": 1}}]}
+  ],
+  "timing_diagrams": [
+    {"id": "enable", "model_case": "sample_en", "signals": ["i_en", "o_valid"], "feature": "使能采样",
+     "initial_state": "首次采样前输出未知", "input_condition": "第 1 拍使能有效", "effect": "第 1 拍沿后输出有效"}
+  ]
+}

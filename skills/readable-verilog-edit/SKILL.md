@@ -7,6 +7,8 @@ description: Use when modifying, repairing or annotating existing Verilog. Start
 
 ## 定位和修改
 
+对组合长路径、展开循环和深选择器做分级打拍时，读取[组合长路径流水化](../readable-verilog-pipeline/SKILL.md)。记录原版的采样边沿、已允许的延迟变化，并把数据与控制侧带一起交给验证。
+
 涉及[状态机](../readable-verilog-fsm/SKILL.md)时先记录原转移表和输出拍序；修改[always 块](../readable-verilog-always/SKILL.md)时列出各目标、触发沿和优先级，作为修改前后的比较依据。
 
 1. 核对目标模块、源码编码、模块头、generate 层次、综合属性及上层连接。将故障写成可重放的条件，沿声明、写入、使用点找到首个偏离规格的赋值。
@@ -15,6 +17,8 @@ description: Use when modifying, repairing or annotating existing Verilog. Start
 4. 改名时列出“旧名 → 功能名 → 驱动与消费依据”。私有信号核对全部引用、层次探针和约束；公开端口/参数还需同步父实例具名关联、工程配置和 TB，保持位置语义。外部拼写已锁定时在边界映射；缺调用点则列出未核实范围。
 
 ## 注释和版本
+
+按[代码分类](../readable-verilog-classify/SKILL.md)整理改动范围内的职责分组，检查每个 always 与其紧邻注释是否一一对应。
 
 - 正文与区域标题沿用 `comment_language`；独立请求未定时确认语言（默认 Chinese）。逐模块核对英中头、实际功能及依赖。保留版权、工具注释和历史；单语或短头按文档任务范围补齐。翻译保留参数值、单位、极性和采样沿。
 - 行为变化同步修订相应条件、延迟与范围说明。仅排版、翻译或补注释默认保留版本；兼容修正建议升次版本，接口、外部时序或架构重大变化建议升主版本。确认后两段同改版本、日期、历史。

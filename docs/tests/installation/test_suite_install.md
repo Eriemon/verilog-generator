@@ -1,5 +1,9 @@
 # 安装回归
 
+复制安装目录时也检查 classify 的技能名和相对链接，确保分类入口可从安装副本独立读取。
+
+独立复制技能目录的回归将 pipeline 列入优化专项，核对注册、入口名及相对链接。
+
 `test_standard_release_carries_wheels_once` 同时检查默认包目录和文件回执，防止本地 WorkBuddy 市场元数据进入发布 ZIP。
 
 环境修复用例在交互安装中捕获英文提示 `Repair the shared environment`，并检查拒绝修复后仍报告缺失依赖和失败状态。

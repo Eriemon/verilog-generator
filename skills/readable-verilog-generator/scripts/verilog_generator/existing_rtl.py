@@ -17,13 +17,13 @@ def task_type(requested, goal, previous):
     if not goal or goal.strip() == previous.get("objective"):
         return previous.get("task_type", "design")
     # The host supplies its semantic choice explicitly. Recognize common direct CLI requests too.
-    intent = re.search(r"新建|新写|编写|设计一个|实现一个|\bdesign (?:an? |the )|排查|排错|调试|修复|修正|定位|优化|化简|压缩|"
-                       r"\b(?:implement|create|write|debug|debugging|diagnose|fix|troubleshoot|optimi[sz](?:e|ation)|simplify)\b",
+    intent = re.search(r"新建|新写|编写|设计一个|实现一个|\bdesign (?:an? |the )|排查|排错|调试|修复|修正|定位|优化|化简|压缩|打拍|流水化|"
+                       r"\b(?:implement|create|write|debug|debugging|diagnose|fix|troubleshoot|optimi[sz](?:e|ation)|simplify|pipeline(?=\s+(?:the|this|an?|my|our|existing)\b))\b",
                        goal, re.IGNORECASE | re.ASCII)
     verb = intent.group().lower() if intent else ""
     if verb in {"排查", "排错", "定位", "调试", "修复", "修正", "debug", "debugging", "diagnose", "fix", "troubleshoot"}:
         return "debug"
-    if verb in {"优化", "化简", "压缩", "optimize", "optimise", "optimization", "optimisation", "simplify"}:
+    if verb in {"优化", "化简", "压缩", "打拍", "流水化", "optimize", "optimise", "optimization", "optimisation", "simplify", "pipeline"}:
         return "optimize"
     if not verb and re.search(r"报错|失配|错一拍|不符合预期|仿真失败|mismatch|failing test", goal, re.I):
         return "debug"
@@ -76,7 +76,7 @@ FLOWS = {
     ],
     "optimize": [
         ("review", "从原版源码和现有 TB 确定接口、逐拍行为、约束及优化指标；在改动前保存原版和同口径基线。"),
-        ("edit", "在候选副本中优化。按目标选用代码压缩、分支化简或比较判断优化，逐项记录可观察行为及等价前提。"),
-        ("verify", "对原版与候选做等价检查或同激励对拍。用相同参数、工具和约束复测目标指标，交付差值与未覆盖范围。"),
+        ("edit", "在候选副本中优化。按目标选用代码压缩、分支化简、比较优化或组合路径流水化；插入寄存器前核对允许的延迟和吞吐。"),
+        ("verify", "对原版与候选做等价检查。流水化按批准的拍差或握手事务比对；用相同参数、工具和约束复测目标指标。"),
     ],
 }

@@ -2,7 +2,7 @@
 
 先按交付目标传 `--task-type design|debug|optimize`。design 使用本文后续阶段。debug/optimize 接受已有项目任意源码布局，重复传入有序 `--source`，必要时传 include、TB 和顶层。无源清单时先由 workspace 定位源清单。现状规格在 `next_action.source_spec`，故障解析诊断也在其中。宿主依据 `next_action.steps` 执行到交付；初次交接仅表示分流和基线准备完成。续跑复用上次类型、目标和输入，`changed_sources` 指出偏离原版的 RTL。新优化目标应显式给出新目标和原版源清单。
 
-已有目标但没有规格时，先由宿主 LLM 根据确认事项表准备本设计的问题，每题传一次 --spec-question。调度器随后返回 ask_user，宿主在对话中展示每条问题并等待回复。after_user_reply 记录用户答复后使用的起草命令。规格讨论根据本次交付筛选适用事项，从用户要求和工程材料填入已知值。草稿能识别端口时，`interface_review` 列出已知项和未解析的位宽；`await_confirmation` 返回各模块的接口、参数合同和每个端口的默认展开位数。总技能按[规格技能的确认事项表](../../readable-verilog-spec/SKILL.md)筛选适用项，展示本次约定、接口、验收示例与波形。关键选择未定时先修订；收到用户对当前版本的明确确认后再传 --confirm。
+已有目标但没有规格时，先由宿主 LLM 根据确认事项表准备本设计的问题，选择题逐项传入 --spec-question 题干 选项1 选项2（可与首次 dispatch 合并），填空题用 --spec-input。调度器随后返回 ask_user，宿主在对话中展示每条问题并等待回复。after_user_reply 记录用户答复后使用的起草命令。规格讨论根据本次交付筛选适用事项，从用户要求和工程材料填入已知值。草稿能识别端口时，`interface_review` 列出已知项和未解析的位宽；`await_confirmation` 返回各模块的接口、参数合同和每个端口的默认展开位数。总技能按[规格技能的确认事项表](../../readable-verilog-spec/SKILL.md)筛选适用项，展示本次约定、接口、验收示例与波形。关键选择未定时先修订；收到用户对当前版本的明确确认后再传 --confirm。
 
 接口需求可在首次 dispatch 时显式传 `--protocol I2C`；桥接任务重复传参。规格形成后从每个模块的 bus_interfaces 继续安排 bus 协作，无显式协议时，spec/generate/edit 会从目标匹配目录中的协议名和别名，以 mentioned 给出参考页和前缀。匹配到协议或已声明端点时，同轮必读 bus；稍后才发现总线时按 required_if_defining_bus_ports 加载。最终发布的三份规格路径见 `manuals.final_spec` 与 reports/delivery.json。
 
@@ -55,7 +55,7 @@ Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真�
 | 当前工作 | FSM 和 always 的装载条件及用途 |
 |---|---|
 | 讨论规格、建立模型 | 涉及状态转移时读 fsm，明确复位入口、优先级及输出拍序。涉及寄存器采样时读 always，核对复位、使能与保持。 |
-| 生成、修复 RTL | 动笔前按 `next_action.required_entries` 同轮读取主责、compact 和 workspace。实现或修改状态机时再同轮读 fsm 和 always。只涉及普通时序或组合过程时读 always。 |
+| 生成、修复 RTL | 动笔前按 `next_action.required_entries` 同轮读取主责、compact、classify 和 workspace。实现或修改状态机时再同轮读 fsm 和 always。只涉及普通时序或组合过程时读 always。 |
 | 排版、静态审查 | 排版涉及过程边界或状态分支时读取对应专项。自动静态审查直接运行检查器；人工复核其 FSM 或 always 发现时读取相应入口。 |
 | 验证、定位故障、编写手册 | 撰写 Verilog TB 时 verify 与 compact 同轮必读。转移、非法恢复或状态输出拍序涉及 fsm；写入目标、触发沿或优先级涉及 always。问题跨两者时同轮读取。 |
 

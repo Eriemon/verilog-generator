@@ -11,6 +11,132 @@ from verilog_generator.specs.specification import diagram_wave, load_spec, wave_
 
 
 class FullWorkflow(unittest.TestCase):
+    def test_init_spec_guide_drives_a_multimodule_wave(self):
+        from verilog_generator.models.golden import cases_for
+        from verilog_generator.specs.specification import create_draft
+        fixture = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spec.json")
+            report = create_draft(["capture", "aux"], path)
+            doc = json.loads(path.read_bytes())
+            self.assertEqual(doc["model_top"], "")
+            self.assertNotIn("sample_en", path.read_text())
+            example = report["authoring"]["example"]
+            standalone = Path(tmp, "example.json")
+            standalone.write_text(json.dumps(example))
+            self.assertEqual(cases_for(standalone)[2], {"o_valid"})
+            top = json.loads(fixture.read_bytes())
+            aux = json.loads(fixture.read_bytes())
+            for module in (top, aux):
+                for key in ("schema", "implementation_target", "model_cases"):
+                    module.pop(key)
+            aux["name"] = "aux"
+            for wave in aux["timing_diagrams"]:
+                wave.pop("model_case", None)
+            # Apply the returned example to the capture ports; the other module retains explicit samples.
+            top["timing_diagrams"] = example["timing_diagrams"]
+            doc.update(modules=[top, aux], model_top="capture", input_defaults=example["input_defaults"],
+                       model_cases=example["model_cases"])
+            path.write_text(json.dumps(doc).replace('"i_en"', '"en"').replace('"o_valid"', '"q"'))
+            modules = load_spec(path)
+            self.assertEqual(modules["capture"][0]["timing_diagrams"][0]["samples"],
+                             [{"en": 0, "q": "x"}, {"en": 1, "q": 1}])
+            self.assertEqual(modules["aux"][0]["timing_diagrams"], aux["timing_diagrams"])
+
+    def test_derived_wave_uses_stimulus_and_only_observed_outputs(self):
+        from verilog_generator.models.golden import cases_for
+        from verilog_generator.specs.specification import draft_issues
+        original = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        doc = json.loads(original.read_bytes())
+        diagram = doc["timing_diagrams"][0]
+        samples = diagram.pop("samples")
+        diagram["signals"] = list(samples[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spec.json")
+            path.write_text(json.dumps(doc))
+            module, ports = load_spec(path)["capture"]
+            derived = module["timing_diagrams"][0]
+            self.assertEqual(derived["samples"], samples)
+            self.assertEqual(diagram_wave(derived, ports), diagram_wave({**diagram, "samples": samples}, ports))
+            self.assertFalse(draft_issues(doc))
+            self.assertEqual(cases_for(path)[1], cases_for(original)[1])
+            diagram.update(start_cycle=1, cycles=2)
+            doc["model_cases"][0]["checks"].pop()
+            path.write_text(json.dumps(doc))
+            modules = load_spec(path)
+            window = modules["capture"][0]["timing_diagrams"][0]
+            self.assertEqual(window["samples"], [samples[1], {**samples[2], "q": "x"}])
+            write_specs(modules, Path(tmp, "doc"))
+            self.assertEqual(json.loads(Path(tmp, "doc/capture/waveforms/hold.json").read_bytes()),
+                             diagram_wave(window, ports))
+            for invalid in ({"cycles": 3}, {"start_cycle": 2, "cycles": 1}, {"signals": ["en", "typo"]},
+                            {"signals": ["q", "q"]}, {"samples": samples}, {"model_case": "absent"}):
+                doc["timing_diagrams"][0] = {**diagram, **invalid}
+                path.write_text(json.dumps(doc))
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "timing_diagrams"):
+                    load_spec(path)
+
+    def test_shared_input_defaults_fix_sparse_cases_without_rewriting_vectors(self):
+        from verilog_generator.models.golden import cases_for
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        document = json.loads(example.read_bytes())
+        expected = cases_for(example)[1]
+        # Keep one old dense case and express the others as changes from common initial values.
+        baseline = expected[0]["inputs"][0]
+        for case in document["model_cases"][:2]:
+            previous = baseline
+            changes = []
+            inputs = case.pop("inputs")
+            for i, row in enumerate(inputs):
+                delta = {k: v for k,v in row.items() if v != previous[k]}
+                if delta or i == 0:
+                    changes.append({"cycle": i, "set": delta})
+                previous = row
+            case.update(cycles=len(inputs), input_changes=changes)
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "spec.json"
+            spec.write_text(json.dumps(document))
+            with self.assertRaisesRegex(ValueError, r"(?s)model_cases\[0\].*input_defaults.*model_cases\[1\]"):
+                cases_for(spec)
+            document["input_defaults"] = baseline
+            spec.write_text(json.dumps(document))
+            self.assertEqual(cases_for(spec)[1], expected)
+            document["input_defaults"] = {"q": 0}
+            spec.write_text(json.dumps(document))
+            with self.assertRaisesRegex(ValueError, "实际输入端口"):
+                cases_for(spec)
+
+    def test_input_changes_match_dense_model_and_export(self):
+        from verilog_generator.models.golden import cases_for
+        from verilog_generator.specs.specification import draft_issues, expand_case_inputs, load_spec, write_specs
+
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        doc = json.loads(example.read_bytes())
+        case = doc["model_cases"][0]
+        dense = case.pop("inputs")
+        changes = [{"cycle": 0, "set": dense[0]}]
+        for i in range(1, len(dense)):
+            changes.append({"cycle": i, "set": {k: v for k, v in dense[i].items() if dense[i-1][k] != v}})
+        case.update(cycles=len(dense), input_changes=changes)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "spec.json"
+            p.write_text(json.dumps(doc))
+            self.assertFalse(draft_issues(doc))
+            self.assertEqual(cases_for(p)[1], cases_for(example)[1])
+            output = Path(tmp) / "docs"
+            write_specs(load_spec(p), output)
+            exported = json.loads((output / doc["name"] / "model_cases" / (case["id"] + ".json")).read_bytes())
+            self.assertEqual(exported["inputs"], dense)
+            self.assertEqual(exported["checks"], case["checks"])
+        simple = {"cycles": 5, "input_changes": [{"cycle": 0, "set": {"en": 0}}, {"cycle": 2, "set": {"en": 1}}]}
+        self.assertEqual([v["en"] for v in expand_case_inputs(simple, "case")["inputs"]], [0, 0, 1, 1, 1])
+        for invalid in ({**simple, "inputs": dense}, {**simple, "cycles": 2},
+                        {**simple, "input_changes": changes[1:]},
+                        {**simple, "input_changes": [changes[0], changes[0]]},
+                        {**simple, "input_changes": [changes[0], {"cycle": 1, "set": {"typo": 0}}]}):
+            with self.assertRaisesRegex(ValueError, "input_changes"):
+                expand_case_inputs(invalid, "case")
+
     def test_trace_validity_requires_a_matching_known_guard(self):
         from verilog_generator.workflows.full import first_mismatch
         ports = [{"name": "empty", "width": 1, "direction": "output"},

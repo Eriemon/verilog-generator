@@ -18,11 +18,12 @@
   ],
   "constraints": [],
   "corner_cases": [],
-  "timing_diagrams": [
-    {"id": "", "title": "", "feature": "", "initial_state": "", "input_condition": "", "effect": "",
-     "samples": [], "ascii_waveform": ""}
-  ],
+  "input_defaults": {},
   "model_cases": [
-    {"id": "", "parameters": {}, "inputs": [], "checks": [{"cycle": 0, "outputs": {}}]}
+    {"id": "", "cycles": null, "input_changes": [{"cycle": 0, "set": {}}], "checks": [{"cycle": 0, "outputs": {}}]}
+  ],
+  "timing_diagrams": [
+    {"id": "", "feature": "", "initial_state": "", "input_condition": "", "effect": "",
+     "model_case": "", "signals": []}
   ]
 }

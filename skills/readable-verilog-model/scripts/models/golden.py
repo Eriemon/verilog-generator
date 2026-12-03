@@ -15,6 +15,11 @@ def digest(path):
 def cases_for(spec):
     doc = json.loads(Path(spec).read_text(encoding="utf-8-sig"))
     modules = load_spec(spec)
+    return validated_cases(doc, modules)
+
+
+def validated_cases(doc, modules):
+    """Use the same loaded modules for the golden contract and the review preview."""
     if doc.get("schema") != "readable-verilog-spec":
         validate_contract(modules)
     name = doc.get("model_top") or (next(iter(modules)) if len(modules) == 1 else None)
@@ -24,7 +29,7 @@ def cases_for(spec):
         raise ValueError("请先写明可观察行为和采样时刻 cycle_behavior")
     pins = modules[name][1]
     outputs = {p["name"] for p in pins if p["direction"] in ("output", "inout")}
-    cases = doc.get("model_cases")
+    cases = modules[name][0].get("model_cases")
     if not isinstance(cases, list) or not cases or not outputs:
         raise ValueError("规格须包含可观察输出和非空 model_cases")
     seen = set()

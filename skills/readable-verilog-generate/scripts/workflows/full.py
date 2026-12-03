@@ -89,8 +89,9 @@ def first_mismatch(simulation, reference, contract=None, *, observed=None):
     return None
 
 
-def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=()):
-    modules = load_spec(spec)
+def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(), *, modules=None):
+    if modules is None:
+        modules = load_spec(spec)
     out = Path(out).resolve()
     if out.exists():
         raise ValueError("输出目录已存在，请指定新的输出目录")

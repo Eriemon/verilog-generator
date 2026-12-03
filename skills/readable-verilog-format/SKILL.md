@@ -20,6 +20,8 @@ description: Use when previewing a formatting diff or applying the project's det
 
 ## 核对候选
 
+保持 [RTL 功能分组](../readable-verilog-classify/SKILL.md) 的成员顺序和分组空行，相邻 always 之间留一行。缺少过程用途说明时，由生成或编辑技能对照实际行为补写。
+
 具名实例的参数和端口分别每行一项，沿用原绑定顺序。默认使用下例的紧凑括号。项目要求列对齐时，在规格顶层写 `"align_instance_columns": true`，预览和完整流程共用此选择；单文件可传 `format <文件> --align-instance-columns`。对齐版对参数和端口分别计算左右括号列。
 
 ```verilog

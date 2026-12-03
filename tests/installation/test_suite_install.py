@@ -161,7 +161,8 @@ class SuiteInstallation(unittest.TestCase):
             copied = Path(work, "skills")
             shutil.copytree(ROOT / "skills", copied, ignore=shutil.ignore_patterns(".venv", "__pycache__"))
             total = copied / TOTAL
-            optimizers = {"readable-verilog-branch-simplify", "readable-verilog-compare-optimize", "readable-verilog-compact"}
+            optimizers = {"readable-verilog-branch-simplify", "readable-verilog-compare-optimize",
+                          "readable-verilog-compact", "readable-verilog-pipeline", "readable-verilog-classify"}
             self.assertTrue(optimizers.issubset(MEMBERS))
             for member in MEMBERS:
                 if member == "readable-verilog-fpga":

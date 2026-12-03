@@ -1,7 +1,9 @@
 """用模块语法和已展开的驱动范围检查可确定的结构问题。"""
 from graphlib import CycleError, TopologicalSorter
+import re
 
 from pyslang import ast, syntax
+from verilog_generator.formatting.regions import BANNER
 
 
 def nodes(root, kinds):
@@ -42,6 +44,20 @@ def coverage(stmt):
     return set(), set()
 
 
+def has_process_comment(token):
+    """Only an immediately preceding standalone comment belongs to this process."""
+    trivia = [t for t in token.trivia if t.kind.name != "Whitespace"]
+    if len(trivia) < 3 or trivia[-1].kind.name != "EndOfLine" or trivia[-3].kind.name != "EndOfLine":
+        return False
+    comment = trivia[-2]
+    if comment.kind.name not in {"LineComment", "BlockComment"}:
+        return False
+    raw = comment.getRawText().strip()
+    body = raw[2:-2] if comment.kind.name == "BlockComment" else raw[2:]
+    return (not BANNER.fullmatch(raw) and any(c.isalnum() for c in body)
+            and not re.match(r"\s*(synopsys|synthesis|verilator|pragma)\b", body, re.I))
+
+
 def module_findings(module, specialized):
     constants = {n.name.valueText for p in nodes(module, {"ParameterDeclaration", "LocalParameterDeclaration"})
                  for n in p.declarators if isinstance(n, syntax.SyntaxNode)}
@@ -79,6 +95,10 @@ def module_findings(module, specialized):
     processes = nodes(module, {"AlwaysBlock"})
     yield from fsm_findings(processes, constants, specialized)
     for process in processes:
+        if not (has_process_comment(process.getFirstToken()) or
+                (process.attributes and has_process_comment(process.keyword))):
+            yield ("warning", "always.missing_comment", "请在此 always 正上方单独说明本块的用途及关键更新条件",
+                   process.keyword.location)
         timing = process.statement
         if timing.kind.name != "TimingControlStatement":
             continue

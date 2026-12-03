@@ -15,6 +15,8 @@ description: Use when compiling Verilog-2001, running a self-checking testbench,
 
 ## 编译、运行、判读
 
+调度返回 `write_testbench` 时，按 `case_files` 的顺序驱动每例的 `inputs`。按规格约定的时刻采样，每拍将 `output_ports` 中的真实 DUT 端口一起输出。单输出示例为 `RVG_TRACE {"case":"toggle","cycle":0,"outputs":{"y":1}}`。每例的拍号从零开始。
+
 每个 RVG_TRACE 行应为合法 JSON。TB 遇到四态数据时可输出带引号的 `"x"`、`"z"`；已约定无效且无独立检查点的载荷也可输出 `null`。避免直接用 %0d 把未知数据打印成裸 x。首次 verify 若报告 trace_error，按场景、拍号和端口修 TB 的序列化。保留 DUT 行为；对拍采用经用户确认的 valid_when 条款及显式检查点。
 
 1. 核对 DUT/TB 顶层、源顺序、include 和向量路径。从能解析相对向量的目录运行；有头文件追加 `-I $includeDir`。默认用套件的 `iverilog -g2001` 和 `vvp`；指定其他仿真器时走工程已有入口。

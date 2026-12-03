@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 from xml.etree import ElementTree
+from verilog_generator.specs.parameter_names import config_name
 
 
 def identifier(value):
@@ -123,6 +124,7 @@ def create_draft(names, destination, target=None, language="Chinese", simulator=
     if len(set(names)) != len(names):
         raise ValueError("同一规格中的模块名须唯一")
     template = Path(__file__).with_name("templates") / "module-spec.json"
+    example = json.loads(template.with_name("sample-register.json").read_bytes())
     modules = []
     for name in names:
         module = json.loads(template.read_text(encoding="utf-8"))
@@ -133,10 +135,15 @@ def create_draft(names, destination, target=None, language="Chinese", simulator=
         cases = modules[0]["model_cases"]
         for module in modules:
             del module["model_cases"]
+            del module["input_defaults"]
             del module["schema"]
             del module["implementation_target"]
             del module["comment_language"]
-        doc = {"schema": "readable-verilog-spec", "modules": modules, "model_top": "", "model_cases": cases}
+            # Only model_top owns the project cases; other modules can supply local samples.
+            diagram = module["timing_diagrams"][0]
+            del diagram["signals"], diagram["model_case"]
+            diagram["samples"] = []
+        doc = {"schema": "readable-verilog-spec", "modules": modules, "model_top": "", "input_defaults": {}, "model_cases": cases}
     doc["implementation_target"] = {key: value for key, value in
                                     (("kind", target), ("simulator", simulator), ("tool", synthesis_tool)) if value}
     doc["comment_language"] = comment_language({"comment_language": language})
@@ -145,7 +152,62 @@ def create_draft(names, destination, target=None, language="Chinese", simulator=
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("x", encoding="utf-8") as handle:
         handle.write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
-    return {"passed": True, "draft": str(destination), "modules": names}
+    return {"passed": True, "draft": str(destination), "modules": names,
+            "authoring": {
+                "ports": "每个信号一条。width 是位数或 C_ 参数表达式。direction=input/output/inout，kind=clock/reset/data/control/status，"
+                         "domain=时钟端口名或 comb/async/external，event=posedge/negedge/both_edges/level/async，active=high/low/both/data。",
+                "implementation": "kind=combinational/sequential/instance。inputs、drives 为信号名数组，behavior 写采样条件、优先级与可见拍。",
+                "bus_interfaces": [{"name": "cfg", "protocol": "AXI4-Lite", "role": "subordinate",
+                                   "transfer": "AR 和 R 各自在 VALID 与 READY 同拍为高时握手", "clock": "i_clk"}],
+                "parameters": "default 可填 JSON 整数、Verilog 数值字符串（如 32'h0000_1000）或引用 C_ 参数的表达式。width 表示位数。",
+                "implementation_target": "工程顶层 kind=fpga/asic/simulation；simulator=iverilog。指定外部仿真器填 simulator_path，综合器用 tool 和 tool_path。",
+                "example": example,
+                "usage": "示例名和值替换为本设计事实。先写 model_cases，再按 model_case 和 signals 引用作图；"
+                         "长图用 start_cycle 和 cycles 截取。未设输出检查点的拍显示为阴影。多模块将场景放在工程顶层并填写 model_top，"
+                         "其他模块的独立图使用 samples 或 wavejson。checks.outputs 逐项填写按需求和采样时刻独立推出的期望常量。组装 JSON 可循环展开端口；禁止先仿真 DUT 或临时行为模型再把输出回填为期望。"}}
+
+
+def case_diagram(diagram, cases, ports, where):
+    """Project an existing stimulus and its independent checks onto ordered waveform lanes."""
+    if any(k in diagram for k in ("samples", "wavejson", "wave")):
+        raise ValueError(f"{where}: signals 引用场景时不能同时指定 samples 或 wavejson")
+    case = next((c for c in cases if isinstance(c, dict) and c.get("id") == diagram.get("model_case")), None)
+    if not case or not isinstance(case.get("inputs"), list):
+        raise ValueError(f"{where}.model_case: 请绑定本模块的有效模型场景")
+    pins = diagram["signals"]
+    directions = {p["name"]: p["direction"] for p in ports}
+    if (not isinstance(pins, list) or not pins or not all(isinstance(p, str) and p in directions for p in pins)
+            or len(set(pins)) != len(pins)):
+        raise ValueError(f"{where}.signals: 须按显示顺序列出不重复的实际端口名")
+    inputs = case["inputs"]
+    start = diagram.get("start_cycle", 0)
+    if type(start) is not int or not 0 <= start < len(inputs):
+        raise ValueError(f"{where}.start_cycle: 起始拍超出场景")
+    count = diagram.get("cycles", len(inputs) - start)
+    if type(count) is not int or count < 1 or start + count > len(inputs):
+        raise ValueError(f"{where}.cycles: 波形窗口超出场景")
+    checks = {}
+    for row in case.get("checks", []):
+        if not isinstance(row, dict) or type(row.get("cycle")) is not int or not isinstance(row.get("outputs"), dict):
+            raise ValueError(f"{where}.model_case: 检查点需要 cycle 和 outputs")
+        checks.setdefault(row["cycle"], {}).update(row["outputs"])
+    samples = []
+    observed = False
+    for i in range(start, start + count):
+        if not isinstance(inputs[i], dict):
+            raise ValueError(f"{where}.model_case: 第 {i} 拍输入须为对象")
+        expected = checks.get(i, {})
+        values = {}
+        for pin in pins:
+            if directions[pin] != "input" and pin in expected:
+                values[pin] = expected[pin]
+                observed = True
+            else:
+                values[pin] = inputs[i].get(pin, "x") if directions[pin] != "output" else "x"
+        samples.append(values)
+    if not observed:
+        raise ValueError(f"{where}.signals: 所选窗口须包含至少一个所列输出的独立检查点")
+    return {**diagram, "start_cycle": start, "samples": samples}
 
 
 def wave_window(diagram, total):
@@ -158,9 +220,70 @@ def wave_window(diagram, total):
     return range(start, start + count)
 
 
+def expand_case_inputs(case, where, defaults=None):
+    """Expand changes into the per-cycle interface used by models and waveform rendering."""
+    if not isinstance(case, dict) or "input_changes" not in case:
+        return case
+    changes, cycles = case["input_changes"], case.get("cycles")
+    if "inputs" in case or type(cycles) is not int or cycles < 1 or not isinstance(changes, list) or not changes:
+        raise ValueError(f"{where}: input_changes 需要正整数 cycles 和非空变化表，不能同时填写 inputs")
+    snapshots = []
+    previous, signals = -1, defaults or {}
+    for index, change in enumerate(changes):
+        at = change.get("cycle") if isinstance(change, dict) else None
+        values = change.get("set") if isinstance(change, dict) else None
+        if (type(at) is not int or not previous < at < cycles or (index == 0 and at != 0)
+                or not isinstance(values, dict)):
+            raise ValueError(f"{where}.input_changes[{index}]: 起始拍为 0，后续拍号须严格递增且小于 cycles；set 须为对象")
+        if index and values.keys() - signals.keys():
+            missing = {key for row in changes if isinstance(row, dict) and isinstance(row.get("set"), dict)
+                       for key in row["set"] if key not in signals}
+            raise ValueError(f"{where}.input_changes[{index}] 第 {at} 拍引用未初始化的输入：{', '.join(sorted(missing))}。"
+                             "只补本场景第 0 拍 set 或顶层共享 input_defaults 的实际初值，保留后续激励和检查点。")
+        signals = {**signals, **values}
+        snapshots.append((at, signals))
+        previous = at
+    inputs = []
+    for index, (at, values) in enumerate(snapshots):
+        stop = snapshots[index + 1][0] if index + 1 < len(snapshots) else cycles
+        inputs.extend(values.copy() for _ in range(at, stop))
+    return {**{k: v for k, v in case.items() if k not in ("cycles", "input_changes")}, "inputs": inputs}
+
+
+def parameter_name_issues(document):
+    """Report every nonempty public configuration name that violates C_UPPER_CASE."""
+    issues = []
+    modules = document.get("modules", [document])
+    for i, module in enumerate(modules if isinstance(modules, list) else []):
+        params = module.get("parameters") if isinstance(module, dict) else None
+        prefix = f"modules[{i}]." if "modules" in document else ""
+        for j, param in enumerate(params if isinstance(params, list) else []):
+            name = param.get("name") if isinstance(param, dict) else None
+            wanted = config_name(name)
+            if name in (None, "") or name == wanted:
+                continue
+            fact = f"配置参数 {name!r} 须采用 C_ 前缀及大写功能名（C_XXXX）"
+            if wanted:
+                fact += f"，建议 {wanted}；同步修改默认值表达式、端口位宽和参数覆盖中的引用"
+            issues.append({"paths": [f"{prefix}parameters[{j}].name"], "owner": "spec", "fact": fact})
+        cases = module.get("model_cases", [])
+        case_prefix = prefix
+        if "modules" in document and module.get("name") == document.get("model_top", module.get("name") if len(modules) == 1 else None):
+            cases, case_prefix = document.get("model_cases", []), ""
+        declared = {p["name"] for p in (params if isinstance(params, list) else [])
+                    if isinstance(p, dict) and isinstance(p.get("name"), str)}
+        for j, case in enumerate(cases if isinstance(cases, list) else []):
+            overrides = case.get("parameters") if isinstance(case, dict) else None
+            for key in overrides if isinstance(overrides, dict) else ():
+                if key not in declared:
+                    issues.append({"paths": [f"{case_prefix}model_cases[{j}].parameters.{key}"], "owner": "spec",
+                                   "fact": f"参数覆盖 {key!r} 未在模块配置参数表中声明；请与 C_XXXX 声明同步"})
+    return issues
+
+
 def value_issues(document):
     """Collect invalid block kinds and mismatched bound wave lengths in one pass."""
-    issues = []
+    issues = parameter_name_issues(document)
     modules = document.get("modules", [document])
     if not isinstance(modules, list):
         return issues
@@ -176,8 +299,13 @@ def value_issues(document):
         cases = module.get("model_cases", [])
         if "modules" in document and module.get("name") == document.get("model_top", module.get("name") if len(modules) == 1 else None):
             cases = document.get("model_cases", [])
-        counts = {c["id"]: len(c["inputs"]) for c in (cases if isinstance(cases, list) else [])
-                  if isinstance(c, dict) and isinstance(c.get("id"), str) and isinstance(c.get("inputs"), list)}
+        counts = {}
+        for case in cases if isinstance(cases, list) else []:
+            if isinstance(case, dict) and isinstance(case.get("id"), str):
+                if isinstance(case.get("inputs"), list):
+                    counts[case["id"]] = len(case["inputs"])
+                elif "input_changes" in case and type(case.get("cycles")) is int:
+                    counts[case["id"]] = case["cycles"]
         waves = module.get("timing_diagrams")
         for j, wave in enumerate(waves if isinstance(waves, list) else []):
             if not isinstance(wave, dict) or not isinstance(wave.get("model_case"), str):
@@ -242,15 +370,16 @@ def draft_issues(document):
                 if isinstance(row, dict):
                     at = f"{prefix}{key}[{j}]."
                     missing(row, at, fields, fact, owner)
-                    if key == "timing_diagrams" and not row.get("samples") and not row.get("wavejson"):
-                        issues.append({"paths": [at + "samples", at + "wavejson"], "fact": "任选一种提供波形", "owner": "spec"})
+                    if key == "timing_diagrams" and not (row.get("signals") or row.get("samples") or row.get("wavejson")):
+                        issues.append({"paths": [at + "signals", at + "samples", at + "wavejson"], "fact": "引用场景的实际端口作图，或提供独立波形", "owner": "spec"})
     cases = document.get("model_cases")
     if not isinstance(cases, list) or not cases:
         issues.append({"paths": ["model_cases"], "fact": "独立验收场景、激励和关键拍期望", "owner": "spec"})
     else:
         for i, case in enumerate(cases):
             if isinstance(case, dict):
-                missing(case, f"model_cases[{i}].", "id inputs checks", "场景名、逐拍输入和验收点", "spec")
+                fields = "id cycles input_changes checks" if "input_changes" in case else "id inputs checks"
+                missing(case, f"model_cases[{i}].", fields, "场景名、逐拍输入和验收点", "spec")
                 for j, check in enumerate(case["checks"] if isinstance(case.get("checks"), list) else []):
                     if isinstance(check, dict):
                         missing(check, f"model_cases[{i}].checks[{j}].", "cycle outputs", "检查拍及对应输出", "spec")
@@ -365,6 +494,7 @@ def load_spec(path, *, check_contract=True):
     if not isinstance(modules, list) or not modules:
         raise ValueError("规格必须包含模块")
     result = {}
+    stimulus_errors = []
     for item in modules:
         if not isinstance(item, dict):
             raise ValueError("模块记录应为 JSON 对象")
@@ -382,18 +512,38 @@ def load_spec(path, *, check_contract=True):
             seen.add(pin)
         if "modules" in document and name == document.get("model_top", name if len(modules) == 1 else None):
             item = {**item, "model_cases": document.get("model_cases", [])}
+        if check_contract and isinstance(item.get("model_cases"), list):
+            defaults = document.get("input_defaults", {}) if name == document.get("model_top", name if len(modules) == 1 else None) else {}
+            inputs = {p["name"] for p in ports if p.get("direction") in ("input", "inout")}
+            if not isinstance(defaults, dict) or defaults.keys() - inputs:
+                raise ValueError(f"{name}.input_defaults 须为实际输入端口到初始值的映射")
+            cases = []
+            for i, case in enumerate(item["model_cases"]):
+                try:
+                    cases.append(expand_case_inputs(case, f"{name}.model_cases[{i}]", defaults))
+                except ValueError as error:
+                    stimulus_errors.append(str(error))
+            item = {**item, "model_cases": cases}
+        diagrams = item.get("timing_diagrams")
+        if check_contract and not stimulus_errors and isinstance(diagrams, list):
+            item = {**item, "timing_diagrams": [
+                case_diagram(d, item.get("model_cases", []), ports, f"{name}.timing_diagrams[{i}]")
+                if isinstance(d, dict) and "signals" in d else d for i, d in enumerate(diagrams)]}
         if target:
             item = {**item, "implementation_target": target}
         if "modules" in document and "comment_language" in item:
             raise ValueError("多个模块共用工程顶层的 comment_language")
         result[name] = ({**item, "comment_language": language}, ports)
     if check_contract:
+        if stimulus_errors:
+            raise ValueError("\n".join(stimulus_errors))
         for _, ports in result.values():
             valid_when_rules(ports)
-        if document.get("schema") == "readable-verilog-spec":
-            issues = value_issues(document)
-            if issues:
-                raise ValueError("\n".join(f"{issue['paths'][0]}: {issue['fact']}" for issue in issues))
+        modern = document.get("schema") == "readable-verilog-spec"
+        issues = value_issues(document) if modern else parameter_name_issues(document)
+        if issues:
+            raise ValueError("\n".join(f"{issue['paths'][0]}: {issue['fact']}" for issue in issues))
+        if modern:
             validate_contract(result)
     return result
 
@@ -703,6 +853,8 @@ def write_specs(modules, root):
                               f"**进入场景前**　{diagram['initial_state']}", "",
                               f"**施加的输入**　{diagram['input_condition']}", ""])
             caption = f"**读图与效果**　{diagram['effect']}" if diagram.get("effect") else None
+            if "signals" in diagram:
+                lines.extend(["图中阴影表示该拍没有给出信号值或该值为未知态。独立预期以场景检查点为准。", ""])
             write_wave(root, name, scenario, wave, files, lines, caption)
             if diagram.get("model_case") in cases:
                 lines.extend([case_paths[diagram["model_case"]], ""])

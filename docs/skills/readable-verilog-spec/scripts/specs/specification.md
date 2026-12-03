@@ -1,5 +1,11 @@
 # 规格产物
 
+参数名校验与 parameter_names.py 共用 config_name，使自动修正结果与严格读取的命名规则一致。只读严格加载保留错误报告；新草稿写回由设计调度或 write-spec 的显式修正选项负责。
+
+`parameter_name_issues` 按单模块或多模块的参数表收集不符合 C_XXXX 的非空公开参数名，给出字段路径及建议名称，并检查场景覆盖是否仍引用旧名。draft_issues 用这些结果指导规格主责修改；严格 load_spec 对原生及旧规格均执行此检查，阻止不合规的配置表进入 write-spec、模型或正式批准。宽松读取仍可定位原始接口。
+
+`expand_case_inputs` 在严格 load_spec 时把 cycles 和按拍排序的 input_changes 展开为各自独立的逐拍输入字典，保留参数、检查点和描述。第 0 拍的 set 覆盖显式 input_defaults，合并后须包含后续可更新的全部信号；宽总线可共用这张输入初值表。缺失时报告各场景的具体信号、拍号和修正位置，后续只更新变化项。拒绝两种表示并用、非正长度、缺少第 0 拍、乱序、越界或新出现的信号。原始 spec.json 用于版本摘要，展开结果供波形、场景文件、模型和 RTL 对拍使用。value_issues 和 draft_issues 按当前输入表示定位问题。
+
 `value_issues` 一次汇总草稿中非法的 implementation.kind 和具名 model_case 波形长度问题，返回字段路径、实际值及期望。`wave_window` 为校验和展示使用原始拍号；默认等长，显式 start_cycle 需位于完整输入序列内。`valid_when_rules` 验证载荷和有效标志均为可观察输出，标志为无条件比较的单比特，激活值是 0 或 1；`write_specs` 把此条款和节选拍号渲染给用户确认。
 
 `interface_summary` 在模块只声明 UART 端点时，对具有 RX/TX 形式的公开端口按实际方向建议完整协议名，放入 suggested_protocol_name。此提示供确认前核对，保留原接口记录。
@@ -27,3 +33,9 @@ draft_issues 为未通过验证的草稿按 JSON 路径汇总缺项，区分需�
 wave_from_samples 将单比特数值与相同的字符串采样统一比较。diagram_wave 使用 scalar_holds 递归处理手写 WaveJSON 的普通和分组轨迹，只把重复的 0/1 编为保持点，保留采样数、间隔、真实边沿及数据、时钟、节点和相位。生成输出使用新对象，规格原文不改写。
 
 write_case_wave 默认选择首次已知期望发生变化的检查拍，否则选择首个检查点；illustrate_cycle 可指定已有检查拍。围绕该点选择最多六个带拍号的事件和六个相关信号。输入优先显示附近发生变化的信号，预期仅来自独立检查点。输入说明与带期望值的图注紧邻图；完整模型场景另存 model_cases/<id>.json。绑定人工时序图的 case 复用该图并链接完整数据。
+
+## 首稿和场景波形
+
+`create_draft` 读取同目录 templates/sample-register.json，将完整的可校验示例及总线端点、参数默认值、工具位置说明放入 authoring。示例独立于草稿。草稿保留真实字段的空值，单模块默认展示稀疏激励和按场景取图的形状。多模块共用顶层 input_defaults 和 model_cases；各模块初始给出独立 samples 入口。
+
+`load_spec` 展开 model_top 的稀疏激励后，`case_diagram` 按信号顺序从指定拍窗读取输入和同拍检查点，生成供现有校验与 WaveDrom 渲染复用的内存样本。源文件与模型预期不变。窗口越界、端口无效、混合两种数据源或缺少所选输出检查点会报告所在图。无值的拍显示为未知；已确认的旧规格继续用显式 samples 或 WaveJSON。

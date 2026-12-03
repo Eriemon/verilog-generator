@@ -1,5 +1,11 @@
 # 安装与运行环境一键检查
 
+spec 的必需脚本包含 scripts/specs/parameter_names.py，供打包和安装自检验证命名校验与草稿写回的共同依赖。
+
+REQUIRED 登记 classify 的独立技能入口。分类使用 spec、RTL 及共享的格式化和静态审查结果，随套件分发一份 SKILL.md。
+
+流水化专项在 REQUIRED 中以空文件元组登记，安装及自检按同一清单检查入口 SKILL.md。示例随入口分发，复用现有 review 和 verify 工具。
+
 `REQUIRED` 同时供安装器和 `layout_issues` 枚举成员。FSM 和 always 专项依靠各自的 SKILL.md，自动检查共用 review 的结构分析脚本，因此这两个成员的附加文件元组为空。缺少任一入口会在打包或环境自检时报告对应路径。
 
 在已安装总技能目录用系统 Python 执行 `python -B scripts/check_environment.py`。从仓库开发环境执行时使用该脚本的仓库路径。可用 --env-dir 指定已有环境；默认复用初始化器的解析顺序。工具只在系统临时目录创建短期测试输入，不修复安装、下载软件或启动桌面 Word。

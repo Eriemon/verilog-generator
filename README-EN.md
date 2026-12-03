@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.2.0" src="https://img.shields.io/badge/version-v3.2.0-8ce85d">
+  <img alt="VERSION v3.3.0" src="https://img.shields.io/badge/version-v3.3.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -55,6 +55,8 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
 | [Branch simplification](skills/readable-verilog-branch-simplify/SKILL.md) | Merge equivalent case or if/else arms while preserving priority and hold behavior. |
+| [Combinational path pipelining](skills/readable-verilog-pipeline/SKILL.md) | Insert register stages in arithmetic chains, reductions and deep selectors. Verify latency, throughput, backpressure and priority. |
+| [RTL functional grouping](skills/readable-verilog-classify/SKILL.md) | Group registers, nets, assignments and processes by function. Separate adjacent always blocks and document each one. |
 | [Comparison optimization](skills/readable-verilog-compare-optimize/SKILL.md) | Evaluate threshold, equality and complementary predicate rewrites for equivalence, area and timing. |
 | [Formatting](skills/readable-verilog-format/SKILL.md) | Preview and apply Verilog formatting changes. |
 | [Static review](skills/readable-verilog-review/SKILL.md) | Check ports, drivers, combinational logic and handshakes. |
@@ -71,7 +73,7 @@ For a complete design, the main skill coordinates specification discussion, Wave
 
 ## Install
 
-Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/verilog-suite-v3.2.0.zip). Run the command for your system from the root directory and select a platform when prompted.
+Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/verilog-suite-v3.3.0.zip). Run the command for your system from the root directory and select a platform when prompted.
 
 - Windows: `.\install.bat` or `.\install.ps1`
 - Linux / macOS (Bash 4.2+): `bash install.sh`
@@ -98,10 +100,10 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness plugin
 
-Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.2.0/dsh-readable-verilog-3.2.0.tgz) and run this command from the download directory:
+Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/dsh-readable-verilog-3.3.0.tgz) and run this command from the download directory:
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.2.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
 ```
 
 ## Before you start
@@ -252,7 +254,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.2.0},
+  version      = {3.3.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

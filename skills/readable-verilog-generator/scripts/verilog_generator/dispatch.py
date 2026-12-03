@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 import tempfile
 import uuid
+from urllib.parse import quote
 
 from .orchestration import WORKSPACE_ENTRY, attach_plan, host_handoff, task_contract, workspace_handoff
 from .existing_rtl import FLOWS, source_spec, task_type as select_task_type
@@ -22,6 +23,10 @@ def assign_skills(result):
         result["active_skills"] = []
         return result
     lead = lead.removeprefix("readable-verilog-")
+    if result["status"] == "await_confirmation":
+        result["active_skills"] = [{"skill": result["next_skill"], "entry": "../readable-verilog-spec/SKILL.md",
+                                    "role": "lead", "task": "展示本版规格正文，等待用户审阅"}]
+        return result
     teams = {
         "review": ("核对原版行为、目标指标、约束和可复用基线", [
             ("workspace", "", "确定基线、工具工程与交付报告的位置"),
@@ -64,10 +69,14 @@ def assign_skills(result):
         ]),
     }
     primary, support = teams[lead]
+    if lead == "generate":
+        support.append(("pipeline", "规格要求切分长组合路径或分支流水化时", "按已确认延迟划分寄存级，对齐数据、使能和控制"))
     if result.get("task_type") == "debug" and lead == "debug":
         support.append(("spec", "首次读取已有代码现状或期望有歧义时", "对照 source_spec、已有需求及失败用例，区分实现事实与期望"))
     if lead in {"generate", "edit"} or (lead == "verify" and result["status"] in {"write_testbench", "repair_trace"}):
         support.append(("compact", "进入本次 Verilog 撰写或修改阶段时", "动笔前与主责同轮读取，逐分支选择紧凑写法并保留作用域和执行顺序"))
+    if lead in {"generate", "edit", "format", "review"}:
+        support.append(("classify", "编写、整理或核对 RTL 的功能分组与过程注释时", "将 reg、wire、assign 和 always 分区再按职责归组，逐块核对用途说明"))
     if lead in {"spec", "model", "generate", "edit", "format", "verify", "debug", "manual"}:
         support.extend([
             ("fsm", "本阶段涉及状态机时", "按转移表核对三段分工、非法恢复及输出采样拍"),
@@ -165,6 +174,11 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             raise ValueError("调度产物目录及任务记录不能为链接")
         return dispatch_existing(work, folder, kind, goal, sources, bench, includes, top,
                                  pass_marker, fail_marker, host_observation)
+    if legacy:
+        modern = work / "reports/workflow/task.json"
+        if (modern.is_file() and not any(protected(p) for p in (modern.parent.parent, modern.parent, modern))
+                and json.loads(modern.read_bytes()).get("scope_questions_pending")):
+            raise ValueError("新建工程正在等待范围答复，请将草稿放在 docs/spec/spec.json，模型放在 model/model.py，再继续选题。")
     layout = workspace(work, initialize=True)
     if not layout["passed"]:
         folder = work / (".readable-verilog" if layout["legacy"] else "reports/workflow")
@@ -197,12 +211,38 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             raise ValueError("DSH 安装包需要 verilog_runtime 返回的 --dsh-session 参数")
         spec_path = work / layout["spec"]
         prior = previous.get("spec_questions") if previous.get("objective") == task["objective"] else None
+        # Once an empty project enters selection, creating a draft cannot stand in for its answers.
+        scope_pending = previous.get("scope_questions_pending")
+        if scope_pending is None and previous and spec_path.is_file():
+            # Earlier versions recorded the selected stage only in the last dispatch report.
+            last_run = artifacts / "last-run.json"
+            if not protected(last_run) and last_run.is_file() and not (artifacts / "state.json").exists():
+                scope_pending = json.loads(last_run.read_bytes()).get("status") == "select_spec_questions"
+        scope_pending = scope_pending or (task["objective"] and not spec_path.is_file())
+        task["scope_questions_pending"] = bool(scope_pending and not spec_answered)
+        if scope_pending and spec_answered and not prior:
+            raise ValueError("本次新设计尚未登记范围问题。请执行 select_spec_questions 返回的命令，取得答复后再传 --spec-answered。")
         if spec_questions is not None or prior or spec_answered:
             if protected(spec_path) or not spec_path.resolve().is_relative_to(work):
                 raise ValueError("规格路径不能指向工程外部或链接")
             if spec_questions is not None:
-                questions = list(dict.fromkeys(q.strip() for q in spec_questions))
-                if not questions or "" in questions or "<本设计的具体规格问题>" in questions or spec_answered:
+                by_prompt = {}
+                for entry in spec_questions:
+                    if isinstance(entry, str):  # previously stored/API text questions and explicit --spec-input
+                        prompt = entry.strip()
+                        item = prompt
+                    elif isinstance(entry, (list, tuple)) and entry and all(isinstance(v, str) for v in entry):
+                        prompt, *options = (v.strip() for v in entry)
+                        if not options or not all(options) or len(set(options)) != len(options):
+                            raise ValueError("--spec-question 须在题干后传入可点击的不同答案；真正的填空题用 --spec-input")
+                        item = {"question": prompt, "options": options}
+                    else:
+                        raise ValueError("规格题目须为文本或由题干和答案组成的列表")
+                    if prompt in by_prompt and by_prompt[prompt] != item:
+                        raise ValueError(f"同一题干的选项不一致：{prompt}")
+                    by_prompt[prompt] = item
+                questions = list(by_prompt.values())
+                if not questions or "" in by_prompt or "<本设计的具体规格问题>" in by_prompt or spec_answered:
                     raise ValueError("请传入非空的具体规格问题")
                 task["spec_questions"] = questions
             elif prior and not spec_answered:
@@ -238,11 +278,11 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
                 save(task_file, task)
             result = advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes,
                              keep_layout, pass_marker, fail_marker, task["design_only"], task["objective"],
-                             task.get("spec_questions", []), session)
+                             task.get("spec_questions", []), session, scope_pending=task.get("scope_questions_pending", False))
         result["workspace_check"] = {"passed": layout["passed"], "root": layout["root"],
                                      "spec": layout["spec"], "model": layout["model"],
                                      "source_count": len(layout["sources"])}
-        if result["next_skill"] not in (None, "readable-verilog-generator"):
+        if result["status"] != "await_confirmation" and result["next_skill"] not in (None, "readable-verilog-generator"):
             selected = list(task["protocols"])
             catalog = None
             if selected or result["next_skill"] in {"readable-verilog-spec", "readable-verilog-generate", "readable-verilog-edit"}:
@@ -294,12 +334,15 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
             if stage["skill"] in {"readable-verilog-spec", "readable-verilog-edit"}:
                 stage["required_if_defining_bus_ports"] = ["../readable-verilog-bus/SKILL.md"]
             if stage["skill"] == "readable-verilog-edit":
-                stage["required_entries"] = [stage["entry"], "../readable-verilog-compact/SKILL.md", WORKSPACE_ENTRY]
+                stage["required_entries"] = [stage["entry"], "../readable-verilog-compact/SKILL.md",
+                                             "../readable-verilog-classify/SKILL.md", WORKSPACE_ENTRY]
                 if kind == "optimize":
                     stage["support"] = {"合并控制分支时": "../readable-verilog-branch-simplify/SKILL.md",
                                         "优化比较或译码时": "../readable-verilog-compare-optimize/SKILL.md"}
             else:
                 stage["required_if_creating_or_moving_files"] = [WORKSPACE_ENTRY]
+            if kind == "optimize":
+                stage.setdefault("support", {})["长组合路径需要分级打拍或验证流水延迟时"] = "../readable-verilog-pipeline/SKILL.md"
         result = {"passed": False, "task_type": kind, "task": task, "host_goal": handoff,
                   "plan": {"stages": stages, "changed": not same}}
         files = inputs.get("sources", [])
@@ -352,8 +395,9 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
         lock.rmdir()
 
 
-def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session):
+def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False):
     from .workflows.full import check_ports, deliver, first_mismatch
+    from .models.golden import validated_cases
     from .specs import specification as spec_renderer
     from .specs.specification import interface_summary, load_spec
     spec, model = work / layout["spec"], work / layout["model"]
@@ -369,8 +413,11 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     target = {}
     language = "Chinese"
     document = None
+    renames = []
 
     def step(skill, status, **evidence):
+        if renames:
+            evidence["parameter_renames"] = renames
         if status == "draft":
             evidence.setdefault("path", str(spec))
             if isinstance(document, dict):
@@ -387,11 +434,17 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         before_draft = not spec.is_file()
         status = "await_scope_confirmation" if before_draft else "await_spec_answers"
         heading = f"本次目标：{objective}\n\n" if objective else ""
-        question = heading + "\n".join(f"{i}. {q}" for i, q in enumerate(questions, 1))
+        lines = []
+        for i, q in enumerate(questions, 1):
+            if isinstance(q, str):
+                lines.append(f"{i}. {q}")
+            else:
+                lines.append(f"{i}. {q['question']}（{' / '.join(q['options'])}）")
+        question = heading + "\n".join(lines)
         if before_draft:
             question += "\n\n请答复上述规格事项，并确认或修正本次范围。"
         return step("spec", status, path=str(spec), spec_questions=questions, question=question)
-    if not spec.is_file():
+    if scope_pending or not spec.is_file():
         if objective:
             return step("spec", "select_spec_questions", path=str(spec))
         return step("spec", "await_scope_confirmation", path=str(spec), question="本次需要交付什么功能或结果？")
@@ -400,6 +453,17 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         document = json.loads(spec.read_text(encoding="utf-8-sig"))
         target = spec_renderer.implementation_target(document)
         language = spec_renderer.comment_language(document)
+        if (confirm is None and state.get("confirmed") != revision and not model.exists() and not sources and not bench
+                and spec_renderer.parameter_name_issues(document)
+                and not any(Path(p).suffix.lower() in {".v", ".sv", ".vh", ".svh"} and Path(p).parts[0] != "ip"
+                            for p in layout["sources"])):
+            from .specs.parameter_names import normalize_draft
+            if protected(spec) or spec.resolve() != spec:
+                raise ValueError("无法自动改写链接指向的规格")
+            renames = normalize_draft(spec, expected_sha256=revision)
+            if renames:
+                revision = digest(spec)
+                document = json.loads(spec.read_text(encoding="utf-8-sig"))
     except ValueError as error:
         return step("spec", "draft", path=str(spec), problem=str(error))
     if not objective:
@@ -421,6 +485,9 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         try:
             cases_for(spec)
         except (ValueError, KeyError, TypeError) as error:
+            if spec_renderer.parameter_name_issues(document):
+                save_state({})
+                return step("spec", "draft", problem=str(error))
             save_state({"rejected": revision, "question": str(error)})
             return step("spec", "revise", question=str(error))
     layout_hash = digest(Path(spec_renderer.__file__))[:12]
@@ -429,9 +496,10 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         preview = "svg" if shutil.which("wavedrom") else "wavejson"
         draft = drafts / f"spec-{revision}-{layout_hash}-{preview}"
         try:
-            cases_for(spec)
+            modules = load_spec(spec)
+            validated_cases(document, modules)
             if not draft.exists():
-                deliver(spec, draft)
+                deliver(spec, draft, modules=modules)
         except (ValueError, KeyError, TypeError) as error:
             try:
                 proposed = interface_summary(load_spec(spec, check_contract=False))
@@ -445,18 +513,28 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         if missing:
             return step("spec", "render_waveform", documents=str(draft), pending_waveforms=missing,
                         problem="请使用已有 WaveDrom CLI 渲染必需时序图后重新调度")
+        spec_files = [draft / name / (name + "_spec.md") for name in modules]
+        for path in spec_files:
+            if not path.is_file() or path.resolve() != path or not path.is_relative_to(work):
+                raise ValueError(f"缺少可供用户审阅的当前版规格正文或路径异常：{path}")
+        review_hashes = {p.relative_to(work).as_posix(): digest(p) for p in spec_files}
         if confirm is None and state.get("confirmed") != revision:
-            if state.get("presented") != revision:
-                state = {"presented": revision}
+            if state.get("presented") != revision or state.get("review_hashes") != review_hashes:
+                state = {"presented": revision, "review_hashes": review_hashes}
             if dsh_session and not state.get("challenge"):
                 state["challenge"] = uuid.uuid4().hex
             save_state(state)
+            links = [f"- [{p.name}](<{quote(p.relative_to(work).as_posix() if dsh_session else p.as_posix(), safe='/:')}>)"
+                     for p in spec_files]
+            question = "请打开本版规格正文：\n\n" + "\n".join(links)
             return step("spec", "await_confirmation", revision=revision, documents=str(draft),
-                        interface_review=interface_summary(load_spec(spec, check_contract=False)),
-                        question="请核对本版规格中约定的行为和验收示例。如需修改，请指出对应项；如已符合要求，请明确确认本版。")
+                        spec_files=[str(p) for p in spec_files], interface_review=interface_summary(modules),
+                        question=question + "\n\n请核对约定的行为和验收示例。如需修改，请指出对应项；如已符合要求，请明确确认本版。")
         if state.get("confirmed") != revision:
             if state.get("presented") != revision or confirm != revision:
                 raise ValueError("请先展示并确认当前版本的规格和波形")
+            if state.get("review_hashes") != review_hashes:
+                raise ValueError("规格正文与上次展示的文件不一致，请重新展示后确认")
             confirmed_state = {"confirmed": revision}
             if dsh_session:
                 confirmed_state["approval_call_id"] = require_dsh_answer(artifacts, dsh_session, state.get("challenge"), revision)
@@ -543,7 +621,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             break
     if reusable and not design_only and report_path.is_file() and state.get("verification_sha256") == digest(report_path):
         prior = json.loads(report_path.read_text(encoding="utf-8"))
-        if (prior.get("design_verified") and prior.get("invocation") == invocation
+        if (prior.get("design_verified") and prior.get("process_comments_checked") and prior.get("invocation") == invocation
                 and prior.get("verified_sources") == verified_sources
                 and prior.get("revision") == revision and prior.get("golden") == str(golden)
                 and prior.get("golden_sha256") == state["golden_sha256"]):
@@ -586,13 +664,26 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         raw = f"{issue['file']}:{issue['line']}: error: {issue['rule']} {issue['message']}"
         detail = diagnose(sources, "elaboration", raw, includes=includes)
         return step("debug", "diagnose_structure", review=review_report, diagnosis=detail, **evidence)
+    owned_rtl = {p for p in (Path(source).resolve() for source in sources)
+                 if p.is_relative_to(work / "rtl") or (layout["legacy"] and p.parent == work)}
+    missing_comments = [f for f in review_report["findings"] if f["rule"] == "always.missing_comment"
+                        and Path(f["file"]).resolve() in owned_rtl]
+    if missing_comments:
+        return step("edit", "document_always", missing_comments=missing_comments, **evidence)
     try:
         modules = load_spec(spec)
         check_ports(modules, sources, includes)
     except ValueError as error:
         return step("edit", "repair_interface", problem=str(error), **evidence)
+    model_top = document.get("model_top") or next(iter(modules))
     if not bench or not top:
-        return step("verify", "write_testbench", review=review_report, **evidence)
+        module, ports = modules[model_top]
+        return step("verify", "write_testbench", review=review_report, testbench_inputs={
+            "dut": model_top,
+            "case_files": [str(confirmed / model_top / "model_cases" / (case["id"] + ".json"))
+                           for case in module["model_cases"]],
+            "output_ports": [p["name"] for p in ports if p["direction"] in ("output", "inout")],
+        }, **evidence)
     observed = []
     sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker, observed_trace=observed)
     if not sim["passed"]:
@@ -608,7 +699,6 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         status = "diagnose_structure" if compile_failed else "diagnose_simulation"
         return step("debug", status, simulation=sim, functional_verdict=sim["functional_verdict"], diagnosis=detail, **evidence)
     reference = json.loads(golden.read_text(encoding="utf-8"))["trace"]
-    model_top = document.get("model_top") or next(iter(modules))
     mismatch = first_mismatch(sim, reference, modules[model_top], observed=observed)
     if (digest(spec), digest(model), dependency_hashes(document, model)) != (revision, model_hash, dependencies):
         raise ValueError("验收期间规格或模型已变更，请重新调度")
@@ -624,7 +714,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("debug", "diagnose_mismatch", functional_verdict="fail", first_mismatch=mismatch, diagnosis=detail, **evidence)
     if any(digest(Path(p)) != sha for p,sha in verified_sources.items()):
         raise ValueError("对拍期间 RTL 或 TB 已更新，请重跑")
-    verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, functional_verdict="pass",
+    verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, process_comments_checked=True, functional_verdict="pass",
                     verified_sources=verified_sources, **evidence)
     verified.update(invocation=invocation, golden_sha256=state["golden_sha256"])
     save(report_path, verified)

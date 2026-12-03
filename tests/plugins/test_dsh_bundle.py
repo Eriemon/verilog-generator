@@ -61,9 +61,27 @@ class HarnessBundle(unittest.TestCase):
         work = self.root / "uart"
         work.mkdir()
         spec = work / "spec.json"
-        shutil.copyfile(ROOT / "skills/readable-verilog-spec/references/capture-spec.json", spec)
+        template = json.loads((ROOT / "skills/readable-verilog-spec/references/capture-spec.json").read_bytes())
+        doc = {k: template.pop(k) for k in ("schema", "implementation_target", "model_cases")}
+        second = json.loads(json.dumps(template))
+        second["name"] = "capture_aux"
+        for diagram in second["timing_diagrams"]:
+            diagram.pop("model_case", None)
+        doc.update(model_top=template["name"], modules=[template, second])
+        spec.write_text(json.dumps(doc))
         env["RVG_TEST_WORK"] = str(work)
+        questions_work = self.root / "scope-work"
+        questions = [["每声道的采样位宽？", "16 位有符号", "24 位有符号"], ["下游停顿时保留几帧？", "一帧", "两帧"]]
+        scope_start = dispatch(questions_work, goal="设计 I2S 接收器", spec_questions=questions, dsh_session="scope-probe")
+        env["RVG_SCOPE_WORK"] = str(questions_work)
         pending = dispatch(work, dsh_session="verilog-probe")
+        from verilog_generator.__main__ import compact_report
+        brief = compact_report(pending, work / ".readable-verilog/last-run.json", brief=True)
+        self.assertEqual(brief["next_action"]["spec_files"], pending["spec_files"])
+        self.assertEqual(brief["next_action"]["tool"], "verilog_confirm_spec")
+        self.assertTrue(brief["next_action"]["wait_for_user_reply"])
+        self.assertNotIn("spec_files", brief)
+        self.assertNotIn("required_entries", brief["next_action"])
         revision = pending["revision"]
         with self.assertRaisesRegex(ValueError, "缺少本次用户确认"):
             dispatch(work, confirm=revision)
@@ -72,9 +90,22 @@ class HarnessBundle(unittest.TestCase):
 export const inject = ['skills', 'tools', 'agents']
 export function apply(ctx) {
   let approve = false
-  ctx.on('user-questions/request', async request => ({
-    answers: [{id: request.questions[0].id, selected: [approve ? '确认当前版本' : '需要修改']}]
-  }))
+  let review
+  let scopePrompts = 0
+  ctx.on('user-questions/request', async request => {
+    if (request.questions[0].id.startsWith('spec_')) {
+      scopePrompts++
+      if (scopePrompts === 1) {
+        const [first, second] = request.questions
+        if (first.options[0].label !== '16 位有符号' || second.options[1].label !== '两帧') throw Error('Missing choices')
+        return {answers: [{id:first.id, selected:[first.options[0].label]}, {id:second.id, selected:[], custom:'可以'}]}
+      }
+      if (request.questions.length !== 1 || request.questions[0].id !== 'spec_2') throw Error('Repeated answered choice')
+      return {answers:[{id:'spec_2', selected:[], custom:'使用深度为 4 的 FIFO'}]}
+    }
+    review = request.questions[0]
+    return {answers: [{id: review.id, selected: [approve ? '确认当前版本' : '需要修改']}]}
+  })
   const watchdog = setTimeout(() => { console.error('DSH probe did not finish'); process.exit(2) }, 15000)
   setImmediate(async () => {
     try {
@@ -95,7 +126,18 @@ export function apply(ctx) {
       const rejected = JSON.parse(await answer('declined-test'))
       approve = true
       const accepted = JSON.parse(await answer('approved-test'))
-      console.log('RVG_PROFILE ' + JSON.stringify({runtime,warm,names,main:main.path,rejected,accepted}))
+      const scopeHandle = await ctx.agents.create({sessionId:'scope-probe', meta:{cwd:process.env.RVG_SCOPE_WORK}})
+      const partial = JSON.parse(await ctx.tools.get('verilog_confirm_spec', scopeHandle.agent).execute({}, {
+        agent:scopeHandle.agent, callId:'partial-test', signal:new AbortController().signal
+      }))
+      const answered = JSON.parse(await ctx.tools.get('verilog_confirm_spec', scopeHandle.agent).execute({}, {
+        agent:scopeHandle.agent, callId:'answered-test', signal:new AbortController().signal
+      }))
+      const replayed = JSON.parse(await ctx.tools.get('verilog_confirm_spec', scopeHandle.agent).execute({}, {
+        agent:scopeHandle.agent, callId:'replayed-test', signal:new AbortController().signal
+      }))
+      await scopeHandle.dispose()
+      console.log('RVG_PROFILE ' + JSON.stringify({runtime,warm,names,main:main.path,rejected,accepted,review,partial,answered,replayed,scopePrompts}))
       await handle.dispose()
       clearTimeout(watchdog)
       process.exit(0)
@@ -121,10 +163,32 @@ export function apply(ctx) {
         self.assertEqual(runtime["version"], (ROOT / "VERSION").read_text().strip().removeprefix("v"))
         self.assertIn("verilog-probe", runtime["dispatch_args"])
         self.assertFalse(result["rejected"]["approved"])
+        self.assertTrue(result["answered"]["answered"])
+        self.assertFalse(result["partial"]["answered"])
+        self.assertEqual(result["partial"]["next_action"]["kind"], "ask_user")
+        self.assertEqual(result["scopePrompts"], 2)
+        self.assertEqual(result["answered"]["answers"][0]["selected"], ["16 位有符号"])
+        self.assertEqual(result["answered"]["answers"][1]["custom"], "使用深度为 4 的 FIFO")
+        self.assertEqual(result["answered"], result["replayed"])
+        self.assertEqual([a["id"] for a in result["answered"]["answers"]], ["spec_1", "spec_2"])
+        continuation = result["answered"]["next_action"]
+        self.assertEqual(continuation["kind"], "prepare_spec")
+        self.assertIn("--spec-answered", continuation["resume_after_work"])
+        self.assertIn("--brief", continuation["resume_after_work"])
+        from verilog_generator.specs.specification import create_draft
+        create_draft(["receiver"], Path(scope_start["path"]))
+        self.assertEqual(dispatch(questions_work, spec_answered=True)["next_action"]["kind"], "edit_spec")
+        self.assertEqual(result["review"]["intent"]["kind"], "plan-review")
+        self.assertEqual(len(pending["next_action"]["spec_files"]), 2)
+        for path in map(Path, pending["next_action"]["spec_files"]):
+            link = path.relative_to(work).as_posix()
+            self.assertIn(f"]({link})", result["review"]["detail"])
+            detail = result["review"]["detail"].replace(link.rsplit("/", 1)[0] + "/", "")
+            self.assertIn(path.read_text(encoding="utf8").replace("\r\n", "\n"), detail.replace("\r\n", "\n"))
         self.assertEqual(result["accepted"]["dispatch_args"][-2:], ["--confirm", revision])
         self.assertEqual(dispatch(work, confirm=revision)["status"], "write_model")
         doc = json.loads(spec.read_bytes())
-        doc["description"] += " Updated behavior."
+        doc["modules"][0]["description"] += " Updated behavior."
         spec.write_text(json.dumps(doc))
         new = dispatch(work)
         self.assertNotEqual(new["revision"], revision)

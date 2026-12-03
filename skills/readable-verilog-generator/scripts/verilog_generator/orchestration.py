@@ -78,7 +78,7 @@ WORKSPACE_ENTRY = "../readable-verilog-workspace/SKILL.md"
 def workspace_handoff(action, lead_entry):
     """Bind the workspace skill before known writes, or when a read-only action turns into a file operation."""
     if action["kind"] in {"prepare_spec", "edit_spec", "revise", "render_waveform", "organize_workspace",
-                          "write_model", "repair_model", "write_rtl", "repair_interface", "write_testbench", "repair_trace",
+                          "write_model", "repair_model", "write_rtl", "repair_interface", "document_always", "write_testbench", "repair_trace",
                           "write_manuals", "export_manuals"}:
         entries = action.setdefault("required_entries", [lead_entry])
         if WORKSPACE_ENTRY not in entries:
@@ -90,10 +90,14 @@ def workspace_handoff(action, lead_entry):
 
 def next_action(result, task):
     action = _stage_action(result, task)
+    if result["status"] == "await_confirmation":
+        return action
     if action["kind"] == "organize_workspace" and task.get("dsh_session"):
         action["resume_after_work"].extend(["--dsh-session", task["dsh_session"]])
     if action["kind"] == "ask_user" and task.get("dsh_session"):
         action.update(tool="verilog_confirm_spec", wait_for_user_reply=True)
+        if result.get("spec_questions"):
+            action["instruction"] = "现在直接调用 verilog_confirm_spec 一次收集本批答复；通用 ask_user_question 无法生成该批回执。使用该工具在答复后返回的 next_action 继续。"
     if result.get("active_skills"):
         lead = result["active_skills"][0]["entry"]
         workspace_handoff(action, lead)
@@ -118,10 +122,12 @@ def _stage_action(result, task):
     cli = [sys.executable, "-B", "-m", "verilog_generator"]
     if status == "select_spec_questions":
         return {"kind": status, "required_entries": [result["active_skills"][0]["entry"]],
-                "instruction": "先读 spec 技能的确认事项表，对照当前请求、已有接口及工程资料选出真正未定的规格问题。"
-                               "写出信号、触发条件、可选行为或采样拍，每题一个 --spec-question。若条件已明确，"
-                               "用已知输入和预期输出写一条行为验收确认题。然后运行该命令，把返回的问题呈给用户。",
-                "argv_template": [*cli, "dispatch", "--work-dir", root, "--spec-question", "<本设计的具体规格问题>"]}
+                "instruction": "本步只登记要问用户的问题。需求与验收条件已明确时，直接运行 argv_if_scope_known。"
+                               "有实质取舍时，用 argv_template 填具体题干与可点击的答案，一次提交，推荐项排首位；仅开放值用 --spec-input。"
+                               "接着按返回的 ask_user 提问，收到答复后再创建或更新草稿。",
+                "argv_if_scope_known": [*cli, "dispatch", "--work-dir", root, "--spec-question",
+                                        "按上述功能、接口和验收条件起草本版规格？", "按上述约定起草"],
+                "argv_template": [*cli, "dispatch", "--work-dir", root, "--spec-question", "<本设计的具体规格问题>", "<推荐方案>", "<另一方案>"]}
     if status == "await_spec_answers":
         return {"kind": "ask_user", "wait_for_user_reply": True, "question": result["question"],
                 "instruction": "在当前对话逐条展示本轮问题并等待用户。取得答复后将选择、优先级或验收值写入当前草稿，再续跑。",
@@ -144,6 +150,13 @@ def _stage_action(result, task):
                                    "取得答复后起草，把具体选择写入规格和验收场景。此次答复不代替正式规格确认。",
                     "after_user_reply": workspace_handoff(
                         {"kind": "prepare_spec", "path": str(spec), "fields": fields, "resume_after_work": resume,
+                         "instruction": "先执行 argv_template。按 init-spec 回执 authoring 中的字段取值和配套示例填写 path。公开参数用 C_XXXX，每个端口独立一行。"
+                                        "先按用户约定推导每个关键拍的期望常量并填写 checks，禁止用临时 DUT 模型仿真输出回填检查点。"
+                                        "激励与期望只写在 model_cases；波形用 model_case + signals 引用，按需指定 start_cycle 和 cycles。"
+                                        "共用初值写顶层 input_defaults，长场景只写变化拍。采样时刻按本设计的 cycle_behavior 定义。"
+                                        "多端口总线先用非零通道核对打包位段，用命中和未命中地址核对掩码，再扩展场景。"
+                                        "提交前在草稿中一次核对寄存器写入职责、握手沿使用当前输入还是上一拍锁存值，以及场景与端口名是否一致。"
+                                        "执行 resume_after_work 校验并生成送审正文。",
                          "argv_template": [*cli, "init-spec", "--module", "<module>", "--out", str(spec)]},
                         result["active_skills"][0]["entry"])}
         if result.get("tool_fields"):
@@ -151,16 +164,17 @@ def _stage_action(result, task):
                     "instruction": "先核对该软件仍用于本次任务；旧稿中超出范围的选择应更新。对适用的工具复用已给位置，仅就缺失位置提问或请用户确认检测到的路径。",
                     "resume_after_work": resume}
         return {"kind": "edit_spec", "path": str(spec), "resume_after_work": resume,
-                "instruction": "按任务范围解释 draft_issues 和 problem，从需求与工程补齐已知值。出现会改变行为或验收的未决项时，"
+                "instruction": "在 path 中按 problem 指出的场景、拍号或 draft_issues[].paths 局部修正，保留其余场景与波形。"
+                               "首拍缺值时，将已知的共用初值填入 input_defaults，或补在该场景的首拍。出现会改变行为或验收的未决项时，"
                                "在续跑命令按题追加 --spec-question，由 ask_user 展示并等待答复；信息齐备才提交草稿评审。"}
     if status == "await_confirmation":
         if task.get("dsh_session"):
-            return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"],
+            return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "spec_files": result["spec_files"],
                     "question": result["question"], "tool": "verilog_confirm_spec",
-                    "instruction": "先在当前对话展示本版适用约定、独立检查点与波形，再调用宿主确认工具。只有该工具收到用户同意才返回确认命令。"}
-        return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "question": result["question"],
+                    "instruction": "本轮已完成校验与渲染。现在把 question 中的正文链接发到对话，同一步调用 verilog_confirm_spec 展示完整正文和波形链接，等待用户决定。"}
+        return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "spec_files": result["spec_files"], "question": result["question"],
                 "instruction": "按 spec 技能的确认事项表，从当前版本提取功能、外部接口、验收判据，以及适用的总线、并行、状态、缓冲等约定。"
-                               "在当前对话展示“事项｜本次约定或待选方案｜验收示例”和相应波形，发出确认问题后停止。"
+                               "先把 spec_files 中的每份 Markdown 作为附件或 question 中的可打开链接发到对话，再展示“事项｜本次约定或待选方案｜验收示例”和相应波形，发出确认问题后停止。"
                                "只有收到用户明确同意本版的下一条回复，才执行 argv_after_approval。要求修改则修订并重新展示。",
                 "argv_after_approval": [*cli, "dispatch", "--work-dir", root, "--confirm", result["revision"]]}
     if status in ("resolve_goal_conflict", "await_user_resume"):
@@ -168,12 +182,19 @@ def _stage_action(result, task):
     if result["next_skill"] is None:
         return {"kind": "deliver", "evidence": "reports/delivery.json" if status == "complete" else "reports/verification.json"}
     action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
+    if status == "write_testbench" and "testbench_inputs" in result:
+        action.update(result["testbench_inputs"])
+        action["instruction"] = ('按 case_files 顺序驱动 inputs，依各场景约定采样真实 DUT 输出。每例从第 0 拍起，每拍输出一行，'
+                                 '例如 RVG_TRACE {"case":"toggle","cycle":0,"outputs":{"y":1}}。替换为实际场景 ID 和全部 output_ports。'
+                                 '四态值写成 JSON 字符串 "x" 或 "z"。填入 TB 文件与顶层，执行 resume_argv_template 完成对拍。')
     if status == "repair_trace":
         action["instruction"] = f"修复 testbench 的轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
+    if status == "document_always":
+        action["instruction"] = "按 missing_comments 的源码位置，为每个 always 添加贴近本块的用途与更新条件说明，并按职责分组后续跑。"
     for row in result["active_skills"]:
-        if row["skill"] == "readable-verilog-compact":
-            action["required_entries"] = [result["active_skills"][0]["entry"], row["entry"]]
-            break
+        if (row["skill"] == "readable-verilog-compact" or
+                (row["skill"] == "readable-verilog-classify" and result["next_skill"] in {"readable-verilog-generate", "readable-verilog-edit"})):
+            action.setdefault("required_entries", [result["active_skills"][0]["entry"]]).append(row["entry"])
     if status == "inspect_format" and result.get("region_findings"):
         action["instruction"] = "按 files 预览排版差异，再看 region_findings 的文件、行号和区域；核对依赖后只调整涉及的标题或声明组，再续跑。"
     if result.get("path"):
@@ -190,7 +211,11 @@ def _stage_action(result, task):
                 if inputs.get(key):
                     resume.extend([flag, inputs[key]])
             if not inputs.get("sources"):
-                resume.extend(["--source", "<rtl_file>"])
+                candidates = result.get("candidates", [])
+                if status == "select_sources":
+                    action["instruction"] = "从 candidates 选择属于本设计的 RTL，按工程编译顺序为每个文件传入一个 --source。"
+                source = str(Path(root) / candidates[0]) if len(candidates) == 1 else "<rtl_file>"
+                resume.extend(["--source", source])
             if status == "write_testbench":
                 if not inputs.get("bench"):
                     resume.extend(["--testbench", "<tb_file>"])

@@ -26,6 +26,8 @@ description: Write a Verilog-2001 design module from a specification. Use synthe
 
 ## 落实周期行为
 
+规格要求把组合长路径分级时，同轮读取[流水化专项](../readable-verilog-pipeline/SKILL.md)，把各级寄存的部分结果、valid 和控制字段与验收拍号对应。
+
 写 RTL 前同轮读取[代码压缩](../readable-verilog-compact/SKILL.md)，逐项处理普通 if/else 链、case 项、循环体和任务调用。多语句分支及用于确定 `else` 归属的块保留 `begin/end`。
 
 - **驱动与选择**：逐位段确定唯一驱动。子模块输出和连续赋值接 net；时钟过程用非阻塞赋值，组合逻辑优先 `always @*` 与阻塞赋值。用默认赋值及分支覆盖目标，有意锁存说明保持条件。按[always 块](../readable-verilog-always/SKILL.md)为每个时序块分配至多一个寄存器。
@@ -35,6 +37,8 @@ description: Write a Verilog-2001 design module from a specification. Use synthe
 - **协议与流水**：每个参数模式说明硬件、载荷字段、输出及延迟。ready/valid 同拍有效才消费整拍；停顿保持 valid、数据和 sideband。定义 flush、复位与新输入同拍的优先级。源不可反压时明确保留/丢弃和中途恢复的事务边界。插流水级前核对背压与可见延迟；一级可换入缓冲例为 `in_ready = !out_valid || out_ready`。硬件延迟按周期实现，纯仿真 DUT 可用约定延迟；激励与结束判据放在 TB。[设计约定与边界激励](references/rtl-contracts.md)
 
 ## 注释与交付
+
+与[代码分类](../readable-verilog-classify/SKILL.md)一同按硬件职责排列声明、连线和过程。对每个 always 写明本块的更新条件和用途。
 
 - 每个 module 独立英中双语头，英文在前。功能、接口、时序、模块名、版本与依赖须一致。作者、日期、路径、修订历史来自已核实资料。模块修订号用 `V主版本.次版本`；新模块可从 V1.0 记录创建；兼容修正建议升次版本，重大接口、行为或架构变化建议升主版本，由负责人确认后同步两段历史。
 - 正文及区域标题用确认的 `comment_language`；未定时先确认 Chinese（默认）、English 或自定义语言。用 `//` 说明用途，保留标识符和协议术语。参数/端口尾注说明单位、取值、条件或位段；关键过程、实例、generate 与状态转移的说明紧贴实体，不给单纯 begin/end 堆叠注释。按职责分开放置声明、输出连线和处理逻辑；formatter 统一居中 46 列的区域标题。[接口、双语头与代码位置](references/interface-standard.md)
