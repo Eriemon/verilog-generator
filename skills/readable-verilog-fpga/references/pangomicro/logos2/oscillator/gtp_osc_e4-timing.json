@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_OSC_E4"
+  },
+  "signal": [
+    {
+      "name": "i_disable",
+      "wave": "0..."
+    },
+    {
+      "name": "o_clk",
+      "wave": "p..."
+    }
+  ]
+}

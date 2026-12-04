@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.3.0" src="https://img.shields.io/badge/version-v3.3.0-8ce85d">
+  <img alt="VERSION v3.4.0" src="https://img.shields.io/badge/version-v3.4.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -20,7 +20,20 @@
   把设计意图交给 AI，先看行为预览，再获得可以检查和验证的结果。
 </p>
 
-Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。v2.0.0 适合弱 LLM，v3.0.0 及后续版本适配 GPT、Claude、DeepSeek、Gemini 等模型。v3.3.0 开始，`dsh-readable-verilog` 已上架 npm，可通过 `dsh-readable-verilog@3.3.0` 发现后直接安装，也支持 `dsh plugin --profile web add dsh-readable-verilog@3.3.0` 命令。
+Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它可以根据需求创建模块，解释现有 RTL，补充语义注释，根据真实诊断修复问题，并运行任务真正需要的检查。
+
+## History
+
+| 版本 | 主要变化 |
+| --- | --- |
+| **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
+| **v3.3.0** | **DeepSeek Harness** 插件上架 npm。搜索 `dsh-readable-verilog@3.3.0` 即可安装该版本，也可运行 `dsh plugin --profile web add dsh-readable-verilog@3.3.0`。 |
+| **v3.2.0** | 为新设计、已有 RTL 排错和优化分别提供工作流，并在生成新设计前检查用户是否已确认规格。按照用户诉求增加了对 **DeepSeek Harness** 任务流程提速、提效的适配。 |
+| **v3.1.0** | 改进 RTL 任务调度、时序波形渲染和 WorkBuddy 插件支持。 |
+| **v3.0.0** | 将规格、建模、RTL 生成和验证拆分为独立技能，适配 **GPT**、**Claude**、**DeepSeek**、**Gemini** 等模型。按照用户诉求增加了**对 ASIC 设计的适配**，优化调整了门禁问题。 |
+| **v2.0.0** | 适合能力较弱的 LLM，提供 **Codex**、**Claude**、**Gemini** 和 **DeepSeek** 的安装脚本。 |
+| **v1.2.0** | 生成 RTL 前可先审阅模块规格和 WaveDrom **时序图**，逐拍核对握手、状态转换和输出行为。 |
+| **v1.0.0** | 以 **Codex** 技能形式提供 Verilog-2001 开发支持，可根据需求生成 RTL、解释现有设计，并根据工具诊断修复代码。 |
 
 ## 演示
 
@@ -79,7 +92,9 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 安装
 
-克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/verilog-suite-v3.3.0.zip)，在根目录运行对应命令，按提示选择平台。
+从 v3.4.0 起，维护默认技能包和 DeepSeek Harness 插件。WorkBuddy 支持截至 v3.3.x。
+
+克隆仓库或解压[安装包 ZIP](https://github.com/Eriemon/verilog-generator/releases)，在根目录运行对应命令，按提示选择平台。
 
 - Windows：`.\install.bat` 或 `.\install.ps1`
 - Linux / macOS（Bash 4.2+）：`bash install.sh`
@@ -106,10 +121,10 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness 插件
 
-下载 [DSH 插件 TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/dsh-readable-verilog-3.3.0.tgz)，在下载目录运行：
+使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.4.0.tgz
 ```
 
 ## 需要准备什么
@@ -258,7 +273,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.3.0},
+  version      = {3.4.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

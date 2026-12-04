@@ -1,0 +1,569 @@
+{
+  "resources": {
+    "io": [
+      "I/O",
+      "GPIO",
+      "输入输出"
+    ],
+    "fifo": [
+      "队列",
+      "异步FIFO"
+    ],
+    "ram": [
+      "BRAM",
+      "存储器",
+      "SRAM"
+    ],
+    "ddr": [
+      "外部DDR",
+      "外部内存",
+      "EMIF"
+    ],
+    "serdes": [
+      "串并转换",
+      "源同步串并转换",
+      "serializer"
+    ],
+    "cdc": [
+      "跨时钟域",
+      "同步器"
+    ],
+    "clock": [
+      "PLL",
+      "时钟"
+    ],
+    "lut": [
+      "LUT4",
+      "LUT6",
+      "查找表"
+    ],
+    "xpm": [
+      "Xilinx Parameterized Macros",
+      "参数化宏"
+    ],
+    "carry": [
+      "进位链"
+    ],
+    "transceiver": [
+      "高速收发器",
+      "收发器",
+      "CDR"
+    ],
+    "lutram": [
+      "distributed RAM",
+      "分布式RAM"
+    ],
+    "rom": [
+      "只读表",
+      "只读存储器"
+    ],
+    "ddio": [
+      "DDIO",
+      "双沿I/O"
+    ],
+    "iodelay": [
+      "IODELAY",
+      "I/O延迟"
+    ],
+    "register": [
+      "FF",
+      "触发器"
+    ],
+    "dsp": [
+      "乘法器",
+      "MAC",
+      "硬乘法器"
+    ],
+    "srl": [
+      "移位寄存器",
+      "shift register"
+    ],
+    "spram": [
+      "专用大容量单口RAM"
+    ],
+    "oscillator": [
+      "OSC",
+      "振荡器"
+    ],
+    "deviceid": [
+      "芯片ID",
+      "unique chip ID"
+    ],
+    "configuration": [
+      "配置访问",
+      "sysCONFIG"
+    ],
+    "analog": [
+      "ADC",
+      "模数转换"
+    ],
+    "uram": [
+      "UltraRAM"
+    ],
+    "microsram": [
+      "μSRAM",
+      "uSRAM",
+      "microSRAM"
+    ]
+  },
+  "vendors": {
+    "xilinx": {
+      "aliases": [
+        "AMD",
+        "AMD Xilinx",
+        "赛灵思"
+      ],
+      "families": {
+        "Artix-7": {
+          "part": "x[caq]7a[0-9]",
+          "aliases": [
+            "7 Series",
+            "7系列",
+            "Artix 7"
+          ],
+          "directory": "artix-7"
+        },
+        "Kintex-7": {
+          "part": "x[caq]7k[0-9]",
+          "aliases": [
+            "7 Series",
+            "7系列"
+          ],
+          "directory": "kintex-7"
+        },
+        "Spartan-7": {
+          "part": "x[caq]7s[0-9]",
+          "aliases": [
+            "7 Series",
+            "7系列"
+          ],
+          "directory": "spartan-7"
+        },
+        "Virtex-7": {
+          "part": "x[caq]7v[xh]?[0-9]",
+          "aliases": [
+            "7 Series",
+            "7系列"
+          ],
+          "directory": "virtex-7"
+        },
+        "Zynq-7000": {
+          "part": "x[caq]7z[0-9]",
+          "aliases": [
+            "7 Series",
+            "7系列"
+          ],
+          "directory": "zynq-7000"
+        },
+        "Kintex UltraScale": {
+          "part": "x[caq]ku[0-9]{3}(?![0-9p])",
+          "aliases": [
+            "UltraScale"
+          ],
+          "directory": "kintex-ultrascale"
+        },
+        "Virtex UltraScale": {
+          "part": "x[caq]vu[0-9]{3}(?![0-9p])",
+          "aliases": [
+            "UltraScale"
+          ],
+          "directory": "virtex-ultrascale"
+        },
+        "Kintex UltraScale+": {
+          "part": "x[caq]ku[0-9]+p",
+          "aliases": [
+            "UltraScale+"
+          ],
+          "directory": "kintex-ultrascale-plus"
+        },
+        "Virtex UltraScale+": {
+          "part": "x[caq]vu[0-9]+p",
+          "aliases": [
+            "UltraScale+"
+          ],
+          "directory": "virtex-ultrascale-plus"
+        },
+        "Zynq UltraScale+ MPSoC": {
+          "part": "x[caq]zu[0-9]+(?:cg|eg|ev)",
+          "aliases": [
+            "UltraScale+",
+            "Zynq MPSoC"
+          ],
+          "directory": "zynq-ultrascale-plus-mpsoc"
+        },
+        "Versal AI Core": {
+          "part": "x[caq]vc[0-9]",
+          "aliases": [
+            "Versal AI Core Series"
+          ],
+          "directory": "versal-ai-core"
+        },
+        "Spartan-6": {
+          "part": "x[caq]6slx[0-9]",
+          "directory": "spartan-6"
+        }
+      }
+    },
+    "altera": {
+      "aliases": [
+        "Intel",
+        "Intel FPGA",
+        "英特尔",
+        "阿尔特拉"
+      ],
+      "families": {
+        "Cyclone V": {
+          "part": "5c[esgx][a-z0-9]",
+          "aliases": [
+            "Cyclone 5"
+          ],
+          "directory": "cyclone-v"
+        },
+        "MAX 10": {
+          "part": "10m[0-9]{2}",
+          "aliases": [
+            "MAX10"
+          ],
+          "directory": "max-10"
+        },
+        "Agilex 7": {
+          "part": "ag[fim][a-z][0-9]{3}",
+          "aliases": [
+            "Agilex7"
+          ],
+          "directory": "agilex-7"
+        },
+        "Cyclone IV": {
+          "part": "ep4c(?:e|gx)[0-9]",
+          "aliases": [
+            "Cyclone 4"
+          ],
+          "directory": "cyclone-iv"
+        },
+        "Stratix 10": {
+          "part": "1s[gxmtd][0-9]",
+          "aliases": [
+            "Stratix10"
+          ],
+          "directory": "stratix-10"
+        }
+      }
+    },
+    "pangomicro": {
+      "aliases": [
+        "Pango",
+        "Pango Micro",
+        "紫光同创"
+      ],
+      "families": {
+        "Logos": {
+          "part": "pgl[0-9]",
+          "directory": "logos"
+        },
+        "Logos2": {
+          "part": "pg2l[0-9]",
+          "aliases": [
+            "Logos II"
+          ],
+          "directory": "logos2"
+        },
+        "Titan2": {
+          "part": "pg2t[0-9]",
+          "aliases": [
+            "Titan II"
+          ],
+          "directory": "titan2"
+        }
+      }
+    },
+    "anlogic": {
+      "aliases": [
+        "安路",
+        "安路科技"
+      ],
+      "families": {
+        "SALEAGLE EG4": {
+          "part": "eg4[asx]?[0-9]",
+          "aliases": [
+            "EG4",
+            "Eagle S20",
+            "SALEAGLE 4"
+          ],
+          "directory": "saleagle-eg4"
+        },
+        "SALPHOENIX PH1A": {
+          "part": "ph1a[0-9]",
+          "aliases": [
+            "PH1A",
+            "SALPHOENIX 1A"
+          ],
+          "directory": "salphoenix-ph1a"
+        }
+      }
+    },
+    "gowin": {
+      "aliases": [
+        "Gowin Semiconductor",
+        "高云"
+      ],
+      "families": {
+        "GW1N": {
+          "part": "gw1n-",
+          "aliases": [
+            "LittleBee"
+          ],
+          "directory": "gw1n"
+        },
+        "GW2A": {
+          "part": "gw2a-",
+          "aliases": [
+            "Arora II"
+          ],
+          "directory": "gw2a"
+        },
+        "GW5A": {
+          "part": "gw5a-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5a"
+        },
+        "GW1NR": {
+          "part": "gw1nr-",
+          "aliases": [
+            "LittleBee"
+          ],
+          "directory": "gw1nr"
+        },
+        "GW1NS": {
+          "part": "gw1ns-",
+          "aliases": [
+            "LittleBee"
+          ],
+          "directory": "gw1ns"
+        },
+        "GW1NSR": {
+          "part": "gw1nsr-",
+          "aliases": [
+            "LittleBee"
+          ],
+          "directory": "gw1nsr"
+        },
+        "GW1NZ": {
+          "part": "gw1nz-",
+          "aliases": [
+            "LittleBee"
+          ],
+          "directory": "gw1nz"
+        },
+        "GW2AR": {
+          "part": "gw2ar-",
+          "aliases": [
+            "Arora II"
+          ],
+          "directory": "gw2ar"
+        },
+        "GW2ANR": {
+          "part": "gw2anr-",
+          "aliases": [
+            "Arora II"
+          ],
+          "directory": "gw2anr"
+        },
+        "GW5AR": {
+          "part": "gw5ar-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5ar"
+        },
+        "GW5ART": {
+          "part": "gw5art-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5art"
+        },
+        "GW5AT": {
+          "part": "gw5at-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5at"
+        },
+        "GW5AS": {
+          "part": "gw5as-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5as"
+        },
+        "GW5AST": {
+          "part": "gw5ast-",
+          "aliases": [
+            "Arora V"
+          ],
+          "directory": "gw5ast"
+        }
+      }
+    },
+    "hercules": {
+      "aliases": [
+        "Hercules Microelectronics",
+        "Hercules Micro",
+        "HME",
+        "京微齐力"
+      ],
+      "families": {
+        "HME-H7": {
+          "part": "(?:hme-?)?h7p(?:0p)?20",
+          "aliases": [
+            "H7",
+            "H7P20"
+          ],
+          "directory": "hme-h7"
+        },
+        "HME-P1": {
+          "part": "(?:hme-?)?p1p060",
+          "aliases": [
+            "P1",
+            "Pegasus P1",
+            "P1P060"
+          ],
+          "directory": "hme-p1"
+        }
+      }
+    },
+    "elitestek": {
+      "aliases": [
+        "易灵思",
+        "Efinix"
+      ],
+      "families": {
+        "Trion": {
+          "part": "t(?:4|8|13|20|35|55|85|120)(?:[a-z]|$)",
+          "directory": "trion"
+        },
+        "Titanium": {
+          "part": "ti[0-9]+",
+          "aliases": [
+            "钛金"
+          ],
+          "directory": "titanium"
+        }
+      }
+    },
+    "ehiway": {
+      "aliases": [
+        "中科亿海微",
+        "亿海微",
+        "亿海神针"
+      ],
+      "families": {
+        "EQ6HL45": {
+          "part": "eq6hl45",
+          "aliases": [
+            "亿海神针 EQ6HL45"
+          ],
+          "directory": "eq6hl45"
+        },
+        "EQ6GL9": {
+          "part": "eq6gl9",
+          "directory": "eq6gl9"
+        },
+        "EQ6HL9": {
+          "part": "eq6hl9",
+          "directory": "eq6hl9"
+        }
+      }
+    },
+    "lattice": {
+      "aliases": [
+        "Lattice Semiconductor",
+        "莱迪思"
+      ],
+      "families": {
+        "iCE40 UltraPlus": {
+          "part": "ice40up(?:3|5)k",
+          "aliases": [
+            "UltraPlus",
+            "iCE40UP"
+          ],
+          "directory": "ice40-ultraplus"
+        },
+        "iCE40 LP": {
+          "part": "ice40lp[0-9]",
+          "aliases": [
+            "iCE40 LP/HX"
+          ],
+          "directory": "ice40-lp"
+        },
+        "iCE40 HX": {
+          "part": "ice40hx[0-9]",
+          "aliases": [
+            "iCE40 LP/HX"
+          ],
+          "directory": "ice40-hx"
+        },
+        "ECP5U": {
+          "part": "lfe5u-?[0-9]",
+          "aliases": [
+            "LFE5U",
+            "ECP5"
+          ],
+          "directory": "ecp5u"
+        },
+        "ECP5UM": {
+          "part": "lfe5um(?!5g)-?[0-9]",
+          "aliases": [
+            "LFE5UM",
+            "ECP5"
+          ],
+          "directory": "ecp5um"
+        },
+        "ECP5UM5G": {
+          "part": "lfe5um5g-?[0-9]",
+          "aliases": [
+            "LFE5UM5G",
+            "ECP5-5G",
+            "ECP5"
+          ],
+          "directory": "ecp5um5g"
+        }
+      }
+    },
+    "microsemi": {
+      "aliases": [
+        "Microchip",
+        "Microchip FPGA",
+        "Actel",
+        "美高森美",
+        "微芯"
+      ],
+      "families": {
+        "PolarFire": {
+          "part": "mpf[0-9]",
+          "directory": "polarfire"
+        },
+        "PolarFire SoC": {
+          "part": "mpfs[0-9]",
+          "directory": "polarfire-soc"
+        },
+        "SmartFusion2": {
+          "part": "m2s[0-9]",
+          "aliases": [
+            "SmartFusion 2"
+          ],
+          "directory": "smartfusion2"
+        },
+        "IGLOO2": {
+          "part": "m2gl[0-9]",
+          "aliases": [
+            "IGLOO 2"
+          ],
+          "directory": "igloo2"
+        }
+      }
+    }
+  }
+}

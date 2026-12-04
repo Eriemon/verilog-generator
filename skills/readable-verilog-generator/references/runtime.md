@@ -14,4 +14,4 @@ python -B scripts/check_environment.py
 
 沙箱只允许写工程目录时，指定一个可持续使用的位置：`$env:READABLE_VERILOG_ENV = 'F:\path\to\verilog-env'`，或在配置和检查时传同一个 `--env-dir`。环境已在普通终端配置好时，沙箱只需读取它。
 
-标准发行包的离线 wheel 位于包根 assets/offline/windows-x64-cp311/wheelhouse/。在兼容的 Windows x64 CPython 3.11 上，安装器将 wheel 放入已安装总技能的 wheelhouse/，随后环境脚本自动使用它。普通包可传 `--wheelhouse <本地wheel目录>`；Icarus 从 PATH 或 `--icarus-prefix <发行目录>` 取得。离线材料不足时报告缺少的依赖和未执行的检查。保留已完成的独立编译或仿真结果，避免在 RTL 工程中复制套件源码或反复下载。
+Windows x64 完整套件自带 Icarus，CPython 3.11 的 wheel 位于 assets/offline/windows-x64-cp311/wheelhouse/。Windows 无本地 Icarus 时从固定上游下载并校验后安装。显式 `--icarus-prefix` 可选其他已安装的版本。安装失败仍给出用户要求的 Markdown 和未验证项。

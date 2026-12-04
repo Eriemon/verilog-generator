@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from runpy import run_path
 
-from install_suite import MEMBERS, TOTAL, package
+from install_suite import MEMBERS, TOTAL, WINDOWS_ICARUS, WINDOWS_WHEELS, package
 
 
 def upload_entry(stage, source, version, targets, rebase_links):
@@ -100,6 +100,13 @@ def build(root, destination):
         if upload.stat().st_size > 3_000_000 or archive.stat().st_size > 3_000_000:
             raise ValueError("WorkBuddy ZIP exceeds the 3 MB size budget")
         os.replace(archive, market_output)
+        companion = Path(tmp) / "workbuddy-offline-windows-x64-cp311.zip"
+        with ZipFile(companion, "w", ZIP_DEFLATED) as bundle:
+            for path in sorted((stage / WINDOWS_ICARUS).iterdir()):
+                bundle.write(path, path.name)
+            for wheel in sorted((stage / WINDOWS_WHEELS).glob("*.whl")):
+                bundle.write(wheel, "wheelhouse/" + wheel.name)
+        os.replace(companion, destination / companion.name)
         os.replace(upload, output)
     return output
 

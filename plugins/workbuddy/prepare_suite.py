@@ -5,6 +5,8 @@ import json
 import os
 import posixpath
 import re
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 
@@ -66,4 +68,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     default = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     parser.add_argument("--cache-dir", type=Path, default=default / "readable-verilog/workbuddy-upload")
-    print(prepare(Path(__file__).resolve().parents[1], parser.parse_args().cache_dir.resolve()))
+    parser.add_argument("--setup", action="store_true", help="check the private runtime and install missing tools")
+    parser.add_argument("--offline-bundle", type=Path, help="path to the optional Windows companion ZIP")
+    parser.add_argument("--blocked-markdown", type=Path, default=Path("output/verification-blocked.md"))
+    args = parser.parse_args()
+    skill = Path(__file__).resolve().parents[1]
+    owner = prepare(skill, args.cache_dir.resolve())
+    if args.setup:
+        command = [sys.executable, "-B", str(owner / "scripts/setup_environment.py")]
+        if subprocess.run([*command, "--check"], capture_output=True).returncode:
+            filename = "workbuddy-offline-windows-x64-cp311.zip"
+            companion = args.offline_bundle or next((base / filename for base in (Path.cwd(), skill, skill.parent)
+                                                      if (base / filename).is_file()), None)
+            if companion:
+                command.extend(["--offline-bundle", str(companion)])
+            command.extend(["--blocked-markdown", str(args.blocked_markdown.resolve())])
+            subprocess.run(command, stdout=sys.stderr, check=True)
+    print(owner)

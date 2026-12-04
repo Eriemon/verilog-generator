@@ -1,0 +1,42 @@
+{
+  "head": {
+    "text": "RAM16S4"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_we",
+      "wave": "010."
+    },
+    {
+      "name": "i_addr",
+      "wave": "====",
+      "data": [
+        "0",
+        "3",
+        "0",
+        "3"
+      ]
+    },
+    {
+      "name": "i_word",
+      "wave": "x=xx",
+      "data": [
+        "A"
+      ]
+    },
+    {
+      "name": "o_word",
+      "wave": "====",
+      "data": [
+        "0",
+        "A",
+        "0",
+        "A"
+      ]
+    }
+  ]
+}

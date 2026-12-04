@@ -8,3 +8,5 @@
 同一 TB 打印 TEST_FAIL 后用 $finish 正常退出，分别验证仅编译、无标记运行及显式标记三种模式的功能判定。
 
 `test_cli_summary_preserves_the_full_simulation_transcript` 使用真实 Icarus 运行各含 753 行轨迹的通过和失配 TB。它核对进程退出码、回显长度、失败标记、轨迹计数及两个独立日志中的完整行数。
+
+`test_compile_failure_appends_to_the_requested_markdown` 以故意无法编译的 Verilog 调用 verify，核对非零返回、用户已有回应被保留、原始文件名和待验证表进入指定 Markdown。

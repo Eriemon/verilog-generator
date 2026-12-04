@@ -78,6 +78,8 @@ def verification_summary(report, directory, fail_marker):
         json.dump(report, evidence, ensure_ascii=False)
     stages = report["stages"]
     result = {key: report[key] for key in ("passed", "functional_verdict", "self_check")}
+    if "blocked_markdown" in report:
+        result["blocked_markdown"] = report["blocked_markdown"]
     result.update(report_path=str(Path(evidence.name).resolve()), compile_exit=stages[0]["returncode"],
                   simulation_exit=stages[1]["returncode"] if len(stages) > 1 else None)
     stdout = stages[-1]["stdout"].splitlines()
@@ -98,6 +100,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     bus = sub.add_parser("bus", help="选择接口族、事务条件和边界验证参考")
     bus.add_argument("--protocol", action="append", default=[])
+    fpga = sub.add_parser("fpga", help="按厂商、器件系列或料号选择资源与文档")
+    for field in ("vendor", "family", "part", "resource"):
+        fpga.add_argument("--" + field, default="")
     pins = sub.add_parser("bus-ports", help="从生成的 RTL 或 stub 读取真实端口")
     pins.add_argument("--top", required=True)
     pins.add_argument("--instance")
@@ -140,6 +145,7 @@ def main(argv=None):
     sim.add_argument("--pass-marker", help="自检完成行的标记")
     sim.add_argument("--fail-marker", help="自检失败行的标记")
     sim.add_argument("--report-dir", type=Path, help="保存完整日志到此目录，仅回显验收摘要")
+    sim.add_argument("--blocked-markdown", type=Path, help="验证受阻时写入的 Markdown 路径")
     draft = sub.add_parser("init-spec", help="从参数化模板创建待讨论的规格")
     from .specs.specification import TARGET_KINDS
     draft.add_argument("--comment-language", default="Chinese", help="Chinese（默认）、English 或自定义语言")
@@ -153,6 +159,7 @@ def main(argv=None):
     model.add_argument("--model", type=Path, required=True)
     model.add_argument("--out-dir", type=Path, required=True)
     flow = sub.add_parser("dispatch", help="判定任务并调度新设计、已有 RTL 排错或优化")
+    flow.add_argument("--blocked-markdown", type=Path, help="完整任务仿真受阻时的 Markdown 路径")
     flow.add_argument("--work-dir", type=Path, required=True)
     flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
     flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
@@ -181,6 +188,8 @@ def main(argv=None):
     flow.add_argument("--fail-marker")
     for name in ("write-spec", "run-workflow"):
         workflow = sub.add_parser(name)
+        if name == "run-workflow":
+            workflow.add_argument("--blocked-markdown", type=Path, help="仿真受阻回应路径")
         workflow.add_argument("--spec", type=Path, required=True)
         workflow.add_argument("--out-dir", type=Path, required=True)
         workflow.add_argument("--source", type=Path, action="append", required=name == "run-workflow", default=[])
@@ -236,6 +245,10 @@ def main(argv=None):
             report = dispatch(args.work_dir, args.confirm, args.reopen, args.source, args.testbench,
                               args.top, args.include, args.keep_layout, args.pass_marker, args.fail_marker, args.protocol, args.design_only,
                               args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session)
+            if "simulation" in report and not report["simulation"]["passed"]:
+                from .blocked_report import record_simulation_blocker
+                record_simulation_blocker(report, report["simulation"], args.blocked_markdown or
+                                          args.work_dir / "output/verification-blocked.md")
             if not args.full_report and report["status"] != "organize_workspace":
                 root = args.work_dir.resolve()
                 folder = root / (".readable-verilog" if (root / "spec.json").is_file() or
@@ -246,6 +259,9 @@ def main(argv=None):
         if args.command == "bus":
             from .interfaces.catalog import profiles
             report = profiles(args.protocol)
+        elif args.command == "fpga":
+            from .devices.catalog import lookup
+            report = lookup(args.vendor, args.family, args.part, args.resource)
         elif args.command == "bus-ports":
             from .interfaces.ports import inspect_ports
             report = inspect_ports(args.files, args.top, args.instance, args.include, args.veo)
@@ -263,18 +279,30 @@ def main(argv=None):
             report = create_draft(args.module, args.out, args.target, args.comment_language, args.simulator, args.synthesis_tool)
         elif args.command == "run-model":
             from .models.golden import run_model
-            from .dispatch import save
+            from .dispatch import require_model_approval, save
+            approved = require_model_approval(args.spec)
             report = run_model(args.spec, args.model)
             if report["passed"]:
+                if report["spec_sha256"] != approved or require_model_approval(args.spec) != approved:
+                    raise ValueError("模型运行期间确认版本已变更，取消保存 golden")
                 args.out_dir.mkdir(parents=True, exist_ok=False)
                 save(args.out_dir / "golden.json", report)
                 if not args.full_report:
                     report = compact_report(report, args.out_dir / "golden.json")
         elif args.command in {"write-spec", "run-workflow"}:
             from .workflows.full import deliver
+            if args.command == "run-workflow":
+                from .dispatch import require_model_approval
+                require_model_approval(args.spec)
             renames = []
             if getattr(args, "fix_parameter_names", False):
                 from .specs.parameter_names import normalize_draft
+                from .dispatch import approval_folder
+                folder = approval_folder(args.spec)
+                state = folder / "state.json"
+                if (folder / "approved-model-cases.json").exists() or (state.is_file() and
+                        json.loads(state.read_bytes()).get("confirmed")):
+                    raise ValueError("该工程已有获准示例；请提出修改并重新送审，禁用自动草稿改名")
                 if args.source or args.out_dir.exists():
                     raise ValueError("--fix-parameter-names 仅用于新草稿，请选择新输出目录并省略已有 RTL 源清单")
                 renames = normalize_draft(args.spec)
@@ -282,6 +310,10 @@ def main(argv=None):
                              getattr(args, "top", None), getattr(args, "expected", None), args.include)
             if renames:
                 report["parameter_renames"] = renames
+            if args.command == "run-workflow" and "simulation" in report:
+                from .blocked_report import record_simulation_blocker
+                record_simulation_blocker(report, report["simulation"],
+                                          args.blocked_markdown or Path("output/verification-blocked.md"))
             if args.command == "run-workflow" and not args.full_report:
                 report = compact_report(report, args.out_dir / "report.json")
         elif args.command == "comment-check":
@@ -300,11 +332,19 @@ def main(argv=None):
                 raise ValueError("timeout 必须大于零")
             report = verify(args.files, args.top, args.include, args.run, args.timeout,
                             args.pass_marker, args.fail_marker)
+            from .blocked_report import record_simulation_blocker
+            record_simulation_blocker(report, report, args.blocked_markdown or Path("output/verification-blocked.md"))
             if args.report_dir is not None:
                 report = verification_summary(report, args.report_dir, args.fail_marker)
         print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.command == "init-spec" else 2))
         return 0 if report["passed"] else 1
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError, SyntaxError, subprocess.SubprocessError) as error:
+        if args.command == "verify" or (args.command in {"dispatch", "run-workflow"} and
+                (isinstance(error, (subprocess.SubprocessError, ImportError, FileNotFoundError)) or "Icarus" in str(error))):
+            from .blocked_report import write_blocked
+            dest = args.blocked_markdown or Path(getattr(args, "work_dir", "."), "output/verification-blocked.md")
+            path = write_blocked(dest, [sys.executable, "-m", "verilog_generator", *(sys.argv[1:] if argv is None else argv)], error)
+            print(f"> ERR: [Verification] {path}", file=sys.stderr)
         print(f"> ERR: [Verilog] {error}", file=sys.stderr)
         return 2
 

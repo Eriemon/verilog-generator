@@ -14,6 +14,9 @@ from tools.install_suite import MEMBERS, TOTAL, main, package
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@unittest.skipUnless("workbuddy" in json.loads((ROOT / "skills/readable-verilog-generator/scripts/"
+                                               "verilog_generator/resources/platforms.json").read_bytes()),
+                     "WorkBuddy support ended with v3.3.x")
 class WorkBuddyBundle(unittest.TestCase):
     def test_local_marketplace_is_self_contained(self):
         with tempfile.TemporaryDirectory() as tmp:

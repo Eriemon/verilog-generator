@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "GTP_PPLL"
+  },
+  "signal": [
+    {
+      "name": "i_ref_clk",
+      "wave": "1.0.1.0."
+    },
+    {
+      "name": "o_clk",
+      "wave": "10101010"
+    },
+    {
+      "name": "o_locked",
+      "wave": "1......."
+    }
+  ]
+}

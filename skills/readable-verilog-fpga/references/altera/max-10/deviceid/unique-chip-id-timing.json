@@ -1,0 +1,22 @@
+{
+  "head": {
+    "text": "unique-chip-id"
+  },
+  "signal": [
+    {
+      "name": "i_reset",
+      "wave": "10.."
+    },
+    {
+      "name": "o_valid",
+      "wave": "0.1."
+    },
+    {
+      "name": "o_id",
+      "wave": "x.=.",
+      "data": [
+        "ID64"
+      ]
+    }
+  ]
+}

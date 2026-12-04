@@ -1,0 +1,37 @@
+{
+  "head": {
+    "text": "MIG_APP"
+  },
+  "signal": [
+    {
+      "name": "ui_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "app_wdf_wren",
+      "wave": "1.0."
+    },
+    {
+      "name": "app_wdf_rdy",
+      "wave": "010."
+    },
+    {
+      "name": "app_en",
+      "wave": "0.1."
+    },
+    {
+      "name": "app_rdy",
+      "wave": "1.01"
+    }
+  ]
+}

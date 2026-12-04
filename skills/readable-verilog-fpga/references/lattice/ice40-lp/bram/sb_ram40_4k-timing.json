@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "SB_RAM40_4K"
+  },
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "写0",
+        "写1",
+        "读1",
+        "读0"
+      ]
+    },
+    {
+      "name": "waddr",
+      "wave": "0101"
+    },
+    {
+      "name": "raddr",
+      "wave": "1010"
+    },
+    {
+      "name": "q",
+      "wave": "x.01"
+    }
+  ]
+}

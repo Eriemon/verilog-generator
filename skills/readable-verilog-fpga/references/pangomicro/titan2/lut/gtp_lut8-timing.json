@@ -1,0 +1,20 @@
+{
+  "head": {
+    "text": "GTP_LUT8"
+  },
+  "signal": [
+    {
+      "name": "i_key",
+      "wave": "===",
+      "data": [
+        "0",
+        "255",
+        "254"
+      ]
+    },
+    {
+      "name": "o_hit",
+      "wave": "010"
+    }
+  ]
+}

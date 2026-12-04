@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "HSSTLP"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "①",
+        "②",
+        "③",
+        "④"
+      ]
+    },
+    {
+      "name": "pll_ready_mgmt",
+      "wave": "1..."
+    },
+    {
+      "name": "rx_ready_mgmt",
+      "wave": "01.."
+    },
+    {
+      "name": "pcs_synced_mgmt",
+      "wave": "0.10"
+    },
+    {
+      "name": "rx_usable",
+      "wave": "0.10"
+    }
+  ]
+}

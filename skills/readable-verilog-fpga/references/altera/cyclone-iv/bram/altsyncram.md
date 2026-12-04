@@ -1,0 +1,70 @@
+# altsyncram：配置单口同步存储器
+
+**适用目标**　altera / Cyclone IV / bram。M9K 支持 RAM、ROM、移位寄存器和 FIFO；配置双口时确认宽度与混合读写。
+
+Quartus 的参数化存储宏。以 Cyclone V、256×16、A 口单时钟为例。M10K 是映射目标；换 MAX 10 核对 M9K，换 Agilex 7 时以目标版 IP Catalog 的 RAM 包装为准。
+
+## 用途
+
+通过 Quartus 参数化存储器明确深度、字宽和读输出寄存方式。适合需要稳定同步读时序、且要让软件或测试平台按同一地址表访问的设计。
+
+## 端口与参数
+
+| formal 或参数 | 类型 | 用法 |
+|---|---|---|
+| operation_mode | SINGLE_PORT | 只使用 A 口 |
+| width_a、widthad_a、numwords_a | 16、8、256 | address_a 是字地址，8 位选 256 个字 |
+| clock0、clocken0 | 入，各 1 位 | 本例上升沿使能 |
+| address_a、data_a、wren_a | 入 8、16、1 | 写沿锁存地址和数据 |
+| q_a、outdata_reg_a | 出 16、UNREGISTERED | 省去额外输出寄存级，访问仍使用同步地址 |
+| byteena_a | 本例 1 位 | 整字写置 1；有 byte-enable 需求时相应配置 width_byteena_a |
+
+## 接线与时序
+
+业务接口按“有效访问沿后检查”定义时序。对同址读写有特定旧值或新值要求时，选择目标器件支持的 read_during_write_mode_port_a，或在外层显式旁路。
+
+```verilog
+module altsyncram_example(
+    input wire i_clk,
+    input wire [7:0] i_addr,
+    input wire [15:0] i_data,
+    input wire i_we,
+    output wire [15:0] o_q
+);
+
+    // 16 位整字写；示例不依赖写入沿的 q_a。
+    altsyncram #(
+        .operation_mode("SINGLE_PORT"),        // 参数，选择单端口 RAM，仅使用 A 口。
+        .width_a(16),                          // 参数，每个逻辑字宽 16 位。
+        .widthad_a(8),                         // 参数，8 位字地址，覆盖 256 个位置。
+        .numwords_a(256),                      // 参数，本配置分配 256 个字。
+        .outdata_reg_a("UNREGISTERED"),        // 参数，不增加输出寄存级，同步地址路径仍有效。
+        .intended_device_family("Cyclone IV")  // 参数，按工程所选系列生成和映射 RAM。
+    )u_words(
+        .clock0(i_clk),                        // 1 位，A 口访问时钟，上升沿采样。
+        .clocken0(1'b1),                       // 1 位，时钟使能恒高。
+        .address_a(i_addr),                    // 8 位，8 位字地址，不含字节偏移。
+        .data_a(i_data),                       // 16 位，16 位待写数据。
+        .wren_a(i_we),                         // 1 位，上升沿为高时执行写入。
+        .rden_a(1'b1),                         // 1 位，保持读使能，独立读周期检查结果。
+        .byteena_a(1'b1),                      // 1 位，单个整字 lane 恒使能。
+        .q_a(o_q)                              // 16 位，16 位同步读结果。
+    );
+endmodule
+```
+
+## 输入与预期
+
+![本例时序](altsyncram-timing.svg)
+
+[WaveDrom 源文件](altsyncram-timing.json)
+
+两次写入不同字，再在有效读沿后取样；写期间的输出省略。
+
+用两个写沿将地址 0x03、0x04 写为 0x1234、0xABCD。随后两读沿按地址 04、03 取值，应依次得到 ABCD、1234。单独检查 Fitter 报告确实使用片内存储；分布式 RAM 和块 RAM 的同址行为可能不同。
+
+[Cyclone V 嵌入存储功能](https://docs.altera.com/r/docs/683375/current/cyclone-v-device-handbook-volume-1-device-interfaces-and-integration/embedded-memory-features) · [Quartus 仿真库](https://docs.altera.com/r/docs/683080/23.1/intel-quartus-prime-standard-edition-user-guide-third-party-simulation/the-intel-quartus-prime-simulation-library)
+
+### 本系列依据
+
+- [Cyclone IV Device Handbook](https://docs.altera.com/api/khub/documents/3srzmTgxxMHVsaxzQUGqXg/content)

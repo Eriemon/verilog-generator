@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "EXTREFB"
+  },
+  "signal": [
+    {
+      "name": "i_ref_p",
+      "wave": "1010"
+    },
+    {
+      "name": "i_ref_n",
+      "wave": "0101"
+    },
+    {
+      "name": "o_dcu_ref",
+      "wave": "1010"
+    }
+  ]
+}

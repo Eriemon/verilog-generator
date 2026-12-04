@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "GTP_MUX2LUT8"
+  },
+  "signal": [
+    {
+      "name": "i_low",
+      "wave": "0..."
+    },
+    {
+      "name": "i_high",
+      "wave": "1..."
+    },
+    {
+      "name": "i_sel",
+      "wave": "0101"
+    },
+    {
+      "name": "o_value",
+      "wave": "0101"
+    }
+  ]
+}

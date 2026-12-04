@@ -1,0 +1,51 @@
+{
+  "head": {
+    "text": "GTP_DRM18K_E1"
+  },
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p..."
+    },
+    {
+      "name": "en_a",
+      "wave": "1.0."
+    },
+    {
+      "name": "en_b",
+      "wave": "0.1."
+    },
+    {
+      "name": "a_addr",
+      "wave": "==x.",
+      "data": [
+        "0",
+        "1"
+      ]
+    },
+    {
+      "name": "din",
+      "wave": "==x.",
+      "data": [
+        "12345",
+        "2AAAA"
+      ]
+    },
+    {
+      "name": "b_addr",
+      "wave": "x.==",
+      "data": [
+        "1",
+        "0"
+      ]
+    },
+    {
+      "name": "q",
+      "wave": "x.==",
+      "data": [
+        "2AAAA",
+        "12345"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # 总技能调度实现
 
+assign_skills 在已有 FPGA 目标信息的协作阶段解析型号；fpga_reference 指向厂商下的系列 README 或给出候选。资源正文存放在该系列的分类文件夹。纯仿真、ASIC 及正式送审动作沿用各自路径。
+
 `await_confirmation` 表示本版规格已通过校验并生成正文。此时 assign_skills 只分派正文展示，dispatch 跳过本阶段用不到的协议目录查询。起草及返修继续使用适用的总线、模型和过程块协作技能。
 
 若待答的新工程出现根目录 spec.json 或 model.py，dispatch 提示将文件放回登记的标准位置，避免误切换至旧版工程的独立状态目录。
@@ -71,3 +73,5 @@ task.json 的 inputs 记录最近一次显式调用的有序源码、TB、顶层
 `assign_skills` 在生成或编辑 RTL、verify 撰写 Verilog 测试台时直接加入 compact。此分派只取决于当前撰写动作，源码尚未生成时同样成立。
 
 assign_skills 统一生成当前主责与协作行，包括相对 entry 路径，协作项带 when、task 和 handoff_to。无可读接口的初稿跳过模型协作；到展示规格前再核对场景。规格、模型、生成、编辑、排版、验证、故障定位和手册阶段带有 FSM 与 always 条件协作行。仅在当前设计涉及相应结构时执行，交回当前主责。已选协议和 FPGA 平台按阶段添加专项分工。自动静态 review 在 format 写回后运行。
+
+`approve_revision` 通过 默认选否的本机用户窗口（Windows 原生或 Tk）绑定当前摘要，缺少真实交互即停止。`acceptance_examples` 保存原始 model_cases、输入默认值及模块自己的示例；修改后在该 revision 的审阅目录提供 model-cases.diff。批准后才替换 approved-model-cases.json，拒绝保留旧快照。`require_model_approval` 为独立模型和工作流 CLI 检查已确认摘要及批准来源。旧 CLI 仅保存摘要的记录重新送审。等待用户期间再次校验规格和 Markdown，防止批准过期版本。

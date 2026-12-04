@@ -1,0 +1,16 @@
+# gowin 器件系列
+
+- [GW1N](gw1n/README.md)
+- [GW2A](gw2a/README.md)
+- [GW5A](gw5a/README.md)
+- [GW1NR](gw1nr/README.md)
+- [GW1NS](gw1ns/README.md)
+- [GW1NSR](gw1nsr/README.md)
+- [GW1NZ](gw1nz/README.md)
+- [GW2AR](gw2ar/README.md)
+- [GW2ANR](gw2anr/README.md)
+- [GW5AR](gw5ar/README.md)
+- [GW5ART](gw5art/README.md)
+- [GW5AT](gw5at/README.md)
+- [GW5AS](gw5as/README.md)
+- [GW5AST](gw5ast/README.md)

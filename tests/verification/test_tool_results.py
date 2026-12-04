@@ -11,6 +11,23 @@ from verilog_generator.verification.simulate import verify
 
 @unittest.skipUnless((Path(sys.prefix) / "tools/iverilog").is_dir(), "需要套件虚拟环境的 Icarus Verilog")
 class ToolResults(unittest.TestCase):
+    def test_compile_failure_appends_to_the_requested_markdown(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            tb = root / "bad.v"
+            tb.write_text("module bad; assign = ; endmodule")
+            response = root / "response.md"
+            response.write_text("# Existing diff\n", encoding="utf8")
+            proc = subprocess.run([sys.executable, "-m", "verilog_generator", "verify", str(tb),
+                                   "--top", "bad", "--blocked-markdown", str(response), "--report-dir", work],
+                                  cwd=work, capture_output=True, timeout=30)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(Path(json.loads(proc.stdout)["blocked_markdown"]), response)
+            body = response.read_text(encoding="utf8")
+            self.assertTrue(body.startswith("# Existing diff"))
+            self.assertIn("bad.v", body)
+            self.assertIn("失配拍号", body)
+            self.assertIn("待验证", body)
     def test_marker_cannot_hide_malformed_four_state_trace(self):
         with tempfile.TemporaryDirectory() as work:
             tb = Path(work, "tb.v")

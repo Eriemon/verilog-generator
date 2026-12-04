@@ -1,0 +1,40 @@
+{
+  "head": {
+    "text": "XPM_CDC_HANDSHAKE"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "发起",
+        "目的请求",
+        "目的确认",
+        "源确认"
+      ]
+    },
+    {
+      "name": "send_level",
+      "wave": "1..."
+    },
+    {
+      "name": "held_word",
+      "wave": "=...",
+      "data": [
+        "5A"
+      ]
+    },
+    {
+      "name": "req",
+      "wave": "01.."
+    },
+    {
+      "name": "ack",
+      "wave": "0.1."
+    },
+    {
+      "name": "received",
+      "wave": "0..1"
+    }
+  ]
+}

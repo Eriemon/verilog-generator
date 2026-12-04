@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "IBUFDS_GTE2"
+  },
+  "signal": [
+    {
+      "name": "i_ref_p",
+      "wave": "1010"
+    },
+    {
+      "name": "i_ref_n",
+      "wave": "0101"
+    },
+    {
+      "name": "o_gt_ref",
+      "wave": "1010"
+    }
+  ]
+}

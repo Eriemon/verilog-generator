@@ -189,7 +189,7 @@ endmodule"""
         self.assertEqual(source.partition("module axis_packet_meter")[0],
                          formatted.partition("module axis_packet_meter")[0])
         self.assertIn("module axis_packet_meter\n(", formatted)
-        self.assertIn("input [3:0]i_axis_tkeep", formatted)
+        self.assertIn("input [3:0] i_axis_tkeep", formatted)
         self.assertIn("always@(posedge i_axis_aclk or negedge i_axis_arstn)begin", formatted)
         self.assertIn("end else begin", formatted)
         self.assertIn("case(i_clear)", formatted)

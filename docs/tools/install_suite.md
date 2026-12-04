@@ -1,5 +1,7 @@
 # 套件打包与安装
 
+v3.4.0 的交互菜单和显式平台检查共用 platforms.json，支持 Codex、Claude、Gemini 和 DeepSeek；默认安装包只附带 DSH 插件说明。
+
 `main` 对三个安装入口统一使用英文显示平台选择、安装结果和环境提示。首次安装询问是否创建共享环境，已存在但校验失败时询问是否修复。报错保留实际文件路径和依赖名称，便于直接找到失败位置；`--json` 仍输出原有结构。
 
 bus 成员携带目录脚本、十份族索引、索引所列的协议/变体独立设计页，以及 UART、Video、BT.656 与 ADC 的 WaveJSON 和 SVG。打包时从各族索引核对所指页面是否随技能分发；Python wheel 也包含相同的资料层次。
@@ -38,4 +40,6 @@ FPGA 子技能携带器件族入口和三个资源参考页。打包时核对四
 
 main 根目录的 RELEASE_RECEIPT.json 含 scope=source。发布维护时运行 python tools/install_suite.py --write-source-receipt 更新；payload_files 与独立打包共用安装文件清单。源码收据按 LF 规范化指定文本文件后比对 SHA-256，二进制仍逐字节校验。额外开发文件不进入目标，新增或缺失的技能文件会使清单比对失败。独立 ZIP 使用原来的完整逐字节收据。
 
-workbuddy 是第五个平台，默认用户根 ~/.workbuddy；WorkBuddy Code CLI 可显式指定 .codebuddy 为平台根。`payload_files` 从默认套件的公开清单中排除本地市场及插件清单，`files_below` 跳过各层 `.codebuddy-plugin/`；打包和源码回执使用同一范围。
+`payload_files` 从默认套件的公开清单中排除本地市场及插件清单，`files_below` 跳过各层 `.codebuddy-plugin/`；打包和源码回执使用同一范围。
+
+`payload_files` 将 assets/offline/windows-x64-icarus 下的二进制归档、对应源码、构建脚本和许可证纳入发行回执。Windows x64 的 `install` 按同一受校验清单部署到总技能 offline/，交给 setup_environment.py 创建实际运行环境。

@@ -19,6 +19,7 @@ check_document_export = checks["check_document_export"]
 RECEIPT = "RELEASE_RECEIPT.json"
 INSTALL_RECORD = checks["INSTALL_RECORD"]
 WINDOWS_WHEELS = Path("assets/offline/windows-x64-cp311/wheelhouse")
+WINDOWS_ICARUS = Path("assets/offline/windows-x64-icarus")
 
 
 def digest(path):
@@ -50,6 +51,7 @@ def members(source):
 
 def payload_files(source, groups):
     payload = {p for group in groups.values() for p in group.values()}
+    payload.update(files_below(source / WINDOWS_ICARUS))
     for directory in ("assets/readme", "assets/examples/readme"):
         payload.update(files_below(source / directory))
     public = ("README.md", "README-EN.md", "LICENSE", "VERSION", "CITATION.cff", "CONTRIBUTING.md",
@@ -57,7 +59,7 @@ def payload_files(source, groups):
               "installer.manifest.env", "tools/install_suite.py", "tools/setup_environment.py",
               "requirements.txt", "assets/readme-workflow.png",
               "docs/tools/install_suite.md", "docs/tools/setup_environment.md",
-              "docs/plugins/deepseek-harness/index.md", "docs/plugins/workbuddy.md")
+              "docs/plugins/deepseek-harness/index.md")
     payload.update(source / name for name in public)
     return payload
 
@@ -127,6 +129,9 @@ def install(source, target, dry_run, replace):
         actual = {p.relative_to(source).as_posix(): digest(p) for p in files_below(source) if p != source / RECEIPT}
     if actual != expected or receipt["skill"] != TOTAL or receipt["version"] != (source / "VERSION").read_text().strip():
         raise ValueError("Suite files do not match the release manifest.")
+    if sysconfig.get_platform() == "win-amd64":
+        for file in files_below(source / WINDOWS_ICARUS):
+            groups[TOTAL][Path("offline") / file.relative_to(source / WINDOWS_ICARUS)] = file
     if (sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11)
             and sysconfig.get_platform() == "win-amd64"):
         for wheel in (source / WINDOWS_WHEELS).glob("*.whl"):

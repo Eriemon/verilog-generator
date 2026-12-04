@@ -1,0 +1,51 @@
+# LUT6_2 · 共享输入的双输出 LUT
+
+**适用目标**　xilinx / Kintex UltraScale。O5 总是索引 INIT 的低 32 位；O6 用 I5 选择高或低半区。要同时得到两个独立的五输入函数，可以将 I5 接 1，再分别编程两半。
+
+## 用途
+
+用一份 LUT 同时实现两个共享输入的组合函数。适合半加器这类要从同一组输入得到两个结果的电路，选型时需检查两个函数能否共用输入和 INIT 的低半表。
+
+## 参数与连接
+
+本例用一只 LUT 同时输出 a XOR b 与 a AND b。
+
+```verilog
+module lut6_2_example(
+    input wire a,
+    input wire b,
+    output wire sum_bit,
+    output wire carry_bit
+);
+
+    // 本例用一只 LUT 同时输出 a XOR b 与 a AND b。
+    LUT6_2 #(
+        .INIT(64'h8888_8888_6666_6666)   // 参数，下半区为异或，上半区为与；每四位重复一组二输入真值表。
+    )u_core(
+        .I0(a),          // 1 位，真值表地址的最低位。
+        .I1(b),          // 1 位，真值表地址权重 2。
+        .I2(1'b0),       // 1 位，本例只用两个变量；此地址位固定为零。
+        .I3(1'b0),       // 1 位，本例只用两个变量；此地址位固定为零。
+        .I4(1'b0),       // 1 位，本例只用两个变量；此地址位固定为零。
+        .I5(1'b1),       // 1 位，O6 固定选择上半区；O5 不受这一位影响。
+        .O5(sum_bit),    // 1 位，低半区组合输出 a XOR b。
+        .O6(carry_bit)   // 1 位，上半区组合输出 a AND b。
+    );
+endmodule
+```
+
+## 采样与边界
+
+组合查表没有时钟或复位。输入稳定后读取输出；若接在流水边界，另外寄存结果。多位地址同时改变时不能承诺无毛刺。
+
+## 输入与预期
+
+![本例时序](lut6_2-timing.svg)
+
+[WaveDrom 源文件](lut6_2-timing.json)
+
+组合结果在输入稳定后采样；多位加法的进位输入固定为零。
+
+输入 ab 为 00、01、10、11 时，(sum_bit,carry_bit) 依次为 00、10、10、01。若误将 I5 接 0，两路都读下半区。
+
+[AMD 双输出 LUT 真值表关系](https://docs.amd.com/r/en-US/ug574-ultrascale-clb/LUT-Primitives)

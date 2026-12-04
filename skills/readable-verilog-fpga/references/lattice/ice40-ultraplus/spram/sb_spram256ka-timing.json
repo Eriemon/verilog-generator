@@ -1,0 +1,41 @@
+{
+  "head": {
+    "text": "SB_SPRAM256KA"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_write",
+      "wave": "1010"
+    },
+    {
+      "name": "i_mask",
+      "wave": "====",
+      "data": [
+        "F",
+        "0",
+        "2",
+        "0"
+      ]
+    },
+    {
+      "name": "i_word",
+      "wave": "=x=x",
+      "data": [
+        "1234",
+        "00A0"
+      ]
+    },
+    {
+      "name": "o_word",
+      "wave": "x=x=",
+      "data": [
+        "1234",
+        "12A4"
+      ]
+    }
+  ]
+}

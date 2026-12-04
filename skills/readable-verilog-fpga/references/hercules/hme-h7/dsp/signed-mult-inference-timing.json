@@ -1,0 +1,41 @@
+{
+  "head": {
+    "text": "signed-mult-inference"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p.."
+    },
+    {
+      "name": "i_en",
+      "wave": "101"
+    },
+    {
+      "name": "i_a",
+      "wave": "===",
+      "data": [
+        "-3",
+        "5",
+        "-512"
+      ]
+    },
+    {
+      "name": "i_b",
+      "wave": "===",
+      "data": [
+        "7",
+        "4",
+        "-512"
+      ]
+    },
+    {
+      "name": "o_product",
+      "wave": "=.=",
+      "data": [
+        "-21",
+        "262144"
+      ]
+    }
+  ]
+}

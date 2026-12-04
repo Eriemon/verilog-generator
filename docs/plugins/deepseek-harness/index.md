@@ -13,10 +13,10 @@
 本包适配 DSH 0.2.2-rc.5。使用 profile 中的 skill 和 tools 服务。插件注册 套件清单中的 readable-verilog 技能，以及只读工具 `verilog_runtime`。在包含插件归档的目录执行：
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.4.0.tgz
 ```
 
-使用 npx 启动 Harness 时，对应命令为 `npx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz`。TUI 用户将 profile 改为 tui。重新启动该 profile 后，调用 `/readable-verilog-generator`。发行包自带技能文件及 Windows CPython 3.11 离线 wheel；DSH 的 profile 及 peer 依赖由 Harness/pnpm 管理，首次准备 profile 可能需要网络。
+使用 npx 启动 Harness 时，对应命令为 `npx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile web add ./dsh-readable-verilog-3.4.0.tgz`。TUI 用户将 profile 改为 tui。重新启动该 profile 后，调用 `/readable-verilog-generator`。发行包自带技能文件及 Windows CPython 3.11 离线 wheel；DSH 的 profile 及 peer 依赖由 Harness/pnpm 管理，首次准备 profile 可能需要网络。
 
 `verilog_runtime` 按当前 agent 和 workspace 查找实际生效的技能。工具对 python_candidate 调用 stat；普通文件为 present，返回带 --brief 和 --task-type 占位符的 first_dispatch。宿主先按用户目标填入 design、debug 或 optimize，已有工程追加源清单。missing、not_file 或 inaccessible 时 first_dispatch 为 null。以 workspace 为工作目录，执行 runtime_lookup 检查依赖并取得实际解释器（也可发现旧缓存环境）；缺环境时用 setup 配置，权限问题按所报路径处理。present 只表示文件存在。所有命令沿用会话正常审批。
 
@@ -29,3 +29,5 @@ dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
 实现位置为 plugins/deepseek-harness/index.js。apply 复用官方文件系统 provider，以 npm 包中的 skills/ 为 bundled 根，关闭该只读根的文件监听。原生工具按当前 scope 查询生效技能的信息，不启动进程、不初始化环境、不读取用户项目源码。
 
 DSH 的 profile、bundle patch 和 tarball 安装约定见[官方插件发布文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)。
+
+规格确认卡在正文上方显示本版 question。若已有获准示例发生变化，question 包含原版与草稿的 model-cases.diff 路径；会话回执仍绑定当前 revision。

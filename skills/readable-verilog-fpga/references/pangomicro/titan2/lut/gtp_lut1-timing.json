@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_LUT1"
+  },
+  "signal": [
+    {
+      "name": "i_key",
+      "wave": "010"
+    },
+    {
+      "name": "o_hit",
+      "wave": "010"
+    }
+  ]
+}

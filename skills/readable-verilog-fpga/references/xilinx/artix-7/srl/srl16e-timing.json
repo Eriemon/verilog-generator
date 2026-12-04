@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "SRL16E"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_enable",
+      "wave": "1.0."
+    },
+    {
+      "name": "i_data",
+      "wave": "10.."
+    },
+    {
+      "name": "o_sample",
+      "wave": "01.."
+    }
+  ]
+}

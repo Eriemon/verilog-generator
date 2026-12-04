@@ -1,0 +1,56 @@
+# 外部 DDR 接口：把 byte lane 接到控制器并验证首笔读写
+
+**适用目标**　lattice / iCE40 LP / ddr。`SB_IO` 双沿模式可服务源同步 I/O。外部 DDR SDRAM 需另有该 part 的控制器和时序依据。 下例为接口设计或推断接法，是否能映射取决于该料号和配置。
+
+这里的端口名是应用包装的角色名。对只有器件资源表的型号，先用目标工具为确定的颗粒、位宽和速率生成 controller/PHY，再把每一个角色绑定到真实 formal。器件只支持普通双沿 I/O 时，不能据此假定它能驱动 DDR SDRAM。
+
+## 用途
+
+把业务逻辑接到已配置的外部内存控制器。示例分别判定请求接受与读数据返回，用于校准完成后的首笔访问以及用户口握手检查。
+
+## 端口与参数
+
+| 角色 | 方向/宽度 | 连接或采样 |
+|---|---|---|
+| DQ、DQS_P/N | 双向 | 本例 x16、两个 x8 byte lane；每组 DQ[7:0] 配自己的一对 DQS |
+| DM/DBI | 器件与模式决定 | 检查 byte mask 极性和 DBI 模式；布线和用户字节 lane 的对应关系一致 |
+| CK_P/N、命令/地址 | 到颗粒 | 按生成引脚约束连接，核对 bank 电压、差分端接与板级拓扑 |
+| user_clk、user_reset、cal_ok | 来自 IP | 应用在用户时钟域启动，训练完成前禁止新请求 |
+| req_valid、req_ready、rd_valid | 包装侧各 1 位 | 地址/写载荷按所选用户协议握手，读返回可能在多个周期后独立到达 |
+
+## 接线与时序
+
+先建立 byte 地址到用户地址的换算。举例：包装若以 16 字节对齐的线性 beat 为单位，byte 地址 0x100 与 0x110 映射到相邻的 beat；若 IP 接受字节地址则保持原值。不要将这个例子的右移量用于按列地址编址的原语。校准失败要保持请求关闭并保存失败状态。
+
+```verilog
+module ddr_interface_example(
+    input wire user_enabled,
+    input wire req_valid,
+    input wire req_ready,
+    input wire rd_valid,
+    output wire req_fire,
+    output wire capture_read
+);
+
+    // 单请求包装示意。用户接口协议分离命令/数据时，分别记各自的接受事件。
+    assign req_fire = user_enabled && req_valid && req_ready;
+    assign capture_read = user_enabled && rd_valid;
+endmodule
+```
+
+## 输入与预期
+
+![本例时序](ddr-interface-timing.svg)
+
+[WaveDrom 源文件](ddr-interface-timing.json)
+
+用户接口可用时，读返回与请求握手分别判断。
+
+在两个不相邻且合法的地址写不同的完整突发，等待所选控制器规定的读写顺序条件后读回。再仅开放一个 byte lane 写 0xA5，其他字节应保持原值。测连续突发时在写、读通道分别插入停顿；请求数与有效返回数应按实际接受事件匹配。板上还需记录训练状态、冷启动与温压边界。
+
+[MIG 用户接口](https://docs.amd.com/r/en-US/mig/User-Interface) · [PG2L/PG2T 不同封装 DQ 分组](https://www.pangomicro.com/en/uploads/17503246_1729499157.pdf#page=23)
+
+### 本系列依据
+
+- [iCE40 技术库](https://www.latticesemi.com/-/media/LatticeSemi/Documents/TechnicalBriefs/FPGA-TN-02026-3-2-iCE40-Technology-Library.ashx?document_id=52206)
+- [GitHub · Yosys iCE40 原语声明](https://github.com/YosysHQ/yosys/blob/main/techlibs/ice40/cells_sim.v)

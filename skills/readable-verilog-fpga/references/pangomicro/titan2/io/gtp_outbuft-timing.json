@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "GTP_OUTBUFT"
+  },
+  "signal": [
+    {
+      "name": "i_tx",
+      "wave": "0101"
+    },
+    {
+      "name": "i_release",
+      "wave": "0.1."
+    },
+    {
+      "name": "o_pad",
+      "wave": "01z."
+    }
+  ]
+}

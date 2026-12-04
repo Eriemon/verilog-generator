@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_INBUF"
+  },
+  "signal": [
+    {
+      "name": "i_pad",
+      "wave": "0101"
+    },
+    {
+      "name": "o_rx",
+      "wave": "0101"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "head": {
+    "text": "GTP_LUT6CARRY"
+  },
+  "signal": [
+    {
+      "name": "i_a",
+      "wave": "01.."
+    },
+    {
+      "name": "i_b",
+      "wave": "0.1."
+    },
+    {
+      "name": "i_cin",
+      "wave": "0..1"
+    },
+    {
+      "name": "o_sum",
+      "wave": "0101"
+    },
+    {
+      "name": "o_carry",
+      "wave": "0.1."
+    }
+  ]
+}

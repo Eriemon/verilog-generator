@@ -1,0 +1,37 @@
+{
+  "head": {
+    "text": "PF_DDR4"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "ctrl_ready_user",
+      "wave": "1..."
+    },
+    {
+      "name": "restart_pending",
+      "wave": "10.."
+    },
+    {
+      "name": "port_ready",
+      "wave": "0.1."
+    },
+    {
+      "name": "req_valid",
+      "wave": "1..0"
+    },
+    {
+      "name": "req_fire",
+      "wave": "0.10"
+    }
+  ]
+}

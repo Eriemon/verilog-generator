@@ -175,7 +175,7 @@ def _stage_action(result, task):
         return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "spec_files": result["spec_files"], "question": result["question"],
                 "instruction": "按 spec 技能的确认事项表，从当前版本提取功能、外部接口、验收判据，以及适用的总线、并行、状态、缓冲等约定。"
                                "先把 spec_files 中的每份 Markdown 作为附件或 question 中的可打开链接发到对话，再展示“事项｜本次约定或待选方案｜验收示例”和相应波形，发出确认问题后停止。"
-                               "只有收到用户明确同意本版的下一条回复，才执行 argv_after_approval。要求修改则修订并重新展示。",
+                               "展示后执行 argv_after_approval 让用户亲自决定本版。Windows 弹窗默认否；终端或桌面无法取得用户操作时停在此步。代理不得代点、代输或代填回执。要求修改则修订并重新展示。",
                 "argv_after_approval": [*cli, "dispatch", "--work-dir", root, "--confirm", result["revision"]]}
     if status in ("resolve_goal_conflict", "await_user_resume"):
         return {"kind": "wait_for_user", "reason": status}

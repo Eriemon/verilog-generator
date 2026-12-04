@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "SB_HFOSC"
+  },
+  "signal": [
+    {
+      "name": "i_power",
+      "wave": "1..."
+    },
+    {
+      "name": "i_enable",
+      "wave": "1..."
+    },
+    {
+      "name": "o_clk",
+      "wave": "p..."
+    }
+  ]
+}

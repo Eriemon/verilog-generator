@@ -155,7 +155,6 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     case_headers = set()
     literal_continuations = set()
     compact_statements = set()
-    decl_names = set()
     group_starts = set()
     process_starts, process_ends, layout_members = set(), set(), set()
     mapping_opens, mapping_closes, mapping_commas, instance_names = set(), set(), set(), set()
@@ -179,8 +178,6 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
                 if node.size:
                     literal_continuations.add(node.base.location.offset)
                 literal_continuations.add(node.value.location.offset)
-            elif node.kind.name == "Declarator":
-                decl_names.add(node.name.location.offset)
             elif node.kind.name in {"ConditionalStatement", "ForLoopStatement", "LoopStatement"}:
                 if node.statement.kind.name == "ExpressionStatement":
                     compact_statements.add(node.statement.sourceRange.start.offset)
@@ -280,7 +277,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             join = False
         if word == "[":
             join = prev in {"input", "output", "inout", "reg", "wire", "signed", "parameter", "localparam"}
-        if offset in instance_names or offset in literal_continuations or (prev == "]" and offset in decl_names):
+        if offset in instance_names or offset in literal_continuations:
             join = False
         if offset in compact_statements or (prev in {"!", "~"} and token.kind.name in {"Identifier", "IntegerLiteral"}):
             join = False

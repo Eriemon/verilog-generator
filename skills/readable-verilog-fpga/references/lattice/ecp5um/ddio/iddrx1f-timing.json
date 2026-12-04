@@ -1,0 +1,25 @@
+{
+  "head": {
+    "text": "IDDRX1F"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↓1",
+        "↑2",
+        "↓2"
+      ]
+    },
+    {
+      "name": "sample_clk",
+      "wave": "1010"
+    },
+    {
+      "name": "serial_in",
+      "wave": "10.1"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "head": {
+    "text": "EFX_ADD"
+  },
+  "signal": [
+    {
+      "name": "i_a",
+      "wave": "1.."
+    },
+    {
+      "name": "i_b",
+      "wave": "0.1"
+    },
+    {
+      "name": "i_cin",
+      "wave": "01."
+    },
+    {
+      "name": "o_sum",
+      "wave": "101"
+    },
+    {
+      "name": "o_cout",
+      "wave": "01."
+    }
+  ]
+}

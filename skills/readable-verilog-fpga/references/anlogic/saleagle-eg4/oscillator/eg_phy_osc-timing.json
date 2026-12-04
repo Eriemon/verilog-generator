@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "EG_PHY_OSC"
+  },
+  "signal": [
+    {
+      "name": "osc_dis",
+      "wave": "0..."
+    },
+    {
+      "name": "o_clk",
+      "wave": "p..."
+    }
+  ]
+}

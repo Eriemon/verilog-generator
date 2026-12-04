@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "XPM_FIFO_SYNC"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "①",
+        "②",
+        "③",
+        "④"
+      ]
+    },
+    {
+      "name": "out_ready",
+      "wave": "01.0"
+    },
+    {
+      "name": "empty",
+      "wave": "0..1"
+    },
+    {
+      "name": "out_byte",
+      "wave": "=.=x",
+      "data": [
+        "A5",
+        "3C"
+      ]
+    }
+  ]
+}

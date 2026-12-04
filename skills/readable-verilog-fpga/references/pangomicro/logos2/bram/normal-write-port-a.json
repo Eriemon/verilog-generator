@@ -1,0 +1,45 @@
+{
+  "head": {
+    "text": "Normal Write · A 口"
+  },
+  "signal": [
+    {
+      "name": "CLKA",
+      "wave": "p..."
+    },
+    {
+      "name": "CEA",
+      "wave": "1..."
+    },
+    {
+      "name": "WEA",
+      "wave": "010."
+    },
+    {
+      "name": "字地址",
+      "wave": "=.=.",
+      "data": [
+        "A0",
+        "A1"
+      ]
+    },
+    {
+      "name": "写数据",
+      "wave": "x=x.",
+      "data": [
+        "D0"
+      ]
+    },
+    {
+      "name": "DOA 沿后",
+      "wave": "=.=.",
+      "data": [
+        "旧 A0",
+        "旧 A1"
+      ]
+    }
+  ],
+  "config": {
+    "hscale": 1.5
+  }
+}

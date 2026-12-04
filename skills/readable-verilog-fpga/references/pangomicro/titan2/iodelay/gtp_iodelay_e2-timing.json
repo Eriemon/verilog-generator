@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_IODELAY_E2"
+  },
+  "signal": [
+    {
+      "name": "i_data",
+      "wave": "0.1.0."
+    },
+    {
+      "name": "o_data",
+      "wave": "0..1.0"
+    }
+  ]
+}

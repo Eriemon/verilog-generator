@@ -15,4 +15,4 @@ examples_en:
 
 ## WorkBuddy 启动
 
-从上传技能目录运行 `python -B scripts/prepare_suite.py`，保存返回的总技能绝对路径。以下步骤中的“总技能目录”、脚本和分派的 `entry` 均以该路径为基准；运行 dispatch 时 `--work-dir` 仍指向用户的 RTL 工程。包内各 SKILL.md 可直接跳到关联技能与参考页；运行命令及继续查阅参考页内部链接时使用准备后的原目录。
+从工程目录运行 `python -B <上传技能目录>/scripts/prepare_suite.py --setup`，保存返回的总技能绝对路径。首次运行自动安装缺失依赖。Windows x64 配套 ZIP 可放在工程根、上传技能目录或其父目录，其他位置传 `--offline-bundle <ZIP>`；缺包时安装器联网取得固定版本并校验。后续脚本和 entry 均以返回路径为基准，dispatch 的 --work-dir 指向用户工程。环境故障仍须在用户指定位置交付 Markdown，记录失败命令、诊断和未验证项。

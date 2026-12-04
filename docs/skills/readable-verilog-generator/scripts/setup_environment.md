@@ -8,7 +8,7 @@
 
 `probe_python` 在隔离的目标解释器内核对 sys.prefix、锁定依赖的版本、实际可导入的 pyslang，以及套件代码来源。`configure` 对健康环境直接返回解释器路径。需要配置时，`setup_lock` 序列化同一目录的写入；锁随进程退出释放。依赖缺失才调用目标解释器的 pip；绑定失效时更新专属 .pth。只读 `--check` 成功时 stdout 只含解释器路径，未就绪时退出 1。
 
-`binaries` 识别原生发行包和 Windows conda 的 Library 布局。`configure_icarus` 复用环境中的工具，或将 PATH / `--icarus-prefix` 的 Icarus、vvp 及 ivl 后端暂存到环境内。在线配置缺少工具时沿用 conda 安装流程。`--wheelhouse` 和安装包内的 wheelhouse 均使用 pip 的 `--no-index`，此时 Icarus 只取本机发行目录。缺材料后可补齐并重跑。
+`binaries` 识别原生发行包与 conda Library 布局。`configure_icarus` 复用已有私有工具、显式 prefix、随包归档或 PATH 工具。Windows x64 缺包且无可用工具时，`install_windows_archive` 从固定上游下载、校验 SHA-256，只展开 bin 和 lib/ivl，在临时目录完成编译和 vvp 自检再发布。其他平台沿用原安装方式。Windows 配套 ZIP 同时携带已锁定的 CPython 3.11 wheels，使用 --no-index；纯文本路径的子进程输出显式使用 UTF-8。--check 保持只读，正式安装失败将命令及报错写入工程 output 或 --blocked-markdown 指定文件。
 
 probe_python 为每个失败依赖输出锁定名称和版本，并继续检查其余库。pyslang 的导入检查还会解析一个最小模块。任意依赖失败时用状态 4 进入 pip 修复；套件导入路径错误单独报告。只读检查缺解释器或 Icarus 时显示对应路径。
 

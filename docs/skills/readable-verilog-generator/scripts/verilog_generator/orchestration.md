@@ -47,3 +47,5 @@ next_action 返回当前动作、产物或待填的命令参数。若当前分�
 prepare_spec 和 edit_spec 都给出指向同一工程绝对路径的 resume_after_work。填完草稿后执行它，由调度器渲染并登记待审 revision；尚缺目标时命令携带待填的 goal。inspect_format 若含区域发现，动作要求按文件和行号核对依赖后做局部修正。
 
 plan.stages[].order 从 1 开始；默认 1–8，显式 design-only 到第 7 步。current_order 表示当前阶段，即使主责临时交给 debug 或 edit 也保留阶段语义。
+
+非 DSH 的 await_confirmation 返回当前规格文件及审阅命令。运行确认命令会请求本机用户主动确认该版，宿主代理不能代为回答；关闭、无图形环境或拒绝仍停在审阅。

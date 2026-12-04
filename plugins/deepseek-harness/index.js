@@ -145,7 +145,7 @@ export function apply(ctx) {
       const yes = '确认当前版本'
       const question = formal ? { id: 'spec', question: '请审阅本版规格正文，确认或提出修改。',
         intent: { kind: 'plan-review', approve: yes },
-        detail: await reviewMarkdown(),
+        detail: pending.question + '\n\n' + await reviewMarkdown(),
         options: [{ label: yes }, { label: '需要修改' }] } : { id: 'spec', question: pending.next_action.question }
       const scopeQuestions = !formal && pending.spec_questions?.length ? pending.spec_questions : null
       const questions = scopeQuestions ? scopeQuestions.map((item, i) => {

@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "XPM_MEMORY_SDPRAM"
+  },
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "写0",
+        "写1",
+        "读1",
+        "读0"
+      ]
+    },
+    {
+      "name": "wr_addr",
+      "wave": "0101"
+    },
+    {
+      "name": "rd_addr",
+      "wave": "1010"
+    },
+    {
+      "name": "rd_word",
+      "wave": "x.01"
+    }
+  ]
+}

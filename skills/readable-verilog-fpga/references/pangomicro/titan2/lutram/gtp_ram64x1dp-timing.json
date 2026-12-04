@@ -1,0 +1,40 @@
+{
+  "head": {
+    "text": "GTP_RAM64X1DP"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_write",
+      "wave": "010."
+    },
+    {
+      "name": "i_wr_addr",
+      "wave": "==..",
+      "data": [
+        "0",
+        "1"
+      ]
+    },
+    {
+      "name": "i_rd_addr",
+      "wave": "==.=",
+      "data": [
+        "0",
+        "1",
+        "0"
+      ]
+    },
+    {
+      "name": "i_data",
+      "wave": "01.."
+    },
+    {
+      "name": "o_data",
+      "wave": "01.0"
+    }
+  ]
+}

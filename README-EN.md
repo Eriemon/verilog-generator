@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.3.0" src="https://img.shields.io/badge/version-v3.3.0-8ce85d">
+  <img alt="VERSION v3.4.0" src="https://img.shields.io/badge/version-v3.4.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -20,7 +20,20 @@
   Give AI the design intent, review the behavior preview, and receive artifacts you can inspect and verify.
 </p>
 
-Verilog Generator is an agent skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs. v2.0.0 is suited to less capable LLMs, while v3.0.0 and later target models such as GPT, Claude, DeepSeek, and Gemini.
+Verilog Generator is an agent skill for practical Verilog-2001 work. It helps you create a module from a clear requirement, understand an existing RTL design, add semantic comments, repair a problem from real diagnostics, and run the checks that your task actually needs.
+
+## History
+
+| Version | Highlights |
+| --- | --- |
+| **v3.4.0** | **FPGA vendors (10)** — AMD/Xilinx, Altera, Pango Micro, Anlogic, Gowin, Hercules Microelectronics, Efinix, Ehiway, Lattice, and Microchip/Microsemi. Expanded FPGA design support for these vendors. The skill guides selection of **vendor-specific primitives** by device family, such as `DSP48E1` for AMD/Xilinx 7 Series and `MULT18X18` for Gowin GW2A, and helps check **pin and timing constraints** for the target interface. |
+| **v3.3.0** | Published the **DeepSeek Harness** plugin on npm. To install this release, search for `dsh-readable-verilog@3.3.0` or run `dsh plugin --profile web add dsh-readable-verilog@3.3.0`. |
+| **v3.2.0** | Added distinct workflows for new designs, RTL debugging, and optimization. The new-design workflow checks for user approval of the specification before generating RTL. At users’ request, adapted the **DeepSeek Harness** workflow to run tasks faster and more efficiently. |
+| **v3.1.0** | Improved RTL task coordination, **timing diagram** rendering, and WorkBuddy plugin support. |
+| **v3.0.0** | Split specification, modeling, RTL generation, and verification into separate skills for models such as **GPT**, **Claude**, **DeepSeek**, and **Gemini**. At users’ request, added **support for ASIC design** and addressed issues with the workflow gates. |
+| **v2.0.0** | Suited to less capable LLMs. Included installation scripts for **Codex**, **Claude**, **Gemini**, and **DeepSeek**. |
+| **v1.2.0** | Users could review the module specification and WaveDrom **timing diagrams** before RTL generation to check handshakes, state transitions, and outputs cycle by cycle. |
+| **v1.0.0** | The **Codex** skill could generate Verilog-2001 RTL from requirements, explain existing designs, and fix code using tool diagnostics. |
 
 ## Demo
 
@@ -73,7 +86,9 @@ For a complete design, the main skill coordinates specification discussion, Wave
 
 ## Install
 
-Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/verilog-suite-v3.3.0.zip). Run the command for your system from the root directory and select a platform when prompted.
+Starting with v3.4.0, the maintained distributions are the default skill suite and the DeepSeek Harness plugin. WorkBuddy support ended with the v3.3.x series.
+
+Clone the repository or extract the [installation ZIP](https://github.com/Eriemon/verilog-generator/releases). Run the command for your system from the root directory and select a platform when prompted.
 
 - Windows: `.\install.bat` or `.\install.ps1`
 - Linux / macOS (Bash 4.2+): `bash install.sh`
@@ -100,10 +115,10 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness plugin
 
-Download the [DSH plugin TGZ](https://github.com/Eriemon/verilog-generator/releases/download/v3.3.0/dsh-readable-verilog-3.3.0.tgz) and run this command from the download directory:
+For this checkout, run `python tools/package_dsh_plugin.py --out-dir dist`, then run the command below from `dist`. For a published version, use the TGZ filename from [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases).
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.3.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.4.0.tgz
 ```
 
 ## Before you start
@@ -254,7 +269,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.3.0},
+  version      = {3.4.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "GTP_ODDR_E1"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "1010"
+    },
+    {
+      "name": "i_rise",
+      "wave": "1..."
+    },
+    {
+      "name": "i_fall",
+      "wave": "0..."
+    },
+    {
+      "name": "o_serial",
+      "wave": "1010"
+    }
+  ]
+}

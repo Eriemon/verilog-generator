@@ -1,6 +1,6 @@
 [project]
 name = "readable-verilog-generator"
-version = "3.3.0"
+version = "3.4.0"
 description = "A governed Codex skill for readable Verilog-2001 RTL workflows."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,7 +27,8 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
             "verilog_generator.checks", "verilog_generator.verification", "verilog_generator.workflows",
             "verilog_generator.edits", "verilog_generator.specs", "verilog_generator.models",
             "verilog_generator.debugging", "verilog_generator.workspaces", "verilog_generator.manuals",
-            "verilog_generator.interfaces", "verilog_generator.interfaces.references"]
+            "verilog_generator.interfaces", "verilog_generator.interfaces.references",
+            "verilog_generator.devices", "verilog_generator.devices.references"]
 
 [tool.setuptools.package-dir]
 "verilog_generator" = "skills/readable-verilog-generator/scripts/verilog_generator"
@@ -42,6 +43,8 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
 "verilog_generator.manuals" = "skills/readable-verilog-manual/scripts/manuals"
 "verilog_generator.interfaces" = "skills/readable-verilog-bus/scripts/interfaces"
 "verilog_generator.interfaces.references" = "skills/readable-verilog-bus/references"
+"verilog_generator.devices" = "skills/readable-verilog-fpga/scripts/devices"
+"verilog_generator.devices.references" = "skills/readable-verilog-fpga/references"
 "verilog_generator.edits" = "skills/readable-verilog-edit/scripts/edits"
 
 [tool.setuptools.package-data]
@@ -49,3 +52,5 @@ verilog_generator = ["resources/*.json"]
 "verilog_generator.specs" = ["templates/*.json"]
 "verilog_generator.manuals" = ["*.ps1"]
 "verilog_generator.interfaces.references" = ["profiles/*.md", "profiles/*/*.md", "profiles/*/*.json", "profiles/*/*.svg"]
+"verilog_generator.devices.references" = ["*.md", "catalog.json", "*/README.md", "*/*/README.md",
+                                         "*/*/*/*.md", "*/*/*/*.svg", "*/*/*/*.json"]

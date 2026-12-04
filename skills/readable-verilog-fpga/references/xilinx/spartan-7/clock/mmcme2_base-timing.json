@@ -1,0 +1,29 @@
+{
+  "head": {
+    "text": "MMCME2_BASE"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "0ns",
+        "5ns",
+        "10ns",
+        "15ns"
+      ]
+    },
+    {
+      "name": "clk50",
+      "wave": "1.0."
+    },
+    {
+      "name": "clk100",
+      "wave": "1010"
+    },
+    {
+      "name": "locked",
+      "wave": "1..."
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 """从用户确认与当前文件证据确定下一项任务，执行可自动完成的阶段。"""
 import hashlib
+import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -101,6 +103,10 @@ def assign_skills(result):
         result["active_skills"].append({"skill": "readable-verilog-" + name, "role": "support",
                                         "when": when, "task": task, "handoff_to": owner})
     if result.get("implementation_target", {}).get("kind") == "fpga":
+        from .devices.catalog import lookup
+        target = result["implementation_target"]
+        if any(target.get(k) for k in ("vendor", "family", "part")):
+            result["fpga_reference"] = lookup(*(target.get(k, "") for k in ("vendor", "family", "part")), detail=False)
         duties = {
             "spec": "确认器件及资源类别，记录推断、原语或 IP 的选择依据",
             "model": "对照器件文档核对读写冲突、复位和流水延迟等可观察行为",
@@ -153,6 +159,59 @@ def require_dsh_answer(folder, session, challenge, revision):
             or answer.get("challenge") != challenge or answer.get("approved") is not True or not answer.get("call_id")):
         raise ValueError("用户答复与本会话、本轮问题或本次规格版本不匹配")
     return answer["call_id"]
+
+
+def approve_revision(revision, documents, case_diff):
+    """Request a desktop decision outside the agent-controlled shell input stream."""
+    message = f"请审阅并确认当前规格版本：\n{revision}\n\n" + "\n".join(map(str, documents))
+    if case_diff:
+        message += f"\n\n已确认的 model_cases 将发生变化。请先审阅逐项差异：\n{case_diff}"
+    if os.name == "nt":
+        import ctypes
+        # MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND
+        accepted = ctypes.windll.user32.MessageBoxW(None, message, "Verilog 规格确认", 0x10124) == 6
+    else:
+        try:
+            import tkinter
+            from tkinter import messagebox
+        except ImportError as error:
+            raise ValueError("缺少本机图形确认界面，当前版本待确认") from error
+        try:
+            window = tkinter.Tk()
+            window.withdraw()
+            try:
+                accepted = messagebox.askyesno("Verilog 规格确认", message, default="no", parent=window)
+            finally:
+                window.destroy()
+        except tkinter.TclError as error:
+            raise ValueError("无法打开用户确认窗口，当前版本待确认") from error
+    if not accepted:
+        raise ValueError("未收到用户对当前规格的确认，已停止建模和 RTL 推进")
+
+
+def approval_folder(spec):
+    spec = spec.resolve()
+    if spec.parts[-3:] == ("docs", "spec", "spec.json"):
+        return spec.parents[2] / "reports/workflow"
+    return spec.parent / ".readable-verilog"
+
+
+def require_model_approval(spec):
+    path = approval_folder(spec) / "state.json"
+    state = json.loads(path.read_bytes()) if path.is_file() else {}
+    if state.get("confirmed") != digest(spec) or not (state.get("approval_call_id") or state.get("human_approved")):
+        raise ValueError("需要当前规格的用户确认；请从本工程 dispatch 展示并确认该版")
+    return state["confirmed"]
+
+
+def acceptance_examples(document):
+    """Keep raw examples and their defaults, including module-local examples."""
+    result = {k: document[k] for k in ("model_cases", "input_defaults") if k in document}
+    for module in document.get("modules", []):
+        fields = {k: module[k] for k in ("model_cases", "input_defaults") if k in module}
+        if fields:
+            result.setdefault("modules", {})[module["name"]] = fields
+    return result
 
 
 def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, includes=(),
@@ -403,6 +462,18 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     spec, model = work / layout["spec"], work / layout["model"]
     receipt = artifacts / "state.json"
     state = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    anchor = artifacts / "approved-model-cases.json"
+    if protected(anchor):
+        raise ValueError("已确认示例的快照路径异常")
+    if state.get("confirmed") and not anchor.exists():
+        old_revision = state["confirmed"]
+        unchanged = spec.is_file() and digest(spec) == old_revision
+        examples = acceptance_examples(json.loads(spec.read_bytes())) if unchanged else None
+        save(anchor, {"revision": old_revision, "cases": examples})
+    if state.get("confirmed") and not state.get("approval_call_id") and not state.get("human_approved"):
+        # Older CLI state recorded a hash alone. Request a real decision on upgrade.
+        state = {k: state[k] for k in ("objective", "dsh_session") if k in state}
+        save(receipt, state)
 
     if state.get("objective") != objective or state.get("dsh_session") != dsh_session:
         state = {}
@@ -453,7 +524,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         document = json.loads(spec.read_text(encoding="utf-8-sig"))
         target = spec_renderer.implementation_target(document)
         language = spec_renderer.comment_language(document)
-        if (confirm is None and state.get("confirmed") != revision and not model.exists() and not sources and not bench
+        if (confirm is None and not anchor.exists() and state.get("confirmed") != revision and not model.exists() and not sources and not bench
                 and spec_renderer.parameter_name_issues(document)
                 and not any(Path(p).suffix.lower() in {".v", ".sv", ".vh", ".svh"} and Path(p).parts[0] != "ip"
                             for p in layout["sources"])):
@@ -518,6 +589,18 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             if not path.is_file() or path.resolve() != path or not path.is_relative_to(work):
                 raise ValueError(f"缺少可供用户审阅的当前版规格正文或路径异常：{path}")
         review_hashes = {p.relative_to(work).as_posix(): digest(p) for p in spec_files}
+        case_diff = None
+        cases = acceptance_examples(document)
+        if anchor.exists():
+            prior = json.loads(anchor.read_bytes())
+            if cases != prior["cases"]:
+                case_diff = draft / "model-cases.diff"
+                if protected(case_diff):
+                    raise ValueError("示例差异文件路径异常")
+                previous = prior["cases"] if prior["cases"] is not None else "旧版仅保存摘要，需人工核对原版示例"
+                old, new = (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True).splitlines(True)
+                            for value in (previous, cases))
+                case_diff.write_text("".join(difflib.unified_diff(old, new, prior["revision"], revision)), encoding="utf-8")
         if confirm is None and state.get("confirmed") != revision:
             if state.get("presented") != revision or state.get("review_hashes") != review_hashes:
                 state = {"presented": revision, "review_hashes": review_hashes}
@@ -527,6 +610,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             links = [f"- [{p.name}](<{quote(p.relative_to(work).as_posix() if dsh_session else p.as_posix(), safe='/:')}>)"
                      for p in spec_files]
             question = "请打开本版规格正文：\n\n" + "\n".join(links)
+            if case_diff:
+                question += f"\n\n本版变更了已确认的 model_cases，请逐项核对差异：{case_diff}"
             return step("spec", "await_confirmation", revision=revision, documents=str(draft),
                         spec_files=[str(p) for p in spec_files], interface_review=interface_summary(modules),
                         question=question + "\n\n请核对约定的行为和验收示例。如需修改，请指出对应项；如已符合要求，请明确确认本版。")
@@ -538,6 +623,12 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             confirmed_state = {"confirmed": revision}
             if dsh_session:
                 confirmed_state["approval_call_id"] = require_dsh_answer(artifacts, dsh_session, state.get("challenge"), revision)
+            else:
+                approve_revision(revision, spec_files, case_diff)
+                confirmed_state["human_approved"] = True
+            if digest(spec) != revision or any(digest(work / name) != sha for name, sha in review_hashes.items()):
+                raise ValueError("等待用户期间规格或正文已变更，请重新展示当前版本")
+            save(anchor, {"revision": revision, "cases": cases})
             state = confirmed_state
             save_state(state)
     if confirm is not None and confirm != revision:

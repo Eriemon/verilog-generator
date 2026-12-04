@@ -1,0 +1,10 @@
+{
+  "signal": [
+    {"name":"CLKARDCLK","wave":"p..."},
+    {"name":"word_addr","wave":"=...","data":["3"]},
+    {"name":"WEA","wave":"====","data":["11","00","01","00"]},
+    {"name":"DIADI","wave":"=.=.","data":["1234","00AB"]},
+    {"name":"DOADO after edge","wave":"x=.=","data":["1234","12AB"]},
+    {"name":"DOPADOP after edge","wave":"x=.=","data":["01","00"]}
+  ]
+}

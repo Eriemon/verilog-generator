@@ -1,0 +1,25 @@
+{
+  "head": {
+    "text": "AL_MAP_LUT4"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "①",
+        "②",
+        "③",
+        "④"
+      ]
+    },
+    {
+      "name": "in_bit",
+      "wave": "01.0"
+    },
+    {
+      "name": "out_bit",
+      "wave": "01.0"
+    }
+  ]
+}

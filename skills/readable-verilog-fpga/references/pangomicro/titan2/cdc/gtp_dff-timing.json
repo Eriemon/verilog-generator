@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "GTP_DFF"
+  },
+  "signal": [
+    {
+      "name": "i_dst_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_level",
+      "wave": "01.."
+    },
+    {
+      "name": "meta",
+      "wave": "01.."
+    },
+    {
+      "name": "o_level",
+      "wave": "0.1."
+    }
+  ]
+}

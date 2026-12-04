@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_HSSTHP_BUFDS"
+  },
+  "signal": [
+    {
+      "name": "i_ref_p",
+      "wave": "101010"
+    },
+    {
+      "name": "i_ref_n",
+      "wave": "010101"
+    }
+  ]
+}

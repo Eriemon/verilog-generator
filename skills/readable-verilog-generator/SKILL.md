@@ -17,6 +17,12 @@ DSH 首次读取 `verilog_runtime` 的版本与构建指纹。环境准备后使
 
 ### 先判定任务，再进入阶段
 
+普通 CLI 展示 Markdown 后，由用户在本机确认窗口核对 revision（无图形界面时保持待确认）。拒绝、关闭或无法交互时停在规格阶段。用户指定保留的 model_cases、示例及波形原样保留。模型失配先查模型、激励驱动和采样拍；需要改示例时先说明原值、新值、原因，取得用户授权再编辑草稿，并重新送审。已有批准示例发生变化时同时展示 model-cases.diff。
+
+环境或仿真受阻仍按用户指定路径交付 Markdown。结论写在开头，列实际失败命令与诊断，缺少波形时明确哪些拍号与信号待验证。已有修改附真实带行号的 unified diff；已有失配用表列拍号、信号、期望和实际。可向 verify、dispatch 或环境安装器传 `--blocked-markdown <回应.md>`，保留工具记录，再补齐题面要求的分析。
+
+FPGA 专项使用规格中 `implementation_target.vendor/family/part` 定位系列。按 `fpga_reference` 到相应页核对所用资源，或用 `fpga --part <料号> --resource <资源>` 只取一项。目标不完整时从已有工程补足；需要厂商硬块且仍有分歧时，与用户确认型号。
+
 先根据用户要求的交付结果选择 `--task-type`。首次 dispatch 会在指定工作目录创建目录或调度记录，执行命令前同轮装载[工作区技能](../readable-verilog-workspace/SKILL.md)。有源码的新功能也可能属于 design。直接调用和宿主提供的 `first_dispatch` 都传入判定结果；操作已有 RTL 时按工程实际编译顺序重复传 `--source`，需要时追加 `-I`、`--testbench` 和 `--top`。
 
 | 用户目标 | 类型 | 执行顺序与交付 |

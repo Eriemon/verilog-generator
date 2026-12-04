@@ -1,0 +1,29 @@
+{
+  "head": {
+    "text": "GTP_INBUFDS"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "①",
+        "②",
+        "③",
+        "④"
+      ]
+    },
+    {
+      "name": "i_rx_p",
+      "wave": "01.0"
+    },
+    {
+      "name": "i_rx_n",
+      "wave": "10.1"
+    },
+    {
+      "name": "rx_bit",
+      "wave": "01.0"
+    }
+  ]
+}

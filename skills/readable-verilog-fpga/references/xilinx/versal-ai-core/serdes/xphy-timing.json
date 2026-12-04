@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "XPHY"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "①",
+        "②",
+        "③",
+        "④"
+      ]
+    },
+    {
+      "name": "intf_ready_user",
+      "wave": "01.."
+    },
+    {
+      "name": "word_aligned",
+      "wave": "0.1."
+    },
+    {
+      "name": "rx_word_valid",
+      "wave": "01.0"
+    },
+    {
+      "name": "rx_accept",
+      "wave": "0.10"
+    }
+  ]
+}

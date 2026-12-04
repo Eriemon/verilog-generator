@@ -1,0 +1,11 @@
+{
+  "head": {
+    "text": "RCOSC_1MHZ"
+  },
+  "signal": [
+    {
+      "name": "o_clk",
+      "wave": "p..."
+    }
+  ]
+}

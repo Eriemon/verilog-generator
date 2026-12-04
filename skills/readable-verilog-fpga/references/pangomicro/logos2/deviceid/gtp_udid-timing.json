@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "GTP_UDID"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p...."
+    },
+    {
+      "name": "i_load",
+      "wave": "10..."
+    },
+    {
+      "name": "i_shift",
+      "wave": "01..."
+    },
+    {
+      "name": "o_bit",
+      "wave": "10101"
+    }
+  ]
+}

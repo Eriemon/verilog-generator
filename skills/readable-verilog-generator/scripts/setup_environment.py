@@ -8,8 +8,52 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import tarfile
+from urllib.request import urlopen
 import venv
+from zipfile import ZipFile, BadZipFile
 from contextlib import contextmanager
+
+ICARUS_ARCHIVE = "toolchain-iverilog-windows_amd64-1.2.1.tar.gz"
+ICARUS_URL = "https://github.com/FPGAwars/toolchain-iverilog/releases/download/v1.2.1/" + ICARUS_ARCHIVE
+ICARUS_SHA256 = "c75f801c60e738868af0227729ebccd0f953efa5fa34d01a0351c3a78cb41122"
+COMPANION = "workbuddy-offline-windows-x64-cp311.zip"
+WHEELS = {
+    "nanobind_backend-1.0.0-cp311-cp311-win_amd64.whl": "691be892dcd6b4b1317d628b49bf3e688470f4f927ac316dca233ee19fab7ecd",
+    "pyslang-12.0.0-cp311-abi3-win_amd64.whl": "90848d0a3853f7f4ed7f021df4af83c8e2130d7a498449c26f27a4509934596e",
+}
+
+
+def install_windows_archive(target, archive):
+    """Publish a pinned relocatable binary tree only after a real compile and simulation."""
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staging = Path(tmp)
+        if archive is None:
+            archive = staging / ICARUS_ARCHIVE
+            print("> INFO: [Icarus] Downloading pinned Windows x64 runtime", file=sys.stderr)
+            with urlopen(ICARUS_URL, timeout=90) as response, archive.open("wb") as output:
+                shutil.copyfileobj(response, output)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != ICARUS_SHA256:
+            raise ValueError(f"Icarus SHA-256 mismatch: {archive}")
+        tree = staging / "runtime"
+        with tarfile.open(archive, "r:gz") as bundle:
+            for member in bundle.getmembers():
+                if member.isfile() and member.name.startswith(("bin/", "lib/ivl/")):
+                    path = tree / member.name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with bundle.extractfile(member) as src, path.open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+        compiler, runner = binaries(tree)
+        probe = staging / "probe.v"
+        probe.write_text('module probe; initial $display("RVG_OK"); endmodule', encoding="ascii")
+        backend = tree / "lib/ivl"
+        image = staging / "probe.vvp"
+        subprocess.run([compiler, "-g2001", "-B", ".", "-s", "probe", "-o", image, probe],
+                       cwd=backend, check=True, capture_output=True, timeout=30)
+        result = subprocess.run([runner, "-M", backend, image], check=True, capture_output=True, timeout=30)
+        if b"RVG_OK" not in result.stdout.splitlines():
+            raise ValueError("Windows Icarus smoke test did not run the design")
+        tree.rename(target)
 
 
 def binaries(prefix):
@@ -37,12 +81,16 @@ def setup_lock(environment):
         yield
 
 
-def configure_icarus(environment, source=None, offline=False):
+def configure_icarus(environment, source=None, offline=False, archive=None):
     tools = environment / "tools"
     target = tools / "iverilog"
     if target.exists():
         return binaries(target)
     tools.mkdir(exist_ok=True)
+    windows_x64 = sysconfig.get_platform() == "win-amd64"
+    if windows_x64 and source is None and archive is not None:
+        install_windows_archive(target, archive)
+        return binaries(target)
     found = shutil.which("iverilog")
     if source is None and found:
         source = Path(found).resolve().parents[1]
@@ -72,6 +120,8 @@ def configure_icarus(environment, source=None, offline=False):
                         shutil.copytree(folder, staged / "share/doc" / folder.name)
             subprocess.run([str(binaries(staged)[1]), "-V"], check=True, capture_output=True)
             staged.rename(target)
+    elif windows_x64:
+        install_windows_archive(target, None)
     else:
         if offline:
             raise ValueError("Offline setup requires a local Icarus installation. Use --icarus-prefix to specify its directory.")
@@ -145,7 +195,7 @@ except ImportError as error:
                           capture_output=capture, encoding="utf-8", errors="replace", timeout=30)
 
 
-def configure(environment, source, wheelhouse, check):
+def configure(environment, source, wheelhouse, check, archive=None):
     skill = Path(__file__).resolve().parents[1]
     if environment.is_symlink():
         raise ValueError("Cannot write to a linked virtual environment.")
@@ -179,15 +229,15 @@ def configure(environment, source, wheelhouse, check):
             subprocess.run([str(python), "-I", "-m", "pip", "install", "--disable-pip-version-check",
                             "--no-input", "--force-reinstall", *options, "-r", str(skill / "requirements.txt")], check=True)
         if status:
-            site = subprocess.check_output([str(python), "-I", "-c",
-                                            "import sysconfig;print(sysconfig.get_path('purelib'))"], text=True).strip()
+            site = subprocess.check_output([str(python), "-I", "-X", "utf8", "-c",
+                                            "import sysconfig;print(sysconfig.get_path('purelib'))"], encoding="utf-8").strip()
             directory = Path(site)
             if not directory.resolve().is_relative_to(environment.resolve()):
                 raise ValueError("Python installation target is outside the virtual environment.")
             # ASCII 路径字面量也适用于按本地代码页读取 .pth 的 Python。
             binding = f"import sys; sys.path.append({ascii(str(skill / 'scripts'))})\n"
             (directory / "readable_verilog.pth").write_text(binding, encoding="ascii")
-        configure_icarus(environment, source, offline=wheelhouse is not None)
+        configure_icarus(environment, source, offline=wheelhouse is not None, archive=archive)
         if probe_python(python, environment, skill).returncode:
             raise ValueError(f"Could not load the suite or its pinned dependencies after setup: {python}")
         return python
@@ -198,6 +248,8 @@ def main(root=None):
     parser.add_argument("--icarus-prefix", type=Path, help="use an existing Icarus distribution for offline setup")
     parser.add_argument("--env-dir", type=Path, help="path to the virtual environment (or set READABLE_VERILOG_ENV)")
     parser.add_argument("--wheelhouse", type=Path, help="install offline from a local wheel directory")
+    parser.add_argument("--offline-bundle", type=Path, help="WorkBuddy companion ZIP (Windows x64)")
+    parser.add_argument("--blocked-markdown", type=Path, help="write the project verification blocker on setup failure")
     parser.add_argument("--check", action="store_true", help="check the environment and print the interpreter path on success")
     args = parser.parse_args()
     try:
@@ -210,14 +262,42 @@ def main(root=None):
                          and sysconfig.get_platform() == "win-amd64")
         if wheelhouse is None and windows_cp311:
             # A marketplace copies its source subtree; the DSH npm package retains the suite root.
-            for bundle, marker in ((skill.parent, ".codebuddy-plugin/plugin.json"), (skill.parents[1], "cordis.patch.yml")):
+            for bundle, marker in ((skill.parent, ".codebuddy-plugin/plugin.json"), (skill.parents[1], "VERSION"),
+                                   (skill.parents[1], "cordis.patch.yml")):
                 bundled = bundle / "assets/offline/windows-x64-cp311/wheelhouse"
                 if (bundle / marker).is_file() and bundled.is_dir():
                     wheelhouse = bundled
                     break
-        python = configure(environment, args.icarus_prefix, wheelhouse, args.check)
+        archives = (skill / "offline" / ICARUS_ARCHIVE,
+                    skill.parents[1] / "assets/offline/windows-x64-icarus" / ICARUS_ARCHIVE)
+        archive = next((path for path in archives if path.is_file()), None)
+        companion = args.offline_bundle or Path.cwd() / COMPANION
+        if not args.check and (args.offline_bundle or companion.is_file()):
+            if not windows_cp311:
+                raise ValueError("The offline companion requires Windows x64 CPython 3.11")
+            with tempfile.TemporaryDirectory() as temp, ZipFile(companion) as bundle:
+                folder = Path(temp)
+                archive = folder / ICARUS_ARCHIVE
+                archive.write_bytes(bundle.read(ICARUS_ARCHIVE))
+                if hashlib.sha256(archive.read_bytes()).hexdigest() != ICARUS_SHA256:
+                    raise ValueError("Icarus companion checksum mismatch")
+                if windows_cp311 and not wheelhouse:
+                    for filename, sha in WHEELS.items():
+                        data = bundle.read("wheelhouse/" + filename)
+                        if hashlib.sha256(data).hexdigest() != sha:
+                            raise ValueError(f"Companion wheel checksum mismatch: {filename}")
+                        (folder / filename).write_bytes(data)
+                    wheelhouse = folder
+                python = configure(environment, args.icarus_prefix, wheelhouse, False, archive)
+        else:
+            python = configure(environment, args.icarus_prefix, wheelhouse, args.check, archive)
         print(str(python) if args.check else f"> INFO: [Environment] Python={python}")
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, KeyError, ValueError, BadZipFile, tarfile.TarError, subprocess.SubprocessError) as error:
+        if args.blocked_markdown or not args.check:
+            # Even the developer bootstrap via runpy can fail before importing the package.
+            import runpy
+            writer = runpy.run_path(str(skill / "scripts/verilog_generator/blocked_report.py"))["write_blocked"]
+            writer(args.blocked_markdown or Path("output/verification-blocked.md"), [sys.executable, *sys.argv], error)
         print(f"> ERR: [Environment] {error}", file=sys.stderr)
         return 1
     return 0

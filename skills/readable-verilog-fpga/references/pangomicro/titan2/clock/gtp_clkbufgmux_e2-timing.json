@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "GTP_CLKBUFGMUX_E2"
+  },
+  "signal": [
+    {
+      "name": "i_select",
+      "wave": "0.1.."
+    },
+    {
+      "name": "输出来源",
+      "wave": "=.x=.",
+      "data": [
+        "CLKIN0",
+        "CLKIN1"
+      ]
+    }
+  ]
+}

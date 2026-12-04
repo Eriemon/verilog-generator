@@ -1,0 +1,23 @@
+{
+  "head": {
+    "text": "GTP_IOBUF"
+  },
+  "signal": [
+    {
+      "name": "i_release",
+      "wave": "0.1."
+    },
+    {
+      "name": "i_tx",
+      "wave": "010."
+    },
+    {
+      "name": "io_pad",
+      "wave": "0101"
+    },
+    {
+      "name": "o_rx",
+      "wave": "0101"
+    }
+  ]
+}

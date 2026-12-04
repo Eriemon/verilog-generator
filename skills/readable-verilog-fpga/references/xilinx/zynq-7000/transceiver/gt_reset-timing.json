@@ -1,0 +1,38 @@
+{
+  "head": {
+    "text": "GT_RESET"
+  },
+  "signal": [
+    {
+      "name": "rxusrclk2",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "aligned_rx",
+      "wave": "01.."
+    },
+    {
+      "name": "payload_valid",
+      "wave": "0101"
+    },
+    {
+      "name": "good_words",
+      "wave": "==.=",
+      "data": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  ]
+}

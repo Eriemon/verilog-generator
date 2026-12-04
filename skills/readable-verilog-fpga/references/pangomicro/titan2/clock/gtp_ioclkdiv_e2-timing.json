@@ -1,0 +1,15 @@
+{
+  "head": {
+    "text": "GTP_IOCLKDIV_E2"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "o_clk_div",
+      "wave": "1010"
+    }
+  ]
+}

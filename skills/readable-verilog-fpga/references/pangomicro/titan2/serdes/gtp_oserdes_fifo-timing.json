@@ -1,0 +1,39 @@
+{
+  "head": {
+    "text": "GTP_OSERDES_FIFO"
+  },
+  "signal": [
+    {
+      "name": "i_byte",
+      "wave": "==xx",
+      "data": [
+        "A5",
+        "3C"
+      ]
+    },
+    {
+      "name": "i_tristate",
+      "wave": "==xx",
+      "data": [
+        "00",
+        "FF"
+      ]
+    },
+    {
+      "name": "o_byte",
+      "wave": "x.==",
+      "data": [
+        "A5",
+        "3C"
+      ]
+    },
+    {
+      "name": "o_tristate",
+      "wave": "x.==",
+      "data": [
+        "00",
+        "FF"
+      ]
+    }
+  ]
+}

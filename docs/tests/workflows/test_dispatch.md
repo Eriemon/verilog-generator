@@ -59,3 +59,5 @@ TB 引用不存在的模块时，实际 Icarus 编译失败。回归核对只有
 协作回归在空草稿和含 FPGA/SPI 的 RTL 生成阶段检查状态机、always、单语句紧凑写法、总线和器件专项的入场条件、技能入口相对路径和回交主责。
 
 草稿回归核对无回复时重复调度仍等待、未生成规格，以及 after_user_reply 中的 prepare_spec 和 edit_spec 的续跑命令定位同一工程。简报沿用 --brief，init-spec 命令保持自身参数；原有报告继续提供完整阶段计划。
+
+`test_changed_examples_need_fresh_user_approval` 模拟人接受初版、拒绝新示例，检查旧摘要被拒、差异文件包含新增示例、独立模型执行被阻断且原快照字节不变。其他设计流正例仅在测试边界替换本机用户窗口。

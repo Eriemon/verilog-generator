@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "USRMCLK"
+  },
+  "signal": [
+    {
+      "name": "i_release",
+      "wave": "10.1"
+    },
+    {
+      "name": "i_spi_clk",
+      "wave": "0010"
+    },
+    {
+      "name": "MCLK",
+      "wave": "z01z"
+    }
+  ]
+}

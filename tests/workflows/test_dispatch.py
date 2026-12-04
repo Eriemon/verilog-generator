@@ -15,6 +15,43 @@ from verilog_generator.specs.specification import create_draft, load_spec
 
 
 class DesignDispatch(unittest.TestCase):
+    def test_changed_examples_need_fresh_user_approval(self):
+        from verilog_generator.dispatch import require_model_approval
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = root / "spec.json"
+            spec.write_bytes(example.read_bytes())
+            first = dispatch(root)
+            with self.assertRaises(ValueError):
+                require_model_approval(spec)
+            with patch("verilog_generator.dispatch.approve_revision") as decision:
+                self.assertEqual(dispatch(root, confirm=first["revision"])["status"], "write_model")
+                self.assertIsNone(decision.call_args.args[2])
+            require_model_approval(spec)
+            anchor = root / ".readable-verilog/approved-model-cases.json"
+            frozen = anchor.read_bytes()
+            rename = subprocess.run([sys.executable, "-B", "-m", "verilog_generator", "write-spec",
+                                     "--spec", str(spec), "--out-dir", str(root / "preview"), "--fix-parameter-names"],
+                                    capture_output=True, timeout=20)
+            self.assertNotEqual(rename.returncode, 0)
+            self.assertEqual(spec.read_bytes(), example.read_bytes())
+            doc = json.loads(spec.read_bytes())
+            doc["model_cases"].append(dict(doc["model_cases"][0], id="additional_example"))
+            spec.write_text(json.dumps(doc), encoding="utf8")
+            pending = dispatch(root)
+            self.assertIn("model-cases.diff", pending["question"])
+            with self.assertRaises(ValueError):
+                require_model_approval(spec)
+            with self.assertRaises(ValueError):
+                dispatch(root, confirm=first["revision"])
+            with patch("verilog_generator.dispatch.approve_revision", side_effect=ValueError("declined")) as decision:
+                with self.assertRaisesRegex(ValueError, "declined"):
+                    dispatch(root, confirm=pending["revision"])
+                self.assertIn("additional_example", decision.call_args.args[2].read_text(encoding="utf8"))
+            self.assertEqual(anchor.read_bytes(), frozen)
+            self.assertFalse((root / "model.py").exists())
+
     def test_new_design_requires_scope_answers_even_when_a_spec_appears(self):
         sample = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
         with tempfile.TemporaryDirectory() as tmp:
@@ -184,7 +221,8 @@ class DesignDispatch(unittest.TestCase):
             self.assertIn("stages", second["plan"])
 
     @unittest.skipUnless(shutil.which("wavedrom"), "需要 WaveDrom CLI")
-    def test_golden_rechecks_file_inputs_and_preserves_history(self):
+    @patch("verilog_generator.dispatch.approve_revision", return_value=None)
+    def test_golden_rechecks_file_inputs_and_preserves_history(self, approved):
         example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
         for declared in (True, False):
             with self.subTest(declared=declared), tempfile.TemporaryDirectory() as tmp:
@@ -375,7 +413,8 @@ class DesignDispatch(unittest.TestCase):
                 self.assertFalse((root / "reports/workflow/state.json").exists())
 
     @unittest.skipUnless(shutil.which("wavedrom"), "完整规格验收需要 WaveDrom CLI")
-    def test_revision_model_retry_and_rtl_trace(self):
+    @patch("verilog_generator.dispatch.approve_revision", return_value=None)
+    def test_revision_model_retry_and_rtl_trace(self, approved):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             spec, model = root / "spec.json", root / "model.py"

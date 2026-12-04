@@ -1,0 +1,32 @@
+{
+  "head": {
+    "text": "GTP_RAM128X1SP"
+  },
+  "signal": [
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_write",
+      "wave": "010."
+    },
+    {
+      "name": "i_addr",
+      "wave": "==.=",
+      "data": [
+        "0",
+        "1",
+        "0"
+      ]
+    },
+    {
+      "name": "i_data",
+      "wave": "01.."
+    },
+    {
+      "name": "o_data",
+      "wave": "01.0"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "head": {
+    "text": "EMIF-Avalon-MM"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "amm_write_0",
+      "wave": "1.0."
+    },
+    {
+      "name": "amm_read_0",
+      "wave": "0.10"
+    },
+    {
+      "name": "amm_ready_0",
+      "wave": "01.."
+    },
+    {
+      "name": "wr_accept",
+      "wave": "010."
+    },
+    {
+      "name": "rd_accept",
+      "wave": "0.10"
+    },
+    {
+      "name": "rd_return",
+      "wave": "0..1"
+    }
+  ]
+}

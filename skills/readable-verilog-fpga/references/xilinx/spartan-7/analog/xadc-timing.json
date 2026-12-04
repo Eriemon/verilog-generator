@@ -1,0 +1,26 @@
+{
+  "head": {
+    "text": "XADC"
+  },
+  "signal": [
+    {
+      "name": "i_dclk",
+      "wave": "p..."
+    },
+    {
+      "name": "i_read",
+      "wave": "10.."
+    },
+    {
+      "name": "o_valid",
+      "wave": "0.10"
+    },
+    {
+      "name": "o_temp_code",
+      "wave": "x.=.",
+      "data": [
+        "980"
+      ]
+    }
+  ]
+}

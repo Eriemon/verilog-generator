@@ -1,0 +1,19 @@
+{
+  "head": {
+    "text": "GTP_CLKBUFGCE"
+  },
+  "signal": [
+    {
+      "name": "i_enable",
+      "wave": "1..."
+    },
+    {
+      "name": "i_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "o_clk",
+      "wave": "p..."
+    }
+  ]
+}

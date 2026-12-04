@@ -1,0 +1,29 @@
+{
+  "head": {
+    "text": "cdc"
+  },
+  "signal": [
+    {
+      "name": "dst_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "src_level",
+      "wave": "01.."
+    },
+    {
+      "name": "synced",
+      "wave": "0.1."
+    }
+  ]
+}

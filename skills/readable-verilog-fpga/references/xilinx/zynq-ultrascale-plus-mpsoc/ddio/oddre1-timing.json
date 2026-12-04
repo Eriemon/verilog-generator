@@ -1,0 +1,29 @@
+{
+  "head": {
+    "text": "ODDRE1"
+  },
+  "signal": [
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑",
+        "↓",
+        "↑",
+        "↓"
+      ]
+    },
+    {
+      "name": "i_rise",
+      "wave": "1..."
+    },
+    {
+      "name": "i_fall",
+      "wave": "0..."
+    },
+    {
+      "name": "o_pad_data",
+      "wave": "1010"
+    }
+  ]
+}

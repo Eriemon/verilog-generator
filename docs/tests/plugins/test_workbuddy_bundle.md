@@ -1,5 +1,7 @@
 # WorkBuddy 安装回归
 
+仅当平台清单包含 WorkBuddy 时运行这些历史分发检查。
+
 从源树实际构建并解压市场 ZIP，根据 marketplace 的 source 和插件的 skills 字段定位技能；确认 技能入口集合与套件一致。直接安装测试使用临时用户根调用安装器，核对 workbuddy 只生成 .workbuddy/skills 下的成员和共用环境脚本。
 
 同时解压开放平台单技能 ZIP，检查体积、英文/中文 frontmatter、根 SKILL.md 和资源最大深度，实际运行准备脚本两次。逐文件比对恢复的每个技能与市场包，轻量包不捆绑 wheel。

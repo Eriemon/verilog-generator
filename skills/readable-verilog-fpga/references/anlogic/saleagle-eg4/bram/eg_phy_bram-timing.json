@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "EG_PHY_BRAM"
+  },
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "写0",
+        "写1",
+        "读1",
+        "读0"
+      ]
+    },
+    {
+      "name": "waddr",
+      "wave": "0101"
+    },
+    {
+      "name": "raddr",
+      "wave": "1010"
+    },
+    {
+      "name": "dout",
+      "wave": "x.01"
+    }
+  ]
+}

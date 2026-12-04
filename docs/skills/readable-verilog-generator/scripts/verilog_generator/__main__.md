@@ -1,5 +1,7 @@
 # 命令入口
 
+fpga 子命令将可选的 vendor、family、part 和 resource 交给器件目录解析。目录浏览和唯一命中退出 0，有歧义、组合矛盾或未知输入返回结构化说明并退出 1。
+
 init-spec 的 JSON 回执用单行输出，让完整示例和字段约定在同一个工具结果中可见。回执中的示例可以单独保存并校验，实际写入工程的文件使用命令参数和待填写模板。
 
 DSH 正式送审简报先输出 status 和 next_action。宿主从 next_action.question 和 next_action.spec_files 展示同版正文，并调用指定工具；documents、spec_files 和 question 只在该行动项中输出一次。完整报告仍保留接口细节和顶层字段。
@@ -59,3 +61,5 @@ compact_report 在目标与交付范围相同的续跑中省去 plan.stages；�
 `dispatch --brief` 用于宿主按步执行。已有 last-run.json 时，`compact_report` 从回显中省去全程计划、持久任务和工作区摘要，保留当前问题、协作条件、入口与 `next_action`。返回动作中的 dispatch 命令自动延续简报模式；独立子命令沿用各自参数。工作区布局冲突时尚无本轮落盘报告，直接返回诊断。
 
 `verify --report-dir <目录>` 先按正常路径编译或仿真。`verification_summary` 将已返回的完整 stages 写入目录中的唯一 JSON 文件，成功与失败的多次运行可分别复查。stdout 给出该路径、编译和仿真退出码、自检结果及仿真 stdout 的 RVG_TRACE 行数。失败时优先返回实际失败标记，其次返回工具错误，单条诊断最多 500 字符。参数、工具启动或超时异常仍走 CLI 的错误出口。省略该选项继续在 stdout 返回完整报告。
+
+run-model、run-workflow 在运行模型或写入结果前调用 require_model_approval。verify 和 dispatch 可用 `--blocked-markdown` 指定问题回应文件；编译和执行失败、不可解析的轨迹或工具未能启动时将实际命令与诊断追加到 Markdown，保留原失败状态。verify 的简报给出完整日志和已生成的阻塞回应路径。

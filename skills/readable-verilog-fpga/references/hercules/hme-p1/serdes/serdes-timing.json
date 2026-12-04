@@ -1,0 +1,38 @@
+{
+  "head": {
+    "text": "serdes"
+  },
+  "signal": [
+    {
+      "name": "rx_word_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "word_locked",
+      "wave": "01.."
+    },
+    {
+      "name": "payload_valid",
+      "wave": "0101"
+    },
+    {
+      "name": "words_seen",
+      "wave": "==.=",
+      "data": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  ]
+}

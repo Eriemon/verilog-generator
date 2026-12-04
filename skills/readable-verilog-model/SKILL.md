@@ -29,6 +29,8 @@ json.dump(trace, sys.stdout)
 
 ## 验证与退回
 
+运行器只接受已登记且由用户批准的当前规格。不得为了匹配模型改写已确认示例的复位、激励或期望。规格有歧义时先报告反例、旧值和建议，等待用户决定；获准变更后回到 dispatch 重新审阅。
+
 1. 运行 `python -m verilog_generator run-model --spec docs/spec/spec.json --model model/model.py --out-dir <新目录>`。所有场景的独立检查点通过后才写 golden。
 2. 失配报告场景、拍号、端口、期望与实际。模型有误则修复；规格允许两种结果时返回 `{"spec_question":"触发输入、冲突与需决定的行为"}`，交[规格](../readable-verilog-spec/SKILL.md)确认后重跑。
 3. 需要缓存时，在 spec 顶层用 `model_dependencies` 列出模型目录内全部数据和辅助模块（如 `["coeffs.json"]`）；确定为单文件、仅依赖 stdin 的模型填 `[]`。动态输入、随机性或依赖不明时省略该字段，每轮重算。保留历史轨迹。新设计将同版 golden 交[生成](../readable-verilog-generate/SKILL.md)作为行为基线；已有 DUT 需要对拍时交[验证](../readable-verilog-verify/SKILL.md)作逐拍比较。

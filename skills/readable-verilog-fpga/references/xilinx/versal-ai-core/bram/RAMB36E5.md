@@ -1,0 +1,113 @@
+# RAMB36E2 与 RAMB36E5：同为 1K×36 时地址接线不同
+
+**适用目标**　xilinx / Versal AI Core / bram。`RAMB36E5`，按 UG1353 核对宽深及级联；选用 UltraRAM 时按 part 再查。
+
+UltraScale/UltraScale+ 使用 E2；Versal AI Core 使用 E5。本例启用 A 口，按 1024 × 36 配置，B 口停用。36 位由 32 位数据和 4 位 parity 构成；不要依据宏名只改末尾代号。
+
+## 用途
+
+在一个 36 Kbit 块 RAM 中保存按地址读写的字。适合需要独立字节写使能的片内缓冲区；采用 32 位用户数据时，可按文中的接法处理四个校验位。
+
+## 端口与参数
+
+| formal/配置 | RAMB36E2 | RAMB36E5 |
+|---|---|---|
+| ADDRARDADDR、ADDRBWRADDR | 15 位物理地址，×36 用 [14:5] | 12 位物理地址，×36 用 [11:2] |
+| DINADIN、DOUTADOUT | 各 32 位 | 各 32 位 |
+| DINPADINP、DOUTPADOUTP | 各 4 位 | 各 4 位 |
+| WEA | 4 位 | 4 位，每 lane 对应 8 位数据和 1 位 parity |
+| WEBWE | 8 位物理引脚 | 9 位物理引脚，按端口模式选有效位 |
+| 输出寄存/复位 | 用 DOA_REG、REGCEAREGCE 组合 | 核对 E5 模式和新增 ARST_A/B 的连线 |
+
+## 接线与时序
+
+A 口每字 4 个字节及对应的校验位，校验输入固定为零；B 口停用。E5 物理地址为 12 位，字地址左移 2 位。
+
+```verilog
+module ramb36e5_example(
+    input wire clk,
+    input wire en,
+    input wire [3:0] we,
+    input wire [9:0] addr,
+    input wire [31:0] din,
+    output wire [31:0] q
+);
+
+    RAMB36E5 #(
+        .READ_WIDTH_A(36),               // 参数，读出 32 位数据及 4 位校验。
+        .WRITE_WIDTH_A(36),              // 参数，四个 lane 分别写 8 位数据和 1 位校验。
+        .READ_WIDTH_B(0),                // 参数，禁用 B 口读数据。
+        .WRITE_WIDTH_B(0),               // 参数，禁用 B 口写数据。
+        .DOA_REG(0),                     // 参数，旁路额外读输出寄存器。
+        .WRITE_MODE_A("READ_FIRST")      // 参数，同址写入时输出旧字。
+    )u_mem(
+        .CASDOUTA(),                     // 32 位，本例禁用级联。
+        .CASDOUTB(),                     // 32 位，本例禁用级联。
+        .CASDOUTPA(),                    // 4 位，本例禁用级联。
+        .CASDOUTPB(),                    // 4 位，本例禁用级联。
+        .CASOUTDBITERR(),                // 1 位，本例禁用级联。
+        .CASOUTSBITERR(),                // 1 位，本例禁用级联。
+        .DBITERR(),                      // 1 位，本例忽略该输出。
+        .DOUTADOUT(q),                   // 32 位，同步读出的用户字。
+        .DOUTBDOUT(),                    // 32 位，本例忽略该输出。
+        .DOUTPADOUTP(),                  // 4 位，本例忽略该输出。
+        .DOUTPBDOUTP(),                  // 4 位，本例忽略该输出。
+        .SBITERR(),                      // 1 位，本例忽略该输出。
+        .ADDRARDADDR({addr, 2'b0}),      // 12 位，高十位选择用户字。
+        .ADDRBWRADDR(12'b0),             // 12 位，固定为零，关闭相应控制或将未用数据位清零。
+        .ARST_A(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .ARST_B(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .CASDINA(32'b0),                 // 32 位，本例禁用级联。
+        .CASDINB(32'b0),                 // 32 位，本例禁用级联。
+        .CASDINPA(4'b0),                 // 4 位，本例禁用级联。
+        .CASDINPB(4'b0),                 // 4 位，本例禁用级联。
+        .CASDOMUXA(1'b0),                // 1 位，本例禁用级联。
+        .CASDOMUXB(1'b0),                // 1 位，本例禁用级联。
+        .CASDOMUXEN_A(1'b0),             // 1 位，本例禁用级联。
+        .CASDOMUXEN_B(1'b0),             // 1 位，本例禁用级联。
+        .CASINDBITERR(1'b0),             // 1 位，本例禁用级联。
+        .CASINSBITERR(1'b0),             // 1 位，本例禁用级联。
+        .CASOREGIMUXA(1'b0),             // 1 位，本例禁用级联。
+        .CASOREGIMUXB(1'b0),             // 1 位，本例禁用级联。
+        .CASOREGIMUXEN_A(1'b0),          // 1 位，本例禁用级联。
+        .CASOREGIMUXEN_B(1'b0),          // 1 位，本例禁用级联。
+        .CLKARDCLK(clk),                 // 1 位，A 口时钟。
+        .CLKBWRCLK(clk),                 // 1 位，停用的 B 口沿用同一时钟。
+        .DINADIN(din),                   // 32 位，四个字节待写数据。
+        .DINBDIN(32'b0),                 // 32 位，固定为零，关闭相应控制或将未用数据位清零。
+        .DINPADINP(4'b0),                // 4 位，固定为零，关闭相应控制或将未用数据位清零。
+        .DINPBDINP(4'b0),                // 4 位，固定为零，关闭相应控制或将未用数据位清零。
+        .ECCPIPECE(1'b0),                // 1 位，本例不启用 ECC 注错或流水。
+        .ENARDEN(en),                    // 1 位，使能读写访问。
+        .ENBWREN(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .INJECTDBITERR(1'b0),            // 1 位，本例不启用 ECC 注错或流水。
+        .INJECTSBITERR(1'b0),            // 1 位，本例不启用 ECC 注错或流水。
+        .REGCEAREGCE(1'b1),              // 1 位，A 口输出级允许更新。
+        .REGCEB(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .RSTRAMARSTRAM(1'b0),            // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .RSTRAMB(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .RSTREGARSTREG(1'b0),            // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .RSTREGB(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+        .SLEEP(1'b0),                    // 1 位，禁用休眠。
+        .WEA(we),                        // 4 位，各位置 1 写入对应字节。
+        .WEBWE(9'b0)                     // 9 位，固定为零，关闭相应控制或将未用数据位清零。
+    );
+endmodule
+```
+
+## 输入与预期
+
+![本例时序](ramb36e5-timing.svg)
+
+[WaveDrom 源文件](ramb36e5-timing.json)
+
+两次写入不同字，再在有效读沿后取样；写期间的输出省略。
+
+先对字 0 和 1 写入互补的 32 位数并读回。再对字 1 只开 WEA[2]，检查 q[23:16] 更新、其余三个字节保持。本例的校验输入均固定为零。若 E5 只测零地址，错误照抄 E2 的移位也可能通过测试。
+
+[AMD Versal 地址映射表](https://docs.amd.com/r/en-US/am007-versal-memory/Address-Bus-ADDRARDADDR-and-ADDRBWRADDR) · [UG974 RAMB36E2](https://docs.amd.com/r/en-US/ug974-vivado-ultrascale-libraries/RAMB36E2)；formal 已对照 Vivado 2024.1 两份 UNISIM 声明。
+
+### 本系列依据
+
+- [UG1353 库与异步 FIFO](https://docs.amd.com/r/en-US/ug1353-versal-architecture-ai-libraries/XPM_FIFO_ASYNC)
+- [AMD 器件资源分类](https://docs.amd.com/r/2025.1-English/ug909-vivado-partial-reconfiguration/Design-Elements-Inside-Reconfigurable-Modules)

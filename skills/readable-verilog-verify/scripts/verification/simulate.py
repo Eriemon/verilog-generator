@@ -1,6 +1,7 @@
 """使用 Icarus Verilog 编译并按请求执行 testbench。"""
 from pathlib import Path
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -41,17 +42,23 @@ def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=Non
         output = str(Path(directory, "simulation.vvp"))
         argv = [compiler, "-g2001", "-Wall", "-s", top, "-o", output]
         backend = native / "lib/ivl"
+        # The Windows driver launches ivlpp/ivl through a shell; older builds
+        # lose the quotes on an absolute -B path containing spaces.
+        backend_cwd = backend if os.name == "nt" and backend.is_dir() and " " in str(backend) else None
         if backend.is_dir():
-            argv.extend(["-B", str(backend)])
+            argv.extend(["-B", "." if backend_cwd else str(backend)])
+        if backend_cwd:
+            argv.extend(["-I", str(Path.cwd())])
         for base in includes:
-            argv.extend(["-I", str(base)])
-        argv.extend(str(path) for path in files)
+            argv.extend(["-I", str(Path(base).absolute())])
+        argv.extend(str(Path(path).absolute()) for path in files)
         commands = [argv]
         if run:
             commands.append([runtime, *(["-M", str(backend)] if backend.is_dir() else []), output])
         results = []
         for cmd in commands:
-            result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
+            result = subprocess.run(cmd, cwd=backend_cwd if cmd is argv else None,
+                                    capture_output=True, text=True, errors="replace", timeout=timeout)
             results.append({"command": cmd, "returncode": result.returncode, "stdout": result.stdout,
                             "stderr": result.stderr})
             if result.returncode:

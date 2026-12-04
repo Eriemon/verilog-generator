@@ -15,6 +15,8 @@ description: Use when compiling Verilog-2001, running a self-checking testbench,
 
 ## 编译、运行、判读
 
+无法编译、仿真超时或工具缺失时也交付题面要求的 Markdown。用 `--blocked-markdown <路径>` 记录阻塞；若 Python 本身不能启动，由当前宿主写同一文件。把实测失配和未取得的证据分开，已有源码改动附实际 diff。
+
 调度返回 `write_testbench` 时，按 `case_files` 的顺序驱动每例的 `inputs`。按规格约定的时刻采样，每拍将 `output_ports` 中的真实 DUT 端口一起输出。单输出示例为 `RVG_TRACE {"case":"toggle","cycle":0,"outputs":{"y":1}}`。每例的拍号从零开始。
 
 每个 RVG_TRACE 行应为合法 JSON。TB 遇到四态数据时可输出带引号的 `"x"`、`"z"`；已约定无效且无独立检查点的载荷也可输出 `null`。避免直接用 %0d 把未知数据打印成裸 x。首次 verify 若报告 trace_error，按场景、拍号和端口修 TB 的序列化。保留 DUT 行为；对拍采用经用户确认的 valid_when 条款及显式检查点。

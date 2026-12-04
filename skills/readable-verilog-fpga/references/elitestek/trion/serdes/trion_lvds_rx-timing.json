@@ -1,0 +1,33 @@
+{
+  "head": {
+    "text": "TRION_LVDS_RX"
+  },
+  "signal": [
+    {
+      "name": "word_clk",
+      "wave": "p..."
+    },
+    {
+      "name": "采样点",
+      "wave": "====",
+      "data": [
+        "↑1",
+        "↑2",
+        "↑3",
+        "↑4"
+      ]
+    },
+    {
+      "name": "word_aligned",
+      "wave": "1.01"
+    },
+    {
+      "name": "lvds_rx_word",
+      "wave": "010."
+    },
+    {
+      "name": "rx_byte",
+      "wave": "01.0"
+    }
+  ]
+}

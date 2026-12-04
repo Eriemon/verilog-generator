@@ -19,3 +19,5 @@
 直接运行本技能的 render.py 可接收文件路径及 --write，参数和退出状态与公共 format 命令相同。
 
 format_file、format_text、region_text 和预处理分支共用标题映射，首次渲染和幂等性检查使用同一语言。双语模块头及手写正文沿用原处理路径。
+
+`format_text` 在 packed range 的结束方括号与声明名之间保留一个空格，例如 `output reg [W - 1:0] o_cnt`。下标、具名实例绑定与进制常量沿用各自的 token 规则。
