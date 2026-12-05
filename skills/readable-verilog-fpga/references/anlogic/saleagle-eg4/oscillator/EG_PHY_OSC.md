@@ -11,16 +11,44 @@
 ## 完整示例
 
 ```verilog
-module eg_phy_osc_example(
-    output wire o_clk
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EG_PHY_OSC
+// Module Name: eg_phy_osc_example
+// Description: Uses EG_PHY_OSC for clock generation.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EG_PHY_OSC.md
+// Dependencies: EG_PHY_OSC
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EG_PHY_OSC
+// 模块名称: eg_phy_osc_example
+// 模块说明: 使用 Eagle 器件片内振荡器，为独立运行的控制逻辑提供本地时钟。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EG_PHY_OSC.md
+// 依赖文件: EG_PHY_OSC
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module eg_phy_osc_example
+(
+	//----------------时钟与复位----------------//
+	output wire o_clk                           // osc_clk：片内时钟输出
 );
 
-    EG_PHY_OSC #(
-        .STDBY("DISABLE")                   // 参数，本例关闭待机功能。
-    )u_core(
-        .osc_dis(1'b0),                     // 1 位，保持振荡器工作。
-        .osc_clk(o_clk)                     // 1 位，片内时钟输出。
-    );
+	//--------------模块实例化区域--------------//
+	// EG_PHY_OSC：使用 Eagle 器件片内振荡器，为独立运行的控制逻辑提供本地时钟。
+	EG_PHY_OSC #(
+		.STDBY("DISABLE")                       // 参数，本例关闭待机功能。
+	)u_core(
+		.osc_dis(1'b0),                         // 1 位，保持振荡器工作。
+		.osc_clk(o_clk)                         // 1 位，片内时钟输出。
+	);
 endmodule
 ```
 

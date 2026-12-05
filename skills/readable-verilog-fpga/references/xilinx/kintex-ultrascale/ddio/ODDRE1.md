@@ -22,24 +22,57 @@ ODDRE1 在上升沿采入 D1、D2，在相邻的两个半周期输出这一对�
 在上升沿前同时建立两位，以第一组 (1,0)、第二组 (0,1) 验证位序。若前级需要暂停，先在并行字边界实现保持，再送入 ODDRE1。
 
 ```verilog
-module oddre1_example(
-    input wire i_clk,
-    input wire i_rise,
-    input wire i_fall,
-    input wire i_reset,
-    output wire o_pad_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ODDRE1
+// Module Name: oddre1_example
+// Description: Uses ODDRE1 for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ODDRE1.md
+// Dependencies: ODDRE1
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ODDRE1
+// 模块名称: oddre1_example
+// 模块说明: 把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ODDRE1.md
+// 依赖文件: ODDRE1
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module oddre1_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // C：源时钟，两个数据位从同一上升沿装入
+
+	//---------------双沿数据接口---------------//
+	input wire i_rise,                          // D1：在该周期第一半周期发送的位
+	input wire i_fall,                          // D2：在该周期第二半周期发送的位
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // SR：高有效复位，连接本配置的复位源
+
+	//---------------双沿数据接口---------------//
+	output wire o_pad_data                      // Q：双沿输出 1 位，接 I/O 缓冲
 );
 
-    // UltraScale/UltraScale+ 在 C 上升沿装入这一对并行位。
-    ODDRE1 #(
-        .SRVAL(1'b0)    // 参数，SR 生效时将输出清零。
-    )u_lane(
-        .C(i_clk),      // 1 位，源时钟，两个数据位从同一上升沿装入。
-        .D1(i_rise),    // 1 位，在该周期第一半周期发送的位。
-        .D2(i_fall),    // 1 位，在该周期第二半周期发送的位。
-        .SR(i_reset),   // 1 位，高有效复位，连接本配置的复位源。
-        .Q(o_pad_data)  // 1 位，双沿输出 1 位，接 I/O 缓冲。
-    );
+	//--------------模块实例化区域--------------//
+	// UltraScale/UltraScale+ 在 C 上升沿装入这一对并行位。
+	ODDRE1 #(
+		.SRVAL(1'b0)                            // 参数，SR 生效时将输出清零。
+	)u_lane(
+		.C(i_clk),                              // 1 位，源时钟，两个数据位从同一上升沿装入。
+		.D1(i_rise),                            // 1 位，在该周期第一半周期发送的位。
+		.D2(i_fall),                            // 1 位，在该周期第二半周期发送的位。
+		.SR(i_reset),                           // 1 位，高有效复位，连接本配置的复位源。
+		.Q(o_pad_data)                          // 1 位，双沿输出 1 位，接 I/O 缓冲。
+	);
 endmodule
 ```
 

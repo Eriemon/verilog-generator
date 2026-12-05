@@ -21,18 +21,49 @@ Trion 的接口块在 Efinity Interface Designer 配置。例为一条 LVDS TX l
 
 Interface Designer 里选 TX、具体引脚对和串化因子，再查看生成的 fabric 信号名。下例是核心逻辑在有效字钟沿前备好下一字的写法；latched_word 接生成的 OUT 总线，不在 fabric 再建一套高速移位器。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module trion_lvds_tx_example(
-    input wire word_clk,
-    input wire pattern_enable,
-    input wire [7:0] next_word,
-    output reg [7:0] latched_word
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: TRION_LVDS_TX
+// Module Name: trion_lvds_tx_example
+// Description: Demonstrates serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: TRION_LVDS_TX.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: TRION_LVDS_TX
+// 模块名称: trion_lvds_tx_example
+// 模块说明: 向 Interface Designer 配置的 LVDS 发送通道提供待串化的数据。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: TRION_LVDS_TX.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module trion_lvds_tx_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_word_clk,                      // 并行字时钟
+
+	//-----------------串并转换-----------------//
+	input wire i_pattern_enable,                // 允许装载测试图样
+	input wire [7:0] i_next_word,               // 等待载入的并行字
+	output reg [7:0] o_latched_word             // 在字时钟域保存的并行字
 );
 
-    // 业务侧寄存并行字；Interface Designer 的 OUT 连接此寄存器。
-    always @(posedge word_clk) begin
-        if (pattern_enable) latched_word <= next_word;
-    end
+	//-------------主要任务处理区域-------------//
+	// 业务侧寄存并行字；Interface Designer 的 OUT 连接此寄存器。
+	always@(posedge i_word_clk)begin
+		if(i_pattern_enable)o_latched_word <= i_next_word;
+	end
 endmodule
 ```
 

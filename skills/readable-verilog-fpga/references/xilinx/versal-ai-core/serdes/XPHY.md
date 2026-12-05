@@ -10,16 +10,45 @@
 
 选择 XPIO bank、lane、数据方向、串化比和转发时钟，再生成 wrapper 及管脚约束。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module xphy_example(
-    input wire intf_ready_user,
-    input wire word_aligned,
-    input wire rx_word_valid,
-    output wire rx_accept
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: XPHY
+// Module Name: xphy_example
+// Description: Demonstrates serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: XPHY.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: XPHY
+// 模块名称: xphy_example
+// 模块说明: 在 Versal XPIO 上构建源同步串并接口。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: XPHY.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module xphy_example
+(
+	//-----------------串并转换-----------------//
+	input wire i_intf_ready_user,               // 用户接口就绪指示
+	input wire i_word_aligned,                  // 接收字边界已对齐
+	input wire i_rx_word_valid,                 // 接收并行字有效
+	output wire o_rx_accept                     // 接收接口接受本拍数据
 );
 
-    // wrapper 侧监测：intf_rdy 已同步到业务域，训练器另给出字对齐状态。
-    assign rx_accept = intf_ready_user && word_aligned && rx_word_valid;
+	//---------------输出信号连线---------------//
+	// wrapper 侧监测：intf_rdy 已同步到业务域，训练器另给出字对齐状态。
+	assign o_rx_accept = i_intf_ready_user && i_word_aligned && i_rx_word_valid;
 endmodule
 ```
 

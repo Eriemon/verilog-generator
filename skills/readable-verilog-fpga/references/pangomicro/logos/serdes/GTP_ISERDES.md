@@ -10,28 +10,61 @@
 
 字时钟与高速时钟同源，高速钟为字钟的两倍。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module gtp_iserdes_example(
-    input wire serial_in,
-    input wire fast_clk,
-    input wire word_clk,
-    input wire reset,
-    output wire [7:0] rx_bus
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_ISERDES
+// Module Name: gtp_iserdes_example
+// Description: Uses GTP_ISERDES for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_ISERDES.md
+// Dependencies: GTP_ISERDES
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_ISERDES
+// 模块名称: gtp_iserdes_example
+// 模块说明: 在 I/O 侧用高速采样时钟接收一条串行数据线，再在字时钟域输出多个并行位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_ISERDES.md
+// 依赖文件: GTP_ISERDES
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_iserdes_example
+(
+	//-----------------串并转换-----------------//
+	input wire i_serial_in,                     // DI：来自输入缓冲的单比特数据
+
+	//----------------时钟与复位----------------//
+	input wire i_fast_clk,                      // DESCLK：普通 IDES4 解串用高速时钟
+	input wire i_word_clk,                      // RCLK：并行字在字时钟域输出
+	input wire i_reset,                         // RST：高有效本地复位
+
+	//-----------------串并转换-----------------//
+	output wire [7:0] o_rx_bus                  // DO：8 位物理输出；本模式取高四位
 );
 
-    // 字时钟与高速时钟同源，高速钟为字钟的两倍。
-    GTP_ISERDES #(
-        .ISERDES_MODE("IDES4")   // 参数，选普通输入的 1:4 DDR 解串。
-    )u_core(
-        .DI(serial_in),     // 1 位，来自输入缓冲的单比特数据。
-        .DESCLK(fast_clk),  // 1 位，普通 IDES4 解串用高速时钟。
-        .ICLK(fast_clk),    // 1 位，连接同源的输入采样时钟。
-        .RCLK(word_clk),    // 1 位，并行字在字时钟域输出。
-        .WADDR(3'b000),     // 3 位，普通模式不用存储接口写地址。
-        .RADDR(3'b000),     // 3 位，普通模式不用存储接口读地址。
-        .RST(reset),        // 1 位，高有效本地复位。
-        .DO(rx_bus)         // 8 位，8 位物理输出；本模式取高四位。
-    );
+	//--------------模块实例化区域--------------//
+	// 字时钟与高速时钟同源，高速钟为字钟的两倍。
+	GTP_ISERDES #(
+		.ISERDES_MODE("IDES4")                  // 参数，选普通输入的 1:4 DDR 解串。
+	)u_core(
+		.DI(i_serial_in),                       // 1 位，来自输入缓冲的单比特数据。
+		.DESCLK(i_fast_clk),                    // 1 位，普通 IDES4 解串用高速时钟。
+		.ICLK(i_fast_clk),                      // 1 位，连接同源的输入采样时钟。
+		.RCLK(i_word_clk),                      // 1 位，并行字在字时钟域输出。
+		.WADDR(3'b000),                         // 3 位，普通模式不用存储接口写地址。
+		.RADDR(3'b000),                         // 3 位，普通模式不用存储接口读地址。
+		.RST(i_reset),                          // 1 位，高有效本地复位。
+		.DO(o_rx_bus)                           // 8 位，8 位物理输出；本模式取高四位。
+	);
 endmodule
 ```
 

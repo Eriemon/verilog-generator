@@ -10,35 +10,74 @@
 
 例化 8 位总线与双向同步链。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module xpm_cdc_handshake_example(
-    input wire src_clk,
-    input wire [7:0] held_word,
-    input wire send_level,
-    input wire dst_clk,
-    input wire ack,
-    output wire received,
-    output wire [7:0] dst_word,
-    output wire req
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: XPM_CDC_HANDSHAKE
+// Module Name: xpm_cdc_handshake_example
+// Description: Uses xpm_cdc_handshake for clock-domain crossing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: XPM_CDC_HANDSHAKE.md
+// Dependencies: xpm_cdc_handshake
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: XPM_CDC_HANDSHAKE
+// 模块名称: xpm_cdc_handshake_example
+// 模块说明: 用请求和确认把一个多位字完整交给另一时钟域。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: XPM_CDC_HANDSHAKE.md
+// 依赖文件: xpm_cdc_handshake
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module xpm_cdc_handshake_example
+(
+	//-----------------源时钟域-----------------//
+	input wire i_src_clk,                       // src_clk：源端控制时钟
+
+	//-----------------跨域传输-----------------//
+	input wire [7:0] i_held_word,               // src_in：源寄存器保持整个在途字
+	input wire i_send_level,                    // src_send：源请求保持到 src_rcv 返回
+
+	//----------------目的时钟域----------------//
+	input wire i_dst_clk,                       // dest_clk：目的域时钟
+
+	//-----------------跨域传输-----------------//
+	input wire i_ack,                           // dest_ack：目的域接受后置高，req 撤销后清零
+	output wire o_received,                     // src_rcv：源域确认，驱动四相握手回零
+
+	//----------------目的时钟域----------------//
+	output wire [7:0] o_dst_word,               // dest_out：目的域数据，仅在有效请求期间消费
+
+	//-----------------跨域传输-----------------//
+	output wire o_req                           // dest_req：目的域请求电平，每次请求只消费一次
 );
 
-    // 例化 8 位总线与双向同步链。
-    xpm_cdc_handshake #(
-        .WIDTH(8),           // 参数，一次握手交付整个 8 位字。
-        .DEST_EXT_HSK(1),    // 参数，由目的逻辑显式提供 dest_ack。
-        .DEST_SYNC_FF(3),    // 参数，向目的域传请求的同步级数。
-        .SRC_SYNC_FF(3),     // 参数，向源域传接收确认的同步级数。
-        .SIM_ASSERT_CHK(1)   // 参数，启用宏的协议检查。
-    )u_core(
-        .src_clk(src_clk),      // 1 位，源端控制时钟。
-        .src_in(held_word),     // 8 位，源寄存器保持整个在途字。
-        .src_send(send_level),  // 1 位，源请求保持到 src_rcv 返回。
-        .src_rcv(received),     // 1 位，源域确认，驱动四相握手回零。
-        .dest_clk(dst_clk),     // 1 位，目的域时钟。
-        .dest_out(dst_word),    // 8 位，目的域数据，仅在有效请求期间消费。
-        .dest_req(req),         // 1 位，目的域请求电平，每次请求只消费一次。
-        .dest_ack(ack)          // 1 位，目的域接受后置高，req 撤销后清零。
-    );
+	//--------------模块实例化区域--------------//
+	// 例化 8 位总线与双向同步链。
+	xpm_cdc_handshake #(
+		.WIDTH(8),                              // 参数，一次握手交付整个 8 位字。
+		.DEST_EXT_HSK(1),                       // 参数，由目的逻辑显式提供 dest_ack。
+		.DEST_SYNC_FF(3),                       // 参数，向目的域传请求的同步级数。
+		.SRC_SYNC_FF(3),                        // 参数，向源域传接收确认的同步级数。
+		.SIM_ASSERT_CHK(1)                      // 参数，启用宏的协议检查。
+	)u_core(
+		.src_clk(i_src_clk),                    // 1 位，源端控制时钟。
+		.src_in(i_held_word),                   // 8 位，源寄存器保持整个在途字。
+		.src_send(i_send_level),                // 1 位，源请求保持到 src_rcv 返回。
+		.src_rcv(o_received),                   // 1 位，源域确认，驱动四相握手回零。
+		.dest_clk(i_dst_clk),                   // 1 位，目的域时钟。
+		.dest_out(o_dst_word),                  // 8 位，目的域数据，仅在有效请求期间消费。
+		.dest_req(o_req),                       // 1 位，目的域请求电平，每次请求只消费一次。
+		.dest_ack(i_ack)                        // 1 位，目的域接受后置高，req 撤销后清零。
+	);
 endmodule
 ```
 

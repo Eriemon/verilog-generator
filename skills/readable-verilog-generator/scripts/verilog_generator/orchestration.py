@@ -78,7 +78,7 @@ WORKSPACE_ENTRY = "../readable-verilog-workspace/SKILL.md"
 def workspace_handoff(action, lead_entry):
     """Bind the workspace skill before known writes, or when a read-only action turns into a file operation."""
     if action["kind"] in {"prepare_spec", "edit_spec", "revise", "render_waveform", "organize_workspace",
-                          "write_model", "repair_model", "write_rtl", "repair_interface", "repair_comb_path", "document_always", "document_blocks", "write_testbench", "repair_trace",
+                          "write_model", "repair_model", "write_rtl", "repair_interface", "repair_comb_path", "document_always", "document_blocks", "write_testbench", "document_testbench", "repair_self_check", "repair_trace",
                           "write_manuals", "export_manuals"}:
         entries = action.setdefault("required_entries", [lead_entry])
         if WORKSPACE_ENTRY not in entries:
@@ -101,7 +101,7 @@ def next_action(result, task):
     if result.get("active_skills"):
         lead = result["active_skills"][0]["entry"]
         workspace_handoff(action, lead)
-        if result["next_skill"] in {"readable-verilog-spec", "readable-verilog-generate", "readable-verilog-edit"}:
+        if result["next_skill"] in {"readable-verilog-spec", "readable-verilog-rtl-implement", "readable-verilog-edit"}:
             bus_entry = "../readable-verilog-bus/SKILL.md"
             if any(pin.get("suggested_protocol_name") for module in result.get("interface_review", ())
                    for pin in module["ports"]):
@@ -171,10 +171,9 @@ def _stage_action(result, task):
         if task.get("dsh_session"):
             return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "spec_files": result["spec_files"],
                     "question": result["question"], "tool": "verilog_confirm_spec",
-                    "instruction": "本轮已完成校验与渲染。现在把 question 中的正文链接发到对话，同一步调用 verilog_confirm_spec 展示完整正文和波形链接，等待用户决定。"}
+                    "instruction": "原样展示 next_action.question 的完整 Markdown，保留表格、规格链接、时序图链接和版本差异提示。同一步调用 verilog_confirm_spec，等待用户决定。"}
         return {"kind": "ask_user", "wait_for_user_reply": True, "documents": result["documents"], "spec_files": result["spec_files"], "question": result["question"],
-                "instruction": "按 spec 技能的确认事项表，从当前版本提取功能、外部接口、验收判据，以及适用的总线、并行、状态、缓冲等约定。"
-                               "先把 spec_files 中的每份 Markdown 作为附件或 question 中的可打开链接发到对话，再展示“事项｜本次约定或待选方案｜验收示例”和相应波形，发出确认问题后停止。"
+                "instruction": "原样展示 next_action.question 的完整 Markdown，保留表格、规格链接、时序图链接和版本差异提示。"
                                "展示后执行 argv_after_approval 让用户亲自决定本版。Windows 弹窗默认否；终端或桌面无法取得用户操作时停在此步。代理不得代点、代输或代填回执。要求修改则修订并重新展示。",
                 "argv_after_approval": [*cli, "dispatch", "--work-dir", root, "--confirm", result["revision"]]}
     if status in ("resolve_goal_conflict", "await_user_resume"):
@@ -184,9 +183,15 @@ def _stage_action(result, task):
     action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
     if status == "write_testbench" and "testbench_inputs" in result:
         action.update(result["testbench_inputs"])
-        action["instruction"] = ('按 case_files 顺序驱动 inputs，依各场景约定采样真实 DUT 输出。每例从第 0 拍起，每拍输出一行，'
+        action["instruction"] = ('在 tb_file 编写自检台，顶层使用 tb_top；tb_manual 是手册阶段的对应说明路径。'
+                                 '写全模块头、声明分组、过程和任务用途。按 case_files 顺序驱动 inputs，依各场景约定采样真实 DUT 输出。每例从第 0 拍起，每拍输出一行，'
                                  '例如 RVG_TRACE {"case":"toggle","cycle":0,"outputs":{"y":1}}。替换为实际场景 ID 和全部 output_ports。'
-                                 '四态值写成 JSON 字符串 "x" 或 "z"。填入 TB 文件与顶层，执行 resume_argv_template 完成对拍。')
+                                 '四态值写成 JSON 字符串 "x" 或 "z"。全部检查完成后单独输出一行 pass_marker；'
+                                 '首次失配或超时输出 fail_marker 和诊断，并以非零状态退出。直接执行 resume_argv_template。')
+    if status == "document_testbench":
+        action["instruction"] = "按 missing_comments 的文件、行号和规则补齐 TB 注释，保留原激励、判据和采样时刻，再续跑。"
+    if status == "repair_self_check":
+        action["instruction"] = f"核对自检台的成功、失败和超时分支，按原场景重放。{result['problem']}"
     if status == "repair_trace":
         action["instruction"] = f"修复 testbench 的轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
     if status == "write_rtl":
@@ -200,7 +205,8 @@ def _stage_action(result, task):
         action["instruction"] = "按 paths 的源位置核对组合依赖和寄存边界；优先在既定接口与周期内重构。需改变延迟、吞吐或握手时先退回 spec 确认，再修改并对拍。"
     for row in result["active_skills"]:
         if (row["skill"] == "readable-verilog-compact" or
-                (row["skill"] == "readable-verilog-classify" and result["next_skill"] in {"readable-verilog-generate", "readable-verilog-edit"})):
+                (row["skill"] == "readable-verilog-classify" and (result["next_skill"] in {"readable-verilog-rtl-implement", "readable-verilog-edit"}
+                 or status in {"write_testbench", "document_testbench"}))):
             action.setdefault("required_entries", [result["active_skills"][0]["entry"]]).append(row["entry"])
         if row["skill"] == "readable-verilog-pipeline" and status in {"write_rtl", "repair_comb_path"}:
             action.setdefault("required_entries", [result["active_skills"][0]["entry"]]).append(row["entry"])
@@ -231,9 +237,12 @@ def _stage_action(result, task):
                 resume.extend(["--source", source])
             if status == "write_testbench":
                 if not inputs.get("bench"):
-                    resume.extend(["--testbench", "<tb_file>"])
+                    resume.extend(["--testbench", action["tb_file"]])
                 if not inputs.get("top"):
-                    resume.extend(["--top", "<tb_top>"])
+                    resume.extend(["--top", action["tb_top"]])
+                for flag, key in (("--pass-marker", "pass_marker"), ("--fail-marker", "fail_marker")):
+                    if not inputs.get(key):
+                        resume.extend([flag, action[key]])
             action["resume_argv_template"] = resume
         else:
             action["resume_after_work"] = resume
@@ -246,7 +255,7 @@ def attach_plan(result, task, observation):
         ("workspace", "工作区目录与源文件归属明确"),
         ("spec", "用户已确认与本次交付相关的行为、接口、验收示例及设计约定"),
         ("model", "独立模型通过场景并产生同版 golden"),
-        ("generate", "RTL 已实现或修复，模块头、区域与职责说明已随代码核对"),
+        ("rtl-implement", "RTL 已实现或修复，模块头、区域与职责说明已随代码核对"),
         ("format", "排版差异已处理或已说明保留原因"),
         ("review", "寄存器输入的跨连线组合路径与接口已核对，已有注释对齐完成，模块头、区域和代码说明齐备"),
         ("verify", "实际 TB 逐拍对齐 golden，生成验证记录"),
@@ -258,7 +267,7 @@ def attach_plan(result, task, observation):
     # A debug or edit handoff changes the owner without advancing the design phase.
     current = (result["next_skill"] or "").removeprefix("readable-verilog-") or None
     if result["status"] == "select_sources" or current == "edit":
-        current = "generate"
+        current = "rtl-implement"
     if current == "debug":
         current = "verify" if "simulation" in result or result["status"] == "diagnose_mismatch" else "review"
     result["next_action"] = next_action(result, task)
@@ -277,7 +286,7 @@ def attach_progress(result):
     plan = result["plan"]
     route = result["task_type"]
     titles = {"workspace": "整理工作区与源清单", "spec": "核对与确认规格", "model": "建立模型并冻结 golden",
-              "generate": "实现或修复 RTL", "format": "排版与分组", "review": "静态审查",
+              "rtl-implement": "实现或修复 RTL", "format": "排版与分组", "review": "静态审查",
               "verify": "编译与验证", "manual": "出版规格书与实现手册", "edit": "修改 RTL", "debug": "定位故障"}
     names = [s["skill"].removeprefix("readable-verilog-") for s in plan["stages"]]
     finished = result["passed"] and result["status"] in {"complete", "design_verified"}

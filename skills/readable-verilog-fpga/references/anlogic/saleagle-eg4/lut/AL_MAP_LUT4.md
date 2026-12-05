@@ -10,23 +10,52 @@
 
 本例使用最简单的 A 直通，同时让用于网表的方程与用于功能模型的 INIT 相符。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module al_map_lut4_example(
-    input wire in_bit,
-    output wire out_bit
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: AL_MAP_LUT4
+// Module Name: al_map_lut4_example
+// Description: Uses AL_MAP_LUT4 for combinational lookup.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: AL_MAP_LUT4.md
+// Dependencies: AL_MAP_LUT4
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: AL_MAP_LUT4
+// 模块名称: al_map_lut4_example
+// 模块说明: 在 Eagle 综合映射网表中表示四输入组合函数。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: AL_MAP_LUT4.md
+// 依赖文件: AL_MAP_LUT4
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module al_map_lut4_example
+(
+	//----------------查表与选择----------------//
+	input wire i_in_bit,                        // a：最低权输入，信号沿组合路径传到 o
+	output wire o_out_bit                       // o：小写 formal，为一位组合输出
 );
 
-    // 本例使用最简单的 A 直通，同时让用于网表的方程与用于功能模型的 INIT 相符。
-    AL_MAP_LUT4 #(
-        .INIT(16'hAAAA),  // 参数，奇数地址置位，实际输出仅依赖最低地址位 a。
-        .EQN("(A)")       // 参数，对应同一逻辑的映射方程。
-    )u_core(
-        .a(in_bit),   // 1 位，最低权输入，信号沿组合路径传到 o。
-        .b(1'b0),     // 1 位，此方程不依赖第二个输入。
-        .c(1'b0),     // 1 位，此方程不依赖第三个输入。
-        .d(1'b0),     // 1 位，此方程不依赖第四个输入。
-        .o(out_bit)   // 1 位，小写 formal，为一位组合输出。
-    );
+	//--------------模块实例化区域--------------//
+	// 本例使用最简单的 A 直通，同时让用于网表的方程与用于功能模型的 INIT 相符。
+	AL_MAP_LUT4 #(
+		.INIT(16'hAAAA),                        // 参数，奇数地址置位，实际输出仅依赖最低地址位 a。
+		.EQN("(A)")                             // 参数，对应同一逻辑的映射方程。
+	)u_core(
+		.a(i_in_bit),                           // 1 位，最低权输入，信号沿组合路径传到 o。
+		.b(1'b0),                               // 1 位，此方程不依赖第二个输入。
+		.c(1'b0),                               // 1 位，此方程不依赖第三个输入。
+		.d(1'b0),                               // 1 位，此方程不依赖第四个输入。
+		.o(o_out_bit)                           // 1 位，小写 formal，为一位组合输出。
+	);
 endmodule
 ```
 

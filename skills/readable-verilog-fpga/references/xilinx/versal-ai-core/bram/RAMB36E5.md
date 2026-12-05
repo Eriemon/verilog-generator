@@ -23,75 +23,107 @@ UltraScale/UltraScale+ 使用 E2；Versal AI Core 使用 E5。本例启用 A 口
 
 A 口每字 4 个字节及对应的校验位，校验输入固定为零；B 口停用。E5 物理地址为 12 位，字地址左移 2 位。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `o_read_data`。
+
 ```verilog
-module ramb36e5_example(
-    input wire clk,
-    input wire en,
-    input wire [3:0] we,
-    input wire [9:0] addr,
-    input wire [31:0] din,
-    output wire [31:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: RAMB36E5
+// Module Name: ramb36e5_example
+// Description: Uses RAMB36E5 for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: RAMB36E5.md
+// Dependencies: RAMB36E5
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: RAMB36E5
+// 模块名称: ramb36e5_example
+// 模块说明: 在一个 36 Kbit 块 RAM 中保存按地址读写的字。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: RAMB36E5.md
+// 依赖文件: RAMB36E5
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ramb36e5_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // CLKARDCLK：A 口时钟
+
+	//----------------存储器访问----------------//
+	input wire i_enable,                        // ENARDEN：使能读写访问
+	input wire [3:0] i_write_enable,            // WEA：各位置 1 写入对应字节
+	input wire [9:0] i_addr,                    // 本次事务的访问地址
+	input wire [31:0] i_write_data,             // DINADIN：四个字节待写数据
+	output wire [31:0] o_read_data              // DOUTADOUT：同步读出的用户字
 );
 
-    RAMB36E5 #(
-        .READ_WIDTH_A(36),               // 参数，读出 32 位数据及 4 位校验。
-        .WRITE_WIDTH_A(36),              // 参数，四个 lane 分别写 8 位数据和 1 位校验。
-        .READ_WIDTH_B(0),                // 参数，禁用 B 口读数据。
-        .WRITE_WIDTH_B(0),               // 参数，禁用 B 口写数据。
-        .DOA_REG(0),                     // 参数，旁路额外读输出寄存器。
-        .WRITE_MODE_A("READ_FIRST")      // 参数，同址写入时输出旧字。
-    )u_mem(
-        .CASDOUTA(),                     // 32 位，本例禁用级联。
-        .CASDOUTB(),                     // 32 位，本例禁用级联。
-        .CASDOUTPA(),                    // 4 位，本例禁用级联。
-        .CASDOUTPB(),                    // 4 位，本例禁用级联。
-        .CASOUTDBITERR(),                // 1 位，本例禁用级联。
-        .CASOUTSBITERR(),                // 1 位，本例禁用级联。
-        .DBITERR(),                      // 1 位，本例忽略该输出。
-        .DOUTADOUT(q),                   // 32 位，同步读出的用户字。
-        .DOUTBDOUT(),                    // 32 位，本例忽略该输出。
-        .DOUTPADOUTP(),                  // 4 位，本例忽略该输出。
-        .DOUTPBDOUTP(),                  // 4 位，本例忽略该输出。
-        .SBITERR(),                      // 1 位，本例忽略该输出。
-        .ADDRARDADDR({addr, 2'b0}),      // 12 位，高十位选择用户字。
-        .ADDRBWRADDR(12'b0),             // 12 位，固定为零，关闭相应控制或将未用数据位清零。
-        .ARST_A(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .ARST_B(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .CASDINA(32'b0),                 // 32 位，本例禁用级联。
-        .CASDINB(32'b0),                 // 32 位，本例禁用级联。
-        .CASDINPA(4'b0),                 // 4 位，本例禁用级联。
-        .CASDINPB(4'b0),                 // 4 位，本例禁用级联。
-        .CASDOMUXA(1'b0),                // 1 位，本例禁用级联。
-        .CASDOMUXB(1'b0),                // 1 位，本例禁用级联。
-        .CASDOMUXEN_A(1'b0),             // 1 位，本例禁用级联。
-        .CASDOMUXEN_B(1'b0),             // 1 位，本例禁用级联。
-        .CASINDBITERR(1'b0),             // 1 位，本例禁用级联。
-        .CASINSBITERR(1'b0),             // 1 位，本例禁用级联。
-        .CASOREGIMUXA(1'b0),             // 1 位，本例禁用级联。
-        .CASOREGIMUXB(1'b0),             // 1 位，本例禁用级联。
-        .CASOREGIMUXEN_A(1'b0),          // 1 位，本例禁用级联。
-        .CASOREGIMUXEN_B(1'b0),          // 1 位，本例禁用级联。
-        .CLKARDCLK(clk),                 // 1 位，A 口时钟。
-        .CLKBWRCLK(clk),                 // 1 位，停用的 B 口沿用同一时钟。
-        .DINADIN(din),                   // 32 位，四个字节待写数据。
-        .DINBDIN(32'b0),                 // 32 位，固定为零，关闭相应控制或将未用数据位清零。
-        .DINPADINP(4'b0),                // 4 位，固定为零，关闭相应控制或将未用数据位清零。
-        .DINPBDINP(4'b0),                // 4 位，固定为零，关闭相应控制或将未用数据位清零。
-        .ECCPIPECE(1'b0),                // 1 位，本例不启用 ECC 注错或流水。
-        .ENARDEN(en),                    // 1 位，使能读写访问。
-        .ENBWREN(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .INJECTDBITERR(1'b0),            // 1 位，本例不启用 ECC 注错或流水。
-        .INJECTSBITERR(1'b0),            // 1 位，本例不启用 ECC 注错或流水。
-        .REGCEAREGCE(1'b1),              // 1 位，A 口输出级允许更新。
-        .REGCEB(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .RSTRAMARSTRAM(1'b0),            // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .RSTRAMB(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .RSTREGARSTREG(1'b0),            // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .RSTREGB(1'b0),                  // 1 位，固定为零，关闭相应控制或将未用数据位清零。
-        .SLEEP(1'b0),                    // 1 位，禁用休眠。
-        .WEA(we),                        // 4 位，各位置 1 写入对应字节。
-        .WEBWE(9'b0)                     // 9 位，固定为零，关闭相应控制或将未用数据位清零。
-    );
+	//--------------模块实例化区域--------------//
+	// RAMB36E5：在一个 36 Kbit 块 RAM 中保存按地址读写的字。
+	RAMB36E5 #(
+		.READ_WIDTH_A(36),                      // 参数，读出 32 位数据及 4 位校验。
+		.WRITE_WIDTH_A(36),                     // 参数，四个 lane 分别写 8 位数据和 1 位校验。
+		.READ_WIDTH_B(0),                       // 参数，禁用 B 口读数据。
+		.WRITE_WIDTH_B(0),                      // 参数，禁用 B 口写数据。
+		.DOA_REG(0),                            // 参数，旁路额外读输出寄存器。
+		.WRITE_MODE_A("READ_FIRST")             // 参数，同址写入时输出旧字。
+	)u_mem(
+		.CASDOUTA(),                            // 32 位，本例禁用级联。
+		.CASDOUTB(),                            // 32 位，本例禁用级联。
+		.CASDOUTPA(),                           // 4 位，本例禁用级联。
+		.CASDOUTPB(),                           // 4 位，本例禁用级联。
+		.CASOUTDBITERR(),                       // 1 位，本例禁用级联。
+		.CASOUTSBITERR(),                       // 1 位，本例禁用级联。
+		.DBITERR(),                             // 1 位，本例忽略该输出。
+		.DOUTADOUT(o_read_data),                // 32 位，同步读出的用户字。
+		.DOUTBDOUT(),                           // 32 位，本例忽略该输出。
+		.DOUTPADOUTP(),                         // 4 位，本例忽略该输出。
+		.DOUTPBDOUTP(),                         // 4 位，本例忽略该输出。
+		.SBITERR(),                             // 1 位，本例忽略该输出。
+		.ADDRARDADDR({i_addr, 2'b0}),           // 12 位，高十位选择用户字。
+		.ADDRBWRADDR(12'b0),                    // 12 位，固定为零，关闭相应控制或将未用数据位清零。
+		.ARST_A(1'b0),                          // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.ARST_B(1'b0),                          // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.CASDINA(32'b0),                        // 32 位，本例禁用级联。
+		.CASDINB(32'b0),                        // 32 位，本例禁用级联。
+		.CASDINPA(4'b0),                        // 4 位，本例禁用级联。
+		.CASDINPB(4'b0),                        // 4 位，本例禁用级联。
+		.CASDOMUXA(1'b0),                       // 1 位，本例禁用级联。
+		.CASDOMUXB(1'b0),                       // 1 位，本例禁用级联。
+		.CASDOMUXEN_A(1'b0),                    // 1 位，本例禁用级联。
+		.CASDOMUXEN_B(1'b0),                    // 1 位，本例禁用级联。
+		.CASINDBITERR(1'b0),                    // 1 位，本例禁用级联。
+		.CASINSBITERR(1'b0),                    // 1 位，本例禁用级联。
+		.CASOREGIMUXA(1'b0),                    // 1 位，本例禁用级联。
+		.CASOREGIMUXB(1'b0),                    // 1 位，本例禁用级联。
+		.CASOREGIMUXEN_A(1'b0),                 // 1 位，本例禁用级联。
+		.CASOREGIMUXEN_B(1'b0),                 // 1 位，本例禁用级联。
+		.CLKARDCLK(i_clk),                      // 1 位，A 口时钟。
+		.CLKBWRCLK(i_clk),                      // 1 位，停用的 B 口沿用同一时钟。
+		.DINADIN(i_write_data),                 // 32 位，四个字节待写数据。
+		.DINBDIN(32'b0),                        // 32 位，固定为零，关闭相应控制或将未用数据位清零。
+		.DINPADINP(4'b0),                       // 4 位，固定为零，关闭相应控制或将未用数据位清零。
+		.DINPBDINP(4'b0),                       // 4 位，固定为零，关闭相应控制或将未用数据位清零。
+		.ECCPIPECE(1'b0),                       // 1 位，本例不启用 ECC 注错或流水。
+		.ENARDEN(i_enable),                     // 1 位，使能读写访问。
+		.ENBWREN(1'b0),                         // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.INJECTDBITERR(1'b0),                   // 1 位，本例不启用 ECC 注错或流水。
+		.INJECTSBITERR(1'b0),                   // 1 位，本例不启用 ECC 注错或流水。
+		.REGCEAREGCE(1'b1),                     // 1 位，A 口输出级允许更新。
+		.REGCEB(1'b0),                          // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.RSTRAMARSTRAM(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.RSTRAMB(1'b0),                         // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.RSTREGARSTREG(1'b0),                   // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.RSTREGB(1'b0),                         // 1 位，固定为零，关闭相应控制或将未用数据位清零。
+		.SLEEP(1'b0),                           // 1 位，禁用休眠。
+		.WEA(i_write_enable),                   // 4 位，各位置 1 写入对应字节。
+		.WEBWE(9'b0)                            // 9 位，固定为零，关闭相应控制或将未用数据位清零。
+	);
 endmodule
 ```
 

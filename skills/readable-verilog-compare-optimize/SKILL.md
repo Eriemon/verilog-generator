@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-compare-optimize
 description: Use when optimizing Verilog relational or equality predicates, counter thresholds, power-of-two bounds, constant decodes or complementary comparisons for area or timing.
+metadata:
+  version: "1.0.0"
 ---
 
 # 比较判断优化

@@ -22,35 +22,68 @@ Gowin SystemIO 的 8:1 输出路径。每个 PCLK 周期接受一个并行字，
 
 按下列接法把 byte 的 bit0 映给 D0，接收端用训练字标记字起点并按所选器件时序图核对第一位。不要用另一个 always 块在普通逻辑中把两个不相关时钟拼接成 FCLK。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module oser8_example(
-    input wire [7:0] data,
-    input wire word_clk,
-    input wire fast_clk,
-    input wire reset,
-    output wire serial_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: OSER8
+// Module Name: oser8_example
+// Description: Uses OSER8 for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: OSER8.md
+// Dependencies: OSER8
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: OSER8
+// 模块名称: oser8_example
+// 模块说明: 在字时钟沿装入并行数据，再按高速时钟逐位送到输出管脚。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: OSER8.md
+// 依赖文件: OSER8
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module oser8_example
+(
+	//-----------------串并转换-----------------//
+	input wire [7:0] i_data,                    // 串并转换载荷
+
+	//----------------时钟与复位----------------//
+	input wire i_word_clk,                      // PCLK：并行字时钟，装入一组 8 位
+	input wire i_fast_clk,                      // FCLK：高速双沿发送时钟，本例为字钟的 4 倍
+	input wire i_reset,                         // RESET：异步复位，等待时钟稳定后释放
+
+	//-----------------串并转换-----------------//
+	output wire o_serial_data                   // Q0：串行数据输出，接管脚输出缓冲
 );
 
-    // Q0 是串行数据，Q1 是输出三态控制。
-    OSER8 u_serialize(
-        .D0(data[0]),      // 1 位，并行字第 0 位，映射到第 0 号串行位槽。
-        .D1(data[1]),      // 1 位，并行字第 1 位，映射到第 1 号串行位槽。
-        .D2(data[2]),      // 1 位，并行字第 2 位，映射到第 2 号串行位槽。
-        .D3(data[3]),      // 1 位，并行字第 3 位，映射到第 3 号串行位槽。
-        .D4(data[4]),      // 1 位，并行字第 4 位，映射到第 4 号串行位槽。
-        .D5(data[5]),      // 1 位，并行字第 5 位，映射到第 5 号串行位槽。
-        .D6(data[6]),      // 1 位，并行字第 6 位，映射到第 6 号串行位槽。
-        .D7(data[7]),      // 1 位，并行字第 7 位，映射到第 7 号串行位槽。
-        .TX0(1'b0),        // 1 位，三态序列第 0 位固定低，本例只使用 Q0 单向数据。
-        .TX1(1'b0),        // 1 位，三态序列第 1 位固定低，本例只使用 Q0 单向数据。
-        .TX2(1'b0),        // 1 位，三态序列第 2 位固定低，本例只使用 Q0 单向数据。
-        .TX3(1'b0),        // 1 位，三态序列第 3 位固定低，本例只使用 Q0 单向数据。
-        .PCLK(word_clk),   // 1 位，并行字时钟，装入一组 8 位。
-        .FCLK(fast_clk),   // 1 位，高速双沿发送时钟，本例为字钟的 4 倍。
-        .RESET(reset),     // 1 位，异步复位，等待时钟稳定后释放。
-        .Q0(serial_data),  // 1 位，串行数据输出，接管脚输出缓冲。
-        .Q1()              // 1 位，未使用输出三态通路，三态控制输出留空。
-    );
+	//--------------模块实例化区域--------------//
+	// Q0 是串行数据，Q1 是输出三态控制。
+	OSER8 u_serialize(
+		.D0(i_data[0]),                         // 1 位，并行字第 0 位，映射到第 0 号串行位槽。
+		.D1(i_data[1]),                         // 1 位，并行字第 1 位，映射到第 1 号串行位槽。
+		.D2(i_data[2]),                         // 1 位，并行字第 2 位，映射到第 2 号串行位槽。
+		.D3(i_data[3]),                         // 1 位，并行字第 3 位，映射到第 3 号串行位槽。
+		.D4(i_data[4]),                         // 1 位，并行字第 4 位，映射到第 4 号串行位槽。
+		.D5(i_data[5]),                         // 1 位，并行字第 5 位，映射到第 5 号串行位槽。
+		.D6(i_data[6]),                         // 1 位，并行字第 6 位，映射到第 6 号串行位槽。
+		.D7(i_data[7]),                         // 1 位，并行字第 7 位，映射到第 7 号串行位槽。
+		.TX0(1'b0),                             // 1 位，三态序列第 0 位固定低，本例只使用 Q0 单向数据。
+		.TX1(1'b0),                             // 1 位，三态序列第 1 位固定低，本例只使用 Q0 单向数据。
+		.TX2(1'b0),                             // 1 位，三态序列第 2 位固定低，本例只使用 Q0 单向数据。
+		.TX3(1'b0),                             // 1 位，三态序列第 3 位固定低，本例只使用 Q0 单向数据。
+		.PCLK(i_word_clk),                      // 1 位，并行字时钟，装入一组 8 位。
+		.FCLK(i_fast_clk),                      // 1 位，高速双沿发送时钟，本例为字钟的 4 倍。
+		.RESET(i_reset),                        // 1 位，异步复位，等待时钟稳定后释放。
+		.Q0(o_serial_data),                     // 1 位，串行数据输出，接管脚输出缓冲。
+		.Q1()                                   // 1 位，未使用输出三态通路，三态控制输出留空。
+	);
 endmodule
 ```
 

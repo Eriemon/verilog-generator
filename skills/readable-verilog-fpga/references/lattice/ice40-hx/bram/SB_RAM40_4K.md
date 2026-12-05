@@ -22,35 +22,70 @@ iCE40 EBR 用 READ_MODE=WRITE_MODE=0 配成 256×16，具有独立读写端口�
 
 下例两端同钟且读写分拍，也可分别接读写时钟；异步同址访问需上层避让。SPRAM 节省大容量单口空间，但不能给两个独立时钟的 FIFO 各分配一个端口。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `o_read_data`。
+
 ```verilog
-module sb_ram40_4k_example(
-    input wire clk,
-    input wire rd_en,
-    input wire [7:0] raddr,
-    input wire wr_en,
-    input wire [7:0] waddr,
-    input wire [15:0] wdata,
-    input wire [15:0] mask,
-    output wire [15:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: SB_RAM40_4K
+// Module Name: sb_ram40_4k_example
+// Description: Uses SB_RAM40_4K for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: SB_RAM40_4K.md
+// Dependencies: SB_RAM40_4K
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: SB_RAM40_4K
+// 模块名称: sb_ram40_4k_example
+// 模块说明: 用 iCE40 的 4 Kbit 嵌入式 RAM 存放小型双端口缓冲区。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: SB_RAM40_4K.md
+// 依赖文件: SB_RAM40_4K
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module sb_ram40_4k_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // RCLK：读端上升沿时钟
+
+	//------------------读端口------------------//
+	input wire i_rd_en,                         // RE：高时发起一次读
+	input wire [7:0] i_raddr,                   // 读端口字地址
+
+	//------------------写端口------------------//
+	input wire i_wr_en,                         // WE：高时在有效沿执行写入
+	input wire [7:0] i_waddr,                   // 写端口字地址
+	input wire [15:0] i_wdata,                  // WDATA：16 位待写字
+
+	//----------------存储器访问----------------//
+	input wire [15:0] i_mask,                   // MASK：16 位逐位掩码；1 保留旧位，0 允许更新
+	output wire [15:0] o_read_data              // RDATA：16 位同步读数据
 );
 
-    // 8 位字地址，高位清零；写屏蔽按位高有效。
-    SB_RAM40_4K #(
-        .READ_MODE(0),            // 参数，0 选择 256×16 的读组织。
-        .WRITE_MODE(0)            // 参数，0 选择相同的 256×16 写组织。
-    )u_words(
-        .RCLK(clk),               // 1 位，读端上升沿时钟。
-        .RCLKE(1'b1),             // 1 位，读端时钟使能恒高。
-        .RE(rd_en),               // 1 位，高时发起一次读。
-        .RADDR({3'b000, raddr}),  // 11 位，模式 0 仅用低 8 位字地址，高 3 位补零。
-        .RDATA(q),                // 16 位，16 位同步读数据。
-        .WCLK(clk),               // 1 位，写端与读端共用本例时钟。
-        .WCLKE(1'b1),             // 1 位，写端时钟使能恒高。
-        .WE(wr_en),               // 1 位，高时在有效沿执行写入。
-        .WADDR({3'b000, waddr}),  // 11 位，8 位写字地址零扩展为 11 位物理口。
-        .WDATA(wdata),            // 16 位，16 位待写字。
-        .MASK(mask)               // 16 位，16 位逐位掩码；1 保留旧位，0 允许更新。
-    );
+	//--------------模块实例化区域--------------//
+	// 8 位字地址，高位清零；写屏蔽按位高有效。
+	SB_RAM40_4K #(
+		.READ_MODE(0),                          // 参数，0 选择 256×16 的读组织。
+		.WRITE_MODE(0)                          // 参数，0 选择相同的 256×16 写组织。
+	)u_words(
+		.RCLK(i_clk),                           // 1 位，读端上升沿时钟。
+		.RCLKE(1'b1),                           // 1 位，读端时钟使能恒高。
+		.RE(i_rd_en),                           // 1 位，高时发起一次读。
+		.RADDR({3'b000, i_raddr}),              // 11 位，模式 0 仅用低 8 位字地址，高 3 位补零。
+		.RDATA(o_read_data),                    // 16 位，16 位同步读数据。
+		.WCLK(i_clk),                           // 1 位，写端与读端共用本例时钟。
+		.WCLKE(1'b1),                           // 1 位，写端时钟使能恒高。
+		.WE(i_wr_en),                           // 1 位，高时在有效沿执行写入。
+		.WADDR({3'b000, i_waddr}),              // 11 位，8 位写字地址零扩展为 11 位物理口。
+		.WDATA(i_wdata),                        // 16 位，16 位待写字。
+		.MASK(i_mask)                           // 16 位，16 位逐位掩码；1 保留旧位，0 允许更新。
+	);
 endmodule
 ```
 

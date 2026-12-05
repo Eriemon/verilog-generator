@@ -14,7 +14,7 @@ select_spec_questions 的命令模板分别传题干与答案，宿主可以直�
 
 DSH 规格问题批次的 next_action 指向原生 verilog_confirm_spec；通用工具无法完成该批次回执。prepare_spec 中给出原位起草、变化拍激励、独立检查点和 resume_after_work，供宿主在真实答复后继续，无需先实现一个逐拍模型。
 
-`_stage_action` 将 classify 加入 generate/edit 的必读技能，与 compact 和 workspace 一同交接。`document_always` 要求编辑主责按缺注释的位置说明每个过程的硬件作用，随后按原源清单复查。
+`_stage_action` 将 classify 加入 rtl-implement/edit 的必读技能，与 compact 和 workspace 一同交接。`document_always` 要求编辑主责按缺注释的位置说明每个过程的硬件作用，随后按原源清单复查。
 
 `await_confirmation` 的两类宿主交接都携带 spec_files。先在对话中提供当前版本每份模块规格的文件或链接，再等待用户决定；DSH 通过原生 Markdown 审阅卡呈现正文。简报模式保留同一文件清单。
 
@@ -61,3 +61,7 @@ attach_progress 将设计路线的当前阶段、阶段编号和终态转为 DSH
 `write_rtl` 回执要求随代码填写并核对模块头、区域与职责说明。修订阶段按 `document_blocks.missing_comments` 定位实体，补充事实后用原清单续跑。
 
 静态审查自动对齐已有注释，缺内容时回到 edit。多目标时序块的建议随当前动作交给模型，模型可直接拆分并用原激励验证，也可保留同块更新。
+
+await_confirmation 直接交付调度器已生成的 question。Codex 原样展示表格、规格链接、波形和修订差异；DSH 继续用该正文打开当前版本确认卡。
+
+write_testbench 的 resume_argv_template 使用具体路径、顶层和两个标记。已有输入清单和标记按原值传回；document_testbench 和 repair_self_check 沿用 verify 主责。

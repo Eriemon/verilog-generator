@@ -10,41 +10,74 @@
 
 高速采样/解串钟与字钟为同源 4:1，按所用 bank 的模板确定相位。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module gtp_iserdes_e2_example(
-    input wire serial_in,
-    input wire sample_clk,
-    input wire sample_clk_b,
-    input wire des_clk,
-    input wire word_clk,
-    input wire reset,
-    output wire [7:0] rx_bus
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_ISERDES_E2
+// Module Name: gtp_iserdes_e2_example
+// Description: Uses GTP_ISERDES_E2 for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_ISERDES_E2.md
+// Dependencies: GTP_ISERDES_E2
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_ISERDES_E2
+// 模块名称: gtp_iserdes_e2_example
+// 模块说明: 在 I/O 侧用高速采样时钟接收一条串行数据线，再在字时钟域输出多个并行位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_ISERDES_E2.md
+// 依赖文件: GTP_ISERDES_E2
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_iserdes_e2_example
+(
+	//-----------------串并转换-----------------//
+	input wire i_serial_in,                     // DI：输入缓冲输出的单比特数据
+
+	//----------------时钟与复位----------------//
+	input wire i_sample_clk,                    // ICLK：输入级高速采样时钟
+	input wire i_sample_clk_b,                  // ICLKB：互补采样时钟按所选 I/O 模板供给
+	input wire i_des_clk,                       // DESCLK：解串高速时钟，与采样源保持规定相位
+	input wire i_word_clk,                      // ICLKDIV：低速输出字时钟
+	input wire i_reset,                         // RST：高有效复位
+
+	//-----------------串并转换-----------------//
+	output wire [7:0] o_rx_bus                  // DO：8 位物理总线，按所选 4 位模式和训练结果选择数据位
 );
 
-    // 高速采样/解串钟与字钟为同源 4:1，按所用 bank 的模板确定相位。
-    GTP_ISERDES_E2 #(
-        .ISERDES_MODE("SDR1TO4"),  // 参数，在四个有效采样沿形成一个并行字。
-        .CASCADE_MODE("MASTER"),   // 参数，单块工作，不使用从单元。
-        .BITSLIP_EN("FALSE")       // 参数，本例固定字边界，未启用位滑。
-    )u_core(
-        .DI(serial_in),        // 1 位，输入缓冲输出的单比特数据。
-        .ICLK(sample_clk),     // 1 位，输入级高速采样时钟。
-        .ICLKB(sample_clk_b),  // 1 位，互补采样时钟按所选 I/O 模板供给。
-        .DESCLK(des_clk),      // 1 位，解串高速时钟，与采样源保持规定相位。
-        .ICLKDIV(word_clk),    // 1 位，低速输出字时钟。
-        .OCLK(1'b0),           // 1 位，普通输入模式不使用存储校准输出时钟。
-        .ICE0(1'b1),           // 1 位，第一时钟使能常开。
-        .ICE1(1'b1),           // 1 位，不用独立门控，第二使能同样置高。
-        .RST(reset),           // 1 位，高有效复位。
-        .BITSLIP(1'b0),        // 1 位，位滑功能关闭，输入保持无效。
-        .ISHIFTIN0(1'b0),      // 1 位，无级联前级，移位输入固定零。
-        .ISHIFTIN1(1'b0),      // 1 位，无级联前级，第二移位输入固定零。
-        .IFIFO_WADDR(3'b0),    // 3 位，普通模式不用输入 FIFO 写地址。
-        .IFIFO_RADDR(3'b0),    // 3 位，普通模式不用输入 FIFO 读地址。
-        .DO(rx_bus),           // 8 位，8 位物理总线，按所选 4 位模式和训练结果选择数据位。
-        .ISHIFTOUT0(),         // 1 位，不级联，无下一级接收。
-        .ISHIFTOUT1()          // 1 位，未使用第二级联输出。
-    );
+	//--------------模块实例化区域--------------//
+	// 高速采样/解串钟与字钟为同源 4:1，按所用 bank 的模板确定相位。
+	GTP_ISERDES_E2 #(
+		.ISERDES_MODE("SDR1TO4"),               // 参数，在四个有效采样沿形成一个并行字。
+		.CASCADE_MODE("MASTER"),                // 参数，单块工作，不使用从单元。
+		.BITSLIP_EN("FALSE")                    // 参数，本例固定字边界，未启用位滑。
+	)u_core(
+		.DI(i_serial_in),                       // 1 位，输入缓冲输出的单比特数据。
+		.ICLK(i_sample_clk),                    // 1 位，输入级高速采样时钟。
+		.ICLKB(i_sample_clk_b),                 // 1 位，互补采样时钟按所选 I/O 模板供给。
+		.DESCLK(i_des_clk),                     // 1 位，解串高速时钟，与采样源保持规定相位。
+		.ICLKDIV(i_word_clk),                   // 1 位，低速输出字时钟。
+		.OCLK(1'b0),                            // 1 位，普通输入模式不使用存储校准输出时钟。
+		.ICE0(1'b1),                            // 1 位，第一时钟使能常开。
+		.ICE1(1'b1),                            // 1 位，不用独立门控，第二使能同样置高。
+		.RST(i_reset),                          // 1 位，高有效复位。
+		.BITSLIP(1'b0),                         // 1 位，位滑功能关闭，输入保持无效。
+		.ISHIFTIN0(1'b0),                       // 1 位，无级联前级，移位输入固定零。
+		.ISHIFTIN1(1'b0),                       // 1 位，无级联前级，第二移位输入固定零。
+		.IFIFO_WADDR(3'b0),                     // 3 位，普通模式不用输入 FIFO 写地址。
+		.IFIFO_RADDR(3'b0),                     // 3 位，普通模式不用输入 FIFO 读地址。
+		.DO(o_rx_bus),                          // 8 位，8 位物理总线，按所选 4 位模式和训练结果选择数据位。
+		.ISHIFTOUT0(),                          // 1 位，不级联，无下一级接收。
+		.ISHIFTOUT1()                           // 1 位，未使用第二级联输出。
+	);
 endmodule
 ```
 

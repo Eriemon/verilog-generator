@@ -78,21 +78,13 @@ i2s_tx 是标准 I2S（Inter-IC Sound）主发送端：从 i_clk 分频产生 BC
 
 第 2 拍首次改变输入，`i_rst_n=1`、`i_audio_valid=1`、`i_audio_l=42435`、`i_audio_r=23100`。
 
-<div align="center">
-
 ![cases/full_frame-1](<media/6d8d1e287e12aae1-full_frame-1.svg>)
-
-</div>
 
 
 [WaveJSON](<media/2feca6e62da796b5-full_frame-1.json>)
 
 
-<div align="center">
-
 ![cases/full_frame-2](<media/5ef2f6be00d89d20-full_frame-2.svg>)
-
-</div>
 
 
 [WaveJSON](<media/ec2f8c3bb807faa0-full_frame-2.json>)
@@ -119,21 +111,13 @@ i2s_tx 是标准 I2S（Inter-IC Sound）主发送端：从 i_clk 分频产生 BC
 
 第 1 拍首次改变输入，`i_rst_n=1`、`i_audio_valid=1`、`i_audio_l=150`、`i_audio_r=105`。
 
-<div align="center">
-
 ![cases/narrow_word-1](<media/4697940e151d6d4f-narrow_word-1.svg>)
-
-</div>
 
 
 [WaveJSON](<media/c0f79d53a0d036c8-narrow_word-1.json>)
 
 
-<div align="center">
-
 ![cases/narrow_word-2](<media/0f9d1ded9f435940-narrow_word-2.svg>)
-
-</div>
 
 
 [WaveJSON](<media/260933aadd0ddb46-narrow_word-2.json>)
@@ -163,11 +147,7 @@ i2s_tx 是标准 I2S（Inter-IC Sound）主发送端：从 i_clk 分频产生 BC
 **读图与效果**　第 0 个 BCLK 的 SD 是延迟位 0，第 1 个 BCLK 起依次输出 L15、L14…；WS 在整个左声道槽保持低。下方整帧位表列出 64 个 BCLK 的 WS 电平和 SD 来源，右声道从第 33 个 BCLK 开始。
 
 
-<div align="center">
-
 ![left_word](<media/8fd8b118714bb50a-left_word.svg>)
-
-</div>
 
 
 [WaveJSON](<media/6da0282d85fd6246-left_word.json>)
@@ -202,11 +182,7 @@ SD      R0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
 **读图与效果**　第 32 个 BCLK 的 WS 已为高而 SD 仍是延迟位 0，第 33 个 BCLK 才输出 R15，对端因此要在 WS 切换后的第 2 个 BCLK 上升沿采到 MSB。
 
 
-<div align="center">
-
 ![right_word](<media/f43aedde157e3f38-right_word.svg>)
-
-</div>
 
 
 [WaveJSON](<media/ff9c396a6106b43b-right_word.json>)
@@ -229,11 +205,7 @@ SD       0    0    0  R15  R14  R13  R12  R11  R10   R9
 **读图与效果**　div_cnt 从 3 归零时 BCLK 拉高并保持 2 个 i_clk；div_cnt 到 1 时 BCLK 拉低并同时把 SD 从 1 改为 0。对端在 BCLK 上升沿采到的 WS/SD 在整个高相位保持不变。
 
 
-<div align="center">
-
 ![bclk_phase](<media/217697abfaab4550-bclk_phase.svg>)
-
-</div>
 
 
 [WaveJSON](<media/a72f2f29db0a9c7a-bclk_phase.json>)
@@ -258,11 +230,7 @@ SD        1    1    1    0    0    0    0    0
 **读图与效果**　第 3 拍帧边界同时置 o_frame_stb 与 o_underrun，SD 保持 0；第 5 拍 BCLK 上升；第 7、13 拍的 SD 仍为 0，说明第 8 拍到达的样本没有插入当前帧。
 
 
-<div align="center">
-
 ![no_sample_first](<media/c38a677cc6e37f60-no_sample_first.svg>)
-
-</div>
 
 
 [WaveJSON](<media/727ac1d82b2d5db1-no_sample_first.json>)

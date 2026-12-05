@@ -21,20 +21,49 @@
 
 推挽口驱动 tx；开漏口将 I 恒置 0，释放代表逻辑 1，板上须有上拉。释放后读取的是实际引脚，可能被另一个器件拉低。接口跨入异步接收域时另外同步。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module iobuf_example(
-    input wire drive_low,
-    inout wire io_sda,
-    output wire sda_in
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: bidirectional-pad
+// Module Name: iobuf_example
+// Description: Uses IOBUF for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: bidirectional-pad.md
+// Dependencies: IOBUF
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: bidirectional-pad
+// 模块名称: iobuf_example
+// 模块说明: 用开漏接法共享一根双向线。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: bidirectional-pad.md
+// 依赖文件: IOBUF
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module iobuf_example
+(
+	//---------------管脚缓冲接口---------------//
+	input wire i_drive_low,                     // 请求开漏驱动拉低管脚
+	inout wire io_sda,                          // IO：外部双向开漏管脚
+	output wire o_sda_in                        // O：回读 pad 的实际电平，含外设拉低
 );
 
-    // Gowin 开漏示例；使用 AMD IOBUF 时将 .OEN 换成 .T。
-    IOBUF u_sda(
-        .IO(io_sda),       // 1 位，外部双向开漏管脚。
-        .I(1'b0),          // 1 位，固定低电平，输出级只会拉低总线。
-        .OEN(!drive_low),  // 1 位，高时高阻，故将拉低请求反相后连接。
-        .O(sda_in)         // 1 位，回读 pad 的实际电平，含外设拉低。
-    );
+	//--------------模块实例化区域--------------//
+	// Gowin 开漏示例；使用 AMD IOBUF 时将 .OEN 换成 .T。
+	IOBUF u_sda(
+		.IO(io_sda),                            // 1 位，外部双向开漏管脚。
+		.I(1'b0),                               // 1 位，固定低电平，输出级只会拉低总线。
+		.OEN(!i_drive_low),                     // 1 位，高时高阻，故将拉低请求反相后连接。
+		.O(o_sda_in)                            // 1 位，回读 pad 的实际电平，含外设拉低。
+	);
 endmodule
 ```
 

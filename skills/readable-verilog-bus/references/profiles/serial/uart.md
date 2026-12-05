@@ -30,22 +30,29 @@
 
 ```verilog
 module uart_transceiver #(
-    parameter integer C_CLK_HZ = 50_000_000,
-    parameter integer C_BAUD   = 115_200,
-    parameter integer C_DATA_BITS = 8
-) (
-    input  wire       i_uart_clk,
-    input  wire       i_uart_reset,
-    input  wire       i_uart_tx_valid,
-    output wire       o_uart_tx_ready,
-    input  wire [C_DATA_BITS-1:0] i_uart_tx_data,
-    output wire       o_uart_tx_serial,
-    input  wire       i_uart_rx_serial,
-    output wire [C_DATA_BITS-1:0] o_uart_rx_data,
-    output wire       o_uart_rx_valid,
-    input  wire       i_uart_rx_ready,
-    output wire       o_uart_rx_frame_error,
-    output wire       o_uart_rx_overrun
+	//----------------可覆盖参数----------------//
+	parameter integer C_CLK_HZ = 50_000_000,    // 驱动 UART 的系统时钟频率，单位 Hz
+	parameter integer C_BAUD   = 115_200,       // 串行发送和接收的目标波特率
+	parameter integer C_DATA_BITS = 8           // 每个串行数据帧的有效数据位数
+)
+(
+	//----------------时钟与复位----------------//
+	input wire i_uart_clk,                      // UART 系统时钟
+	input wire i_uart_reset,                    // 同步复位收发通路
+
+	//---------------UART 发送接口--------------//
+	input wire i_uart_tx_valid,                 // 上游持有待发字节
+	output wire o_uart_tx_ready,                // 发送器可接受一个字节
+	input wire [C_DATA_BITS-1:0] i_uart_tx_data, // 上游提交的发送字节
+	output wire o_uart_tx_serial,               // 串行发送引脚
+
+	//---------------UART 接收接口--------------//
+	input wire i_uart_rx_serial,                // 串行接收引脚
+	output wire [C_DATA_BITS-1:0] o_uart_rx_data, // 接收槽中保存的字节
+	output wire o_uart_rx_valid,                // 接收槽中有有效字节
+	input wire i_uart_rx_ready,                 // 下游可取走当前字节
+	output wire o_uart_rx_frame_error,          // 当前接收字节的帧错误标志
+	output wire o_uart_rx_overrun               // 新字节到达时接收槽仍被占用
 );
 ```
 

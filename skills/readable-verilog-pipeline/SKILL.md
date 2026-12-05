@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-pipeline
 description: Use when a Verilog timing path spans chained assignments, loop iterations, priority branches or wide case muxes and needs register cuts, staged decode or a pipelined reduction.
+metadata:
+  version: "3.6.0"
 ---
 
 # 组合长路径流水化
@@ -23,16 +25,39 @@ description: Use when a Verilog timing path spans chained assignments, loop iter
 请求位 0 的优先级最高，有效事务无命中时输出零。复位释放后，在 `i_ce && i_valid` 为高的时钟上升沿采入事务；若中途没有复位，下一个 `i_ce` 为高的上升沿之后结果可见。连续使能时可每拍接受一笔。
 
 ```verilog
-// Four-way priority selector with two clock-enabled stages. Request 0 wins ties.
-// 四路优先选择器。两级共用使能；同步复位可在停顿期间清除在途事务。
-module priority_pipe (
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: priority_pipe
+// Module Name: priority_pipe
+// Description: Select the highest-priority request over two enabled stages.
+// Simulations: tests/verification/test_priority_pipeline.py
+// Referrences: SKILL.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: priority_pipe
+// 模块名称: priority_pipe
+// 模块说明: 两级使能流水优先选择请求 0 到 3 的数据，停顿时各级同步保持。
+// 仿真工程: tests/verification/test_priority_pipeline.py
+// 参考资料: SKILL.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module priority_pipe
+(
 	//----------------时钟与控制----------------//
-	input wire       i_clk,                     // 两级流水均在上升沿更新
-	input wire       i_rst,                     // 同步高有效复位，优先于 i_ce 清除两级有效位
-	input wire       i_ce,                      // 全局流水使能；复位释放时，拉低可冻结两级
+	input wire i_clk,                           // 两级流水均在上升沿更新
+	input wire i_rst,                           // 同步高有效复位，优先于 i_ce 清除两级有效位
+	input wire i_ce,                            // 全局流水使能；复位释放时，拉低可冻结两级
 
 	//-----------------请求输入-----------------//
-	input wire       i_valid,                   // 在使能沿采样；为高表示有效输入，为低插入空泡
+	input wire i_valid,                         // 在使能沿采样；为高表示有效输入，为低插入空泡
 	input wire [3:0] i_req,                     // 每位对应一路请求；多路命中时从位 0 到位 3 依次选择
 	input wire [7:0] i_d0,                      // 请求 0 的数据，命中即优先选用
 	input wire [7:0] i_d1,                      // 请求 1 的数据，优先级仅次于请求 0
@@ -40,7 +65,7 @@ module priority_pipe (
 	input wire [7:0] i_d3,                      // 请求 3 的数据，前三路均未命中时才可选用
 
 	//-----------------结果输出-----------------//
-	output reg       o_valid,                   // 标记第二级输出有效；复位沿后为零
+	output reg o_valid,                         // 标记第二级输出有效；复位沿后为零
 	output reg [7:0] o_data                     // o_valid 为高时可用；有效事务无命中时为零
 );
 	//-----------------组合候选-----------------//

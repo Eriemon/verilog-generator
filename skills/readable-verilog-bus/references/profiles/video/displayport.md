@@ -26,19 +26,24 @@
 
 ```verilog
 module dp_source_phy_top #(
-    parameter integer C_DP_LANES = 4
-) (
-    //---------------板上参考时钟---------------//
-    input  wire                  i_dp_refclk_p,
-    input  wire                  i_dp_refclk_n,
-    //--------------主链路差分输出--------------//
-    output wire [C_DP_LANES-1:0] o_dp_tx_p,
-    output wire [C_DP_LANES-1:0] o_dp_tx_n,
-    //----------------AUX双向通道---------------//
-    inout  wire                  io_dp_aux_p,
-    inout  wire                  io_dp_aux_n,
-    //---------------板级控制接口---------------//
-    input  wire                  i_dp_hpd
+	//----------------可覆盖参数----------------//
+	parameter integer C_DP_LANES = 4            // DisplayPort 主链路的数据通道数
+)
+(
+	//---------------板上参考时钟---------------//
+	input wire i_dp_refclk_p,                   // 差分参考时钟输入正端
+	input wire i_dp_refclk_n,                   // 差分参考时钟输入负端
+
+	//--------------主链路差分输出--------------//
+	output wire [C_DP_LANES-1:0] o_dp_tx_p,     // 主链路差分发送通道正端
+	output wire [C_DP_LANES-1:0] o_dp_tx_n,     // 主链路差分发送通道负端
+
+	//----------------AUX双向通道---------------//
+	inout wire io_dp_aux_p,                     // AUX 双向差分通道正端
+	inout wire io_dp_aux_n,                     // AUX 双向差分通道负端
+
+	//---------------板级控制接口---------------//
+	input wire i_dp_hpd                         // 显示接收端热插拔检测
 );
 ```
 

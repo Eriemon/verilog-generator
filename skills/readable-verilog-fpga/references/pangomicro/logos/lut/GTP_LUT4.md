@@ -10,22 +10,51 @@
 
 将输入依次映射到从低到高的真值表地址。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`hit` 对应 `o_lut_result`。
+
 ```verilog
-module gtp_lut4_example(
-    input wire [3:0] key_bits,
-    output wire hit
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_LUT4
+// Module Name: gtp_lut4_example
+// Description: Uses GTP_LUT4 for combinational lookup.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_LUT4.md
+// Dependencies: GTP_LUT4
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_LUT4
+// 模块名称: gtp_lut4_example
+// 模块说明: 用 INIT 真值表实现一个最多依赖 4 个输入的组合函数。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_LUT4.md
+// 依赖文件: GTP_LUT4
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_lut4_example
+(
+	//----------------查表与选择----------------//
+	input wire [3:0] i_key_bits,                // 选择查找表条目的输入位
+	output wire o_lut_result                    // Z：单比特组合译码结果
 );
 
-    // 将输入依次映射到从低到高的真值表地址。
-    GTP_LUT4 #(
-        .INIT(16'h0800)   // 参数，只置真值表第 11 位，其他地址返回 0。
-    )u_core(
-        .I0(key_bits[0]),  // 1 位，地址权重 1，连接用户输入第 0 位。
-        .I1(key_bits[1]),  // 1 位，地址权重 2，连接用户输入第 1 位。
-        .I2(key_bits[2]),  // 1 位，地址权重 4，连接用户输入第 2 位。
-        .I3(key_bits[3]),  // 1 位，地址权重 8，连接用户输入第 3 位。
-        .Z(hit)            // 1 位，单比特组合译码结果。
-    );
+	//--------------模块实例化区域--------------//
+	// 将输入依次映射到从低到高的真值表地址。
+	GTP_LUT4 #(
+		.INIT(16'h0800)                         // 参数，只置真值表第 11 位，其他地址返回 0。
+	)u_core(
+		.I0(i_key_bits[0]),                     // 1 位，地址权重 1，连接用户输入第 0 位。
+		.I1(i_key_bits[1]),                     // 1 位，地址权重 2，连接用户输入第 1 位。
+		.I2(i_key_bits[2]),                     // 1 位，地址权重 4，连接用户输入第 2 位。
+		.I3(i_key_bits[3]),                     // 1 位，地址权重 8，连接用户输入第 3 位。
+		.Z(o_lut_result)                        // 1 位，单比特组合译码结果。
+	);
 endmodule
 ```
 

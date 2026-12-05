@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.5.3" src="https://img.shields.io/badge/version-v3.5.3-8ce85d">
+  <img alt="VERSION v3.6.0" src="https://img.shields.io/badge/version-v3.6.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -26,10 +26,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | --- | --- |
-| **v3.5.3** | Review aligns existing region headings and signal comments, returns missing headers or purpose comments for editing, and suggests when to split clocked blocks that write several registers. Core examples for FSMs, always blocks, and pipelines now appear directly in the corresponding skills. |
-| **v3.5.2** | Restored the v3.4.0 three-column workflow table, the FSM and always-block collaboration example, and the failure handoff row. Added guidance for the new skills, timing-path review, and Word export in the relevant stages. |
-| **v3.5.1** | Hardware review traces combinational paths through `wire` and `assign` drivers to register inputs. Port comments are checked even when the original layout is retained. Word is the default exporter for embedded waveforms and table borders. DSH web displays the stages and progress reported by the orchestrator. |
-| **v3.5.0** | Added dedicated skills for **generate blocks, functions, and tasks**, bringing the suite to 23 skills. The orchestrator loads applicable skills together for each stage. Updated port and assignment grouping, comment alignment, named-block formatting, and parameter prefix checks. |
+| **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
 | **v3.4.0** | **FPGA vendors (10)** — AMD/Xilinx, Altera, Pango Micro, Anlogic, Gowin, Hercules Microelectronics, Efinix, Ehiway, Lattice, and Microchip/Microsemi. Expanded FPGA design support for these vendors. The skill guides selection of **vendor-specific primitives** by device family, such as `DSP48E1` for AMD/Xilinx 7 Series and `MULT18X18` for Gowin GW2A, and helps check **pin and timing constraints** for the target interface. |
 | **v3.3.0** | Published the **DeepSeek Harness** plugin on npm. To install this release, search for `dsh-readable-verilog@3.3.0` or run `dsh plugin --profile web add dsh-readable-verilog@3.3.0`. |
 | **v3.2.0** | Added distinct workflows for new designs, RTL debugging, and optimization. The new-design workflow checks for user approval of the specification before generating RTL. At users’ request, adapted the **DeepSeek Harness** workflow to run tasks faster and more efficiently. |
@@ -68,7 +65,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Orchestrator](skills/readable-verilog-generator/SKILL.md) | Coordinate the skills from specification through verification and delivery. |
 | [Specification](skills/readable-verilog-spec/SKILL.md) | Define ports and cycle behavior with WaveDrom timing diagrams. |
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
-| [RTL generation](skills/readable-verilog-generate/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
+| [RTL implementation](skills/readable-verilog-rtl-implement/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
 | [Branch simplification](skills/readable-verilog-branch-simplify/SKILL.md) | Merge equivalent case or if/else arms while preserving priority and hold behavior. |
@@ -82,7 +79,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Bus interfaces](skills/readable-verilog-bus/SKILL.md) | Define ports, timing and transfer conditions for each protocol. |
 | [State machines](skills/readable-verilog-fsm/SKILL.md) | Specify and review three-block FSMs, recovery and output timing. |
 | [Always blocks](skills/readable-verilog-always/SKILL.md) | Check register ownership per clocked block and combinational path coverage. |
-| [Generate blocks](skills/readable-verilog-generate-block/SKILL.md) | Check elaboration conditions, indices, named hierarchy, and grouping inside each scope. |
+| [Verilog generate blocks](skills/readable-verilog-generate-block/SKILL.md) | Check elaboration conditions, indices, named hierarchy, and grouping inside each scope. |
 | [Functions](skills/readable-verilog-function/SKILL.md) | Check return paths, local declarations, and combinational depth. |
 | [Tasks](skills/readable-verilog-task/SKILL.md) | Check argument copy-out, timing controls, and side effects. |
 | [FPGA resources](skills/readable-verilog-fpga/SKILL.md) | Select primitives or IP for the target device. |
@@ -125,7 +122,7 @@ install.bat -Platform codex -Json
 For this checkout, run `python tools/package_dsh_plugin.py --out-dir dist`, then run the command below from `dist`. For a published version, use the TGZ filename from [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases).
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.5.3.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.6.0.tgz
 ```
 
 ## Before you start
@@ -205,23 +202,14 @@ Review the generated files and the checks that actually ran before accepting the
 The example below is a 32-bit AXI-Stream meter. It counts bytes only after a `TVALID`/`TREADY` transfer, counts packets on a transferred `TLAST`, and saturates instead of wrapping.
 
 ```verilog
-// AXI-Stream transaction detection
-assign flag_transfer = i_axis_tvalid & i_axis_tready;
-assign flag_packet_end = flag_transfer & i_axis_tlast;
+// Select the saturated output for each counter.
+assign cnt_packet_o = (flag_packet_saturated | flag_packet_overflow_pending) ? 32'hFFFF_FFFF : reg_frame_total; // Clamp the packet count after overflow.
+assign cnt_byte_o = (flag_byte_saturated | flag_byte_overflow_pending) ? 32'hFFFF_FFFF : reg_byte_total; // Clamp the valid-byte count after overflow.
 
-always@(posedge i_axis_aclk or negedge i_axis_arstn)begin
-	if(i_axis_arstn == 1'b0)begin
-		cnt_packet_o <= 32'd0;
-	end else if(i_clear == 1'b1)begin
-		cnt_packet_o <= 32'd0;
-	end else if(flag_packet_end == 1'b1)begin
-		if(data_frame_sum[32] == 1'b0)begin
-			cnt_packet_o <= data_frame_sum[31:0];
-		end else begin
-			cnt_packet_o <= 32'hFFFF_FFFF;
-		end
-	end
-end
+//------------Output connections------------//
+// Expose the counters through the user interface.
+assign o_packet_count = cnt_packet_o;       // Report the saturated packet count.
+assign o_byte_count = cnt_byte_o;           // Report the saturated byte count.
 ```
 
 **[Open the complete commented source →](assets/examples/readme/axis_packet_meter.v)**
@@ -276,7 +264,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.5.3},
+  version      = {3.6.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

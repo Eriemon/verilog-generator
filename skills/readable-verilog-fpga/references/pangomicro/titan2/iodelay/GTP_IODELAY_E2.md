@@ -11,22 +11,50 @@ DDR 源同步接收中的一个物理数据延迟单元。此例将 tap 固定�
 ## 完整例化
 
 ```verilog
-module gtp_iodelay_e2_example(
-    output wire o_data,
-    input wire i_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_IODELAY_E2
+// Module Name: gtp_iodelay_e2_example
+// Description: Uses GTP_IODELAY_E2 for pin delay control.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_IODELAY_E2.md
+// Dependencies: GTP_IODELAY_E2
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_IODELAY_E2
+// 模块名称: gtp_iodelay_e2_example
+// 模块说明: 在物理 I/O 数据路径中按 tap 调整边沿的到达时间。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_IODELAY_E2.md
+// 依赖文件: GTP_IODELAY_E2
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_iodelay_e2_example
+(
+	//-----------------延时控制-----------------//
+	output wire o_data,                         // DO：经过所选延迟路径的数据
+	input wire i_data                           // DI：来自物理 I/O 路径的数据
 );
 
-    GTP_IODELAY_E2 #(
-        .DELAY_STEP_SEL("PARAMETER"),     // 参数，从静态参数取 tap 码。
-        .DELAY_STEP_VALUE(8'h10),         // 参数，固定 tap 选择码，合法上限 F7。
-        .TDELAY_EN("FALSE")               // 参数，关闭动态控制锁存。
-    )u_core(
-        .DO(o_data),                      // 1 位，经过所选延迟路径的数据。
-        .DI(i_data),                      // 1 位，来自物理 I/O 路径的数据。
-        .DELAY_SEL(1'b0),                 // 1 位，选择第 0 条延迟路径。
-        .DELAY_STEP(8'b0),                // 8 位，参数方式下端口 tap 码未选用。
-        .EN_N(1'b0)                       // 1 位，低有效控制，保持使能。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_IODELAY_E2：在物理 I/O 数据路径中按 tap 调整边沿的到达时间。
+	GTP_IODELAY_E2 #(
+		.DELAY_STEP_SEL("PARAMETER"),           // 参数，从静态参数取 tap 码。
+		.DELAY_STEP_VALUE(8'h10),               // 参数，固定 tap 选择码，合法上限 F7。
+		.TDELAY_EN("FALSE")                     // 参数，关闭动态控制锁存。
+	)u_core(
+		.DO(o_data),                            // 1 位，经过所选延迟路径的数据。
+		.DI(i_data),                            // 1 位，来自物理 I/O 路径的数据。
+		.DELAY_SEL(1'b0),                       // 1 位，选择第 0 条延迟路径。
+		.DELAY_STEP(8'b0),                      // 8 位，参数方式下端口 tap 码未选用。
+		.EN_N(1'b0)                             // 1 位，低有效控制，保持使能。
+	);
 endmodule
 ```
 

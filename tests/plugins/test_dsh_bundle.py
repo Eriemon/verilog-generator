@@ -180,6 +180,8 @@ export function apply(ctx) {
         self.assertEqual(dispatch(questions_work, spec_answered=True)["next_action"]["kind"], "edit_spec")
         self.assertEqual(result["review"]["intent"]["kind"], "plan-review")
         self.assertEqual(len(pending["next_action"]["spec_files"]), 2)
+        self.assertEqual(brief["next_action"]["question"].count("| 事项 | 本次约定或待选方案 | 验收示例 |"), 2)
+        self.assertIn(brief["next_action"]["question"], result["review"]["detail"])
         for path in map(Path, pending["next_action"]["spec_files"]):
             link = path.relative_to(work).as_posix()
             self.assertIn(f"]({link})", result["review"]["detail"])

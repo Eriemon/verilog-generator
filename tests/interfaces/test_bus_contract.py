@@ -26,7 +26,7 @@ class BusContract(unittest.TestCase):
             self.assertEqual(contracts["port_prefixes"]["UART"], "uart")
             self.assertTrue(Path(contracts["references"]["UART"]).is_file())
             self.assertIn(bus, start["next_action"]["required_entries"])
-            for skill, status in (("generate", "write_rtl"), ("edit", "repair_interface")):
+            for skill, status in (("rtl-implement", "write_rtl"), ("edit", "repair_interface")):
                 stage = assign_skills({"status": status, "next_skill": f"readable-verilog-{skill}", "bus_contracts": contracts})
                 self.assertIn(bus, next_action(stage, {})["required_entries"])
         ports = [{"name": "rx_data", "direction": "output", "width": 8},

@@ -12,7 +12,7 @@ class PriorityPipeline(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         skill = root / "skills/readable-verilog-pipeline/SKILL.md"
         rtl, = re.findall(r"^```verilog\n(.*?)^```", skill.read_text(encoding="utf-8"), re.M | re.S)
-        header = rtl.split("module priority_pipe (", 1)[1].split(");", 1)[0]
+        header = re.search(r"(?ms)^module\s+priority_pipe\s*\((.*?)\);", rtl)[1]
         for line in header.splitlines():
             if line.strip() and not line.lstrip().startswith("//"):
                 self.assertRegex(line, r"^\s*(input wire|output reg)\s+(?:\[\d+:\d+\]\s+)?\w+,?\s+//\s*\S",

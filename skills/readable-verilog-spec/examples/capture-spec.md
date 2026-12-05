@@ -50,11 +50,7 @@ capture 是一个带同步清零和写使能的数据寄存器。它在 clk 上�
 **读图与效果**　q 的沿后值依次为 0、60、60。末拍输入已变，输出仍保留上一拍接受的字。
 
 
-<div align="center">
-
 ![hold](../references/hold.svg)
-
-</div>
 
 
 [WaveJSON](waveforms/hold.json)
@@ -84,11 +80,7 @@ q (沿后)     0   60   60
 **读图与效果**　q 在两个相邻上升沿之后分别为 18 和 52。若末拍仍为 18，说明错误地把使能电平当作单次脉冲。
 
 
-<div align="center">
-
 ![continuous](../references/continuous.svg)
-
-</div>
 
 
 [WaveJSON](waveforms/continuous.json)
@@ -110,11 +102,7 @@ q (沿后)     0   60   60
 **读图与效果**　冲突沿后 q=0，不会采入 255；下一个上升沿后 q=17。两个结果分别验证清零优先级和恢复时刻。
 
 
-<div align="center">
-
 ![reset_priority](../references/reset_priority.svg)
-
-</div>
 
 
 [WaveJSON](waveforms/reset_priority.json)

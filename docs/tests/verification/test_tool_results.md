@@ -12,3 +12,5 @@
 `test_compile_failure_appends_to_the_requested_markdown` 以故意无法编译的 Verilog 调用 verify，核对非零返回、用户已有回应被保留、原始文件名和待验证表进入指定 Markdown。
 
 test_classification_and_block_skill_examples_run_together 直接从四个 SKILL.md 提取代码。测试台例化分组示例，编入生成位连接、函数和自动任务，检查数据、校验位及两个时钟沿之间的实数时间差。原文与格式化后的源码分别用 Icarus 的 Verilog-2001 模式运行。
+
+自检示例回归直接提取 verify 技能的 Verilog，分别驱动已知正确值与未初始化输出。检查 PASS/FAIL 标记以及 vvp 的实际返回码，验证失败分支返回 1。

@@ -22,21 +22,62 @@
 
 上电先清两侧控制并独立解除复位，直到本域核允许访问再开放接口。标准读配置应为“已经发出的读取但尚未送到消费者的字”预留槽位；消费者的 ready 突然撤销不能覆盖这个字。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `i_read_data`。
+
 ```verilog
-module fifo_wrapper_example(
-    input wire rd_domain_ready,
-    input wire empty,
-    input wire out_ready,
-    input wire [7:0] q,
-    output wire out_valid,
-    output wire pop,
-    output wire [7:0] out_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: fifo-wrapper
+// Module Name: fifo_wrapper_example
+// Description: Demonstrates FIFO transfers.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: fifo-wrapper.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: fifo-wrapper
+// 模块名称: fifo_wrapper_example
+// 模块说明: 将首字预显 FIFO 的队首和空标志接到下游 ready/valid 接口。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: fifo-wrapper.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module fifo_wrapper_example
+(
+	//------------------读端口------------------//
+	input wire i_rd_domain_ready,               // 读时钟域已就绪
+
+	//-----------------队列事务-----------------//
+	input wire i_empty,                         // 队列空标志
+
+	//-----------------出队接口-----------------//
+	input wire i_out_ready,                     // 下游允许取走一个字
+
+	//-----------------队列事务-----------------//
+	input wire [7:0] i_read_data,               // 存储器读出数据
+
+	//-----------------出队接口-----------------//
+	output wire o_out_valid,                    // 队首输出字有效
+
+	//------------------读端口------------------//
+	output wire o_pop,                          // 请求取出队首字
+
+	//-----------------出队接口-----------------//
+	output wire [7:0] o_out_data                // 输出端当前数据字
 );
 
-    // 以下三行只用于首字预显的 FIFO。
-    assign out_valid = rd_domain_ready && !empty;
-    assign pop = out_valid && out_ready;
-    assign out_data = q;
+	//---------------输出信号连线---------------//
+	// 以下三行只用于首字预显的 FIFO。
+	assign o_out_valid = i_rd_domain_ready && !i_empty;
+	assign o_pop = o_out_valid && i_out_ready;
+	assign o_out_data = i_read_data;
 endmodule
 ```
 

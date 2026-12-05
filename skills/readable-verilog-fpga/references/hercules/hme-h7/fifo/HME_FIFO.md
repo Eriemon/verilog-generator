@@ -23,34 +23,76 @@
 
 本例将生成 IP 命名为 hme_fifo_async_u8，选异步双时钟、读写均为 8 位、普通读模式，打开 rd_ack，关闭可选清除端口。将该配置生成的 HDL 与本模块一同编译。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `o_read_data`。
+
 ```verilog
-module hme_fifo_example(
-    input wire i_wr_clk,
-    input wire i_wr_rst_n,
-    input wire [7:0] i_byte,
-    input wire i_valid,
-    input wire i_rd_clk,
-    input wire i_rd_rst_n,
-    input wire read_slot_free,
-    output wire wfull,
-    output wire rempty,
-    output wire [7:0] q,
-    output wire q_valid
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: HME_FIFO
+// Module Name: hme_fifo_example
+// Description: Uses hme_fifo_async_u8 for FIFO transfers.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: HME_FIFO.md
+// Dependencies: hme_fifo_async_u8
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: HME_FIFO
+// 模块名称: hme_fifo_example
+// 模块说明: 通过 HME 配置器生成异步 FIFO，将生产端的数据按原顺序交给另一个时钟域。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: HME_FIFO.md
+// 依赖文件: hme_fifo_async_u8
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module hme_fifo_example
+(
+	//------------------写端口------------------//
+	input wire i_wr_clk,                        // wclk：写接口所属时钟
+	input wire i_wr_rst_n,                      // wrst_n：写侧低有效复位
+
+	//-----------------队列事务-----------------//
+	input wire [7:0] i_byte,                    // wdata：本配置写入一个 8 位字节
+	input wire i_valid,                         // 当前数据有效
+
+	//------------------读端口------------------//
+	input wire i_rd_clk,                        // rclk：读接口所属时钟，允许独立于写钟
+	input wire i_rd_rst_n,                      // rrst_n：读侧低有效复位
+
+	//-----------------队列事务-----------------//
+	input wire i_read_slot_free,                // 读侧可保存下一笔返回值
+
+	//------------------写端口------------------//
+	output wire o_wfull,                        // wfull：写域满标志，高时关闭 wen
+
+	//------------------读端口------------------//
+	output wire o_rempty,                       // rempty：读域空标志，高时禁止读
+
+	//-----------------队列事务-----------------//
+	output wire [7:0] o_read_data,              // rdata：当前读返回的 8 位字节
+	output wire o_q_valid                       // rd_ack：启用该可选端口后，指示 rdata 有效
 );
 
-    hme_fifo_async_u8 u_fifo(
-        .wclk(i_wr_clk),                  // 1 位，写接口所属时钟。
-        .wrst_n(i_wr_rst_n),              // 1 位，写侧低有效复位。
-        .wdata(i_byte),                   // 8 位，本配置写入一个 8 位字节。
-        .wen(i_valid && !wfull),          // 1 位，源有效且写域非满时发一次写请求。
-        .wfull(wfull),                    // 1 位，写域满标志，高时关闭 wen。
-        .rclk(i_rd_clk),                  // 1 位，读接口所属时钟，允许独立于写钟。
-        .rrst_n(i_rd_rst_n),              // 1 位，读侧低有效复位。
-        .ren(read_slot_free && !rempty),  // 1 位，接收槽可用且非空时才发读请求。
-        .rempty(rempty),                  // 1 位，读域空标志，高时禁止读。
-        .rdata(q),                        // 8 位，当前读返回的 8 位字节。
-        .rd_ack(q_valid)                  // 1 位，启用该可选端口后，指示 rdata 有效。
-    );
+	//--------------模块实例化区域--------------//
+	// hme_fifo_async_u8：通过 HME 配置器生成异步 FIFO，将生产端的数据按原顺序交给另一个时钟域。
+	hme_fifo_async_u8 u_fifo(
+		.wclk(i_wr_clk),                        // 1 位，写接口所属时钟。
+		.wrst_n(i_wr_rst_n),                    // 1 位，写侧低有效复位。
+		.wdata(i_byte),                         // 8 位，本配置写入一个 8 位字节。
+		.wen(i_valid && !o_wfull),              // 1 位，源有效且写域非满时发一次写请求。
+		.wfull(o_wfull),                        // 1 位，写域满标志，高时关闭 wen。
+		.rclk(i_rd_clk),                        // 1 位，读接口所属时钟，允许独立于写钟。
+		.rrst_n(i_rd_rst_n),                    // 1 位，读侧低有效复位。
+		.ren(i_read_slot_free && !o_rempty),    // 1 位，接收槽可用且非空时才发读请求。
+		.rempty(o_rempty),                      // 1 位，读域空标志，高时禁止读。
+		.rdata(o_read_data),                    // 8 位，当前读返回的 8 位字节。
+		.rd_ack(o_q_valid)                      // 1 位，启用该可选端口后，指示 rdata 有效。
+	);
 endmodule
 ```
 

@@ -10,14 +10,43 @@
 
 四位 key_bits 取自本模块接口；hit 只在十进制 11 有效。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`hit` 对应 `o_lut_result`。
+
 ```verilog
-module cfg4_example(
-    input wire [3:0] key_bits,
-    output wire hit
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: CFG4
+// Module Name: cfg4_example
+// Description: Demonstrates combinational lookup.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: CFG4.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: CFG4
+// 模块名称: cfg4_example
+// 模块说明: 在 Libero 布局后的网表中表示四输入组合函数。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: CFG4.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module cfg4_example
+(
+	//----------------查表与选择----------------//
+	input wire [3:0] i_key_bits,                // 选择查找表条目的输入位
+	output wire o_lut_result                    // 当前输入组合的查表结果
 );
 
-    // key_bits[0] 是最低权位，组合结果无读时钟、无复位。
-    assign hit = (key_bits == 4'b1011);
+	//---------------输出信号连线---------------//
+	// i_key_bits[0] 是最低权位，组合结果无读时钟、无复位。
+	assign o_lut_result = (i_key_bits == 4'b1011);
 endmodule
 ```
 

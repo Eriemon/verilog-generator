@@ -24,28 +24,61 @@
 上升沿前建立 D1，下降沿前建立 D2。若字节数据均从同一上升沿域发出，可选 SAME_EDGE 后重新对齐首对数据。转发时钟应在输出端建 generated clock，并对伴随数据指定外部 setup/hold 预算。
 
 ```verilog
-module oddr_example(
-    input wire i_clk,
-    input wire i_rise,
-    input wire i_fall,
-    input wire i_reset,
-    output wire o_pad_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ODDR
+// Module Name: oddr_example
+// Description: Uses ODDR for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ODDR.md
+// Dependencies: ODDR
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ODDR
+// 模块名称: oddr_example
+// 模块说明: 把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ODDR.md
+// 依赖文件: ODDR
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module oddr_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // C：双沿发送时钟；每周期输出两个位
+
+	//---------------双沿数据接口---------------//
+	input wire i_rise,                          // D1：上升沿发送的数据位
+	input wire i_fall,                          // D2：下降沿采入并发送的数据位
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // R：高有效复位，按 SYNC 设置处理
+
+	//---------------双沿数据接口---------------//
+	output wire o_pad_data                      // Q：串行单比特输出，接对应引脚的输出缓冲
 );
 
-    // 两路数据分别由正沿和负沿发送。
-    ODDR #(
-        .DDR_CLK_EDGE("OPPOSITE_EDGE"),  // 参数，D1、D2 各在自己的有效边沿采入。
-        .INIT(1'b0),                     // 参数，上电初始输出为 0。
-        .SRTYPE("SYNC")                  // 参数，S/R 随有效时钟边沿生效。
-    )u_ddr(
-        .Q(o_pad_data),                  // 1 位，串行单比特输出，接对应引脚的输出缓冲。
-        .C(i_clk),                       // 1 位，双沿发送时钟；每周期输出两个位。
-        .CE(1'b1),                       // 1 位，使能恒高，每个有效边沿都更新。
-        .D1(i_rise),                     // 1 位，上升沿发送的数据位。
-        .D2(i_fall),                     // 1 位，下降沿采入并发送的数据位。
-        .R(i_reset),                     // 1 位，高有效复位，按 SYNC 设置处理。
-        .S(1'b0)                         // 1 位，固定为 0，本例不使用置位。
-    );
+	//--------------模块实例化区域--------------//
+	// 两路数据分别由正沿和负沿发送。
+	ODDR #(
+		.DDR_CLK_EDGE("OPPOSITE_EDGE"),         // 参数，D1、D2 各在自己的有效边沿采入。
+		.INIT(1'b0),                            // 参数，上电初始输出为 0。
+		.SRTYPE("SYNC")                         // 参数，S/R 随有效时钟边沿生效。
+	)u_ddr(
+		.Q(o_pad_data),                         // 1 位，串行单比特输出，接对应引脚的输出缓冲。
+		.C(i_clk),                              // 1 位，双沿发送时钟；每周期输出两个位。
+		.CE(1'b1),                              // 1 位，使能恒高，每个有效边沿都更新。
+		.D1(i_rise),                            // 1 位，上升沿发送的数据位。
+		.D2(i_fall),                            // 1 位，下降沿采入并发送的数据位。
+		.R(i_reset),                            // 1 位，高有效复位，按 SYNC 设置处理。
+		.S(1'b0)                                // 1 位，固定为 0，本例不使用置位。
+	);
 endmodule
 ```
 

@@ -4,7 +4,7 @@
 
 1. 写规格 JSON。单模块使用 `name`、有序 `ports` 和非空 `timing_diagrams`；多模块使用 `modules` 数组。每个端口声明 `name`、`direction`，按设计补充 `width` 和 `role`。每张时序图有唯一的 `id` 和非空 `wavejson.signal`，例如 `{"id":"stall","wavejson":{"signal":[{"name":"ready","wave":"10.1"}]}}`。
 2. 根据规格编写独立 Python 参考模型，运行后保存非空 JSON 期望数组。生成 RTL 和自检 testbench。每次采样让 testbench 输出一行 `RVG_TRACE <JSON值>`。例如期望数组为 `[0,1]` 时，依次输出 `RVG_TRACE 0` 和 `RVG_TRACE 1`。
-3. 排版 RTL，再用套件解释器（见总技能 `readable-verilog-generator` 的 `references/runtime.md`）运行下列命令，`$skill` 是生成技能的绝对路径。`$out` 必须是新的目录；多文件可重复指定 `--source`、`--testbench` 和 `-I`。
+3. 排版 RTL，再用套件解释器（见总技能 `readable-verilog-generator` 的 `references/runtime.md`）运行下列命令，`$skill` 是RTL 实现技能 `readable-verilog-rtl-implement` 的绝对路径。`$out` 必须是新的目录；多文件可重复指定 `--source`、`--testbench` 和 `-I`。
 
 ```powershell
 & $py "$skill/scripts/workflows/full.py" --spec $spec --out-dir $out --source $rtl --testbench $tb --top $tbTop --expected $expected

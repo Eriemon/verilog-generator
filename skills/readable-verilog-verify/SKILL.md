@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-verify
 description: Use when compiling Verilog-2001, running a self-checking testbench, or diagnosing the first compile, elaboration or simulation failure from tool output.
+metadata:
+  version: "3.6.0"
 ---
 
 # 编译与自检仿真
@@ -13,13 +15,15 @@ description: Use when compiling Verilog-2001, running a self-checking testbench,
 - 标明激励条件、采样沿与调度阶段、独立期望来源。载荷和有效位同拍比较，未知值用四态比较。各模块头英中双语；正文与区域标题用 `comment_language`，协议名、信号和机器标记保留原文。
 - 设置超时及完成判据，失败打印首个周期、期望与实际。硬件设计的仿真激励与延迟放在 TB；纯仿真 DUT 可含规格约定的延迟。参数诊断沿用 `> INFO: [Verilog]`、`> WARNING: [Verilog]`、`> ERR: [Verilog]`。
 
-遇到生成循环或条件展开时读取[generate 块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
+遇到生成循环或条件展开时读取[`generate` 展开块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
 
 ## 编译、运行、判读
 
 无法编译、仿真超时或工具缺失时也交付题面要求的 Markdown。用 `--blocked-markdown <路径>` 记录阻塞；若 Python 本身不能启动，由当前宿主写同一文件。把实测失配和未取得的证据分开，已有源码改动附实际 diff。
 
-调度返回 `write_testbench` 时，按 `case_files` 的顺序驱动每例的 `inputs`。按规格约定的时刻采样，每拍将 `output_ports` 中的真实 DUT 端口一起输出。每行以 `RVG_TRACE ` 开头，后接含 `case`、`cycle`、`outputs` 的 JSON 对象。`case` 填当前场景 ID，`cycle` 从零计数，`outputs` 按实际端口名记录采样值。
+调度返回 `write_testbench` 时，在 `tb_file` 指定的工程 `tb/` 路径编写自检台，使用 `tb_top`。手册阶段将说明写入 `tb_manual`。按 `case_files` 的顺序驱动每例的 `inputs`。按规格约定的时刻采样，每拍将 `output_ports` 中的真实 DUT 端口一起输出。每条轨迹行以 `RVG_TRACE ` 开头，后接含 `case`、`cycle`、`outputs` 的 JSON 对象。`case` 填当前场景 ID，`cycle` 从零计数，`outputs` 按实际端口名记录采样值。
+
+为声明组、过程、task/function 以及主要激励和超时 initial 块写用途说明。若返回 `document_testbench`，按回执行号补注释并续跑。全部检查完成后单独打印成功标记；首次错误或超时打印失败标记、诊断并以非零状态退出。直接执行 `resume_argv_template`，新设计默认使用 `PASS` 和 `FAIL`。
 
 每个 RVG_TRACE 行应为合法 JSON。TB 遇到四态数据时可输出带引号的 `"x"`、`"z"`；已约定无效且无独立检查点的载荷也可输出 `null`。避免直接用 %0d 把未知数据打印成裸 x。首次 verify 若报告 trace_error，按场景、拍号和端口修 TB 的序列化。保留 DUT 行为；对拍采用经用户确认的 valid_when 条款及显式检查点。
 
@@ -35,7 +39,7 @@ description: Use when compiling Verilog-2001, running a self-checking testbench,
 2. 新 TB 的成功、失败标记独立成行，检查 `self_check.pass_seen`、`fail_seen` 和进程退出码。失败或超时须非零。已有 TB 可按原判据验收；报告功能结果读 `functional_verdict`。未传标记或仅编译为 `not_checked`；正常运行并满足标记判据为 `pass`，自检失败为 `fail`。原 `passed` 保留进程/标记判定。完整调度的功能通过还须 golden 对拍成功。
 
 完整任务已有最终 RTL 和 TB 时，先按 dispatch 的续跑命令验收；独立仿真或复现故障才直接调用 verify。指定 `--report-dir` 后，按摘要判读，需原始日志时读取 `report_path`。分别报告轨迹行数和规格定义的检查点数。
-3. 报告顶层、工具、实测场景和自检证据。编译失败标明未运行仿真；首条错误或首次失配连同文件/行、输入、采样拍、实例路径和原始日志交[故障定位](../readable-verilog-debug/SKILL.md)。期望值或采样约定有疑问时，把场景与拍号交[模型](../readable-verilog-model/SKILL.md)复核；完整设计对拍通过后，将验证报告交[手册](../readable-verilog-manual/SKILL.md)出版。逐值对拍见[完整流程](../readable-verilog-generate/references/full-workflow.md)。
+3. 报告顶层、工具、实测场景和自检证据。编译失败标明未运行仿真；首条错误或首次失配连同文件/行、输入、采样拍、实例路径和原始日志交[故障定位](../readable-verilog-debug/SKILL.md)。期望值或采样约定有疑问时，把场景与拍号交[模型](../readable-verilog-model/SKILL.md)复核；完整设计对拍通过后，将验证报告交[手册](../readable-verilog-manual/SKILL.md)出版。逐值对拍见[完整流程](../readable-verilog-rtl-implement/references/full-workflow.md)。
 
 ## Verilog 自检示例
 
@@ -52,7 +56,9 @@ initial begin
     if(q !== 8'hA5)begin
         $display("FAIL");
         $display("expected=a5 actual=%h", q);
-    end else $display("PASS");
+        $finish_and_return(1);
+    end
+    $display("PASS");
     $finish;
 end
 ```

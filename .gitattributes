@@ -1,5 +1,6 @@
 *.png binary
 /install.sh text eol=lf
+/skills/readable-verilog-manual/scripts/manuals/export_documents.sh text eol=lf
 /install.bat text eol=crlf
 
 *.gif binary

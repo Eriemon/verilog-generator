@@ -22,22 +22,64 @@
 
 不要用普通组合 AND 直接门控时钟。以下为允许异步断言的一个复位域示例；若下游核要求复位保持若干周期或等待额外 ready，应在此基础上计数。对 locked 毛刺有要求时先按厂商的失锁滤波约定处理。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module pll_example(
-    input wire board_reset_n,
-    input wire pll_locked,
-    input wire clk_out,
-    output wire domain_reset_n
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: pll
+// Module Name: pll_example
+// Description: Demonstrates clock management.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: pll.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: pll
+// 模块名称: pll_example
+// 模块说明: 在 PLL 锁定后按输出时钟同步释放业务逻辑复位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: pll.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module pll_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_board_reset_n,                 // 板级低有效复位
+
+	//-----------------时钟管理-----------------//
+	input wire i_pll_locked,                    // 锁相环锁定指示
+
+	//----------------时钟与复位----------------//
+	input wire i_clk_out,                       // 送往用户时钟域的输出时钟
+	output wire o_domain_reset_n                // 同步释放后的本域低有效复位
 );
 
-    // 锁定以后，仅在新时钟的有效沿逐级释放本域复位。
-    wire reset_async_n = board_reset_n && pll_locked;
-    reg [1:0] release_pipe;
-    always @(posedge clk_out or negedge reset_async_n) begin
-        if (!reset_async_n) release_pipe <= 2'b00;
-        else release_pipe <= {release_pipe[0], 1'b1};
-    end
-    assign domain_reset_n = release_pipe[1];
+	//-----------------其他信号-----------------//
+	// 锁定以后，仅在新时钟的有效沿逐级释放本域复位。
+	wire reset_async_n = i_board_reset_n && i_pll_locked; // 用于复位同步链的低有效复位条件
+
+	//----------------寄存器信号----------------//
+	// 复位解除后移入高电平，将释放沿同步到输出时钟域。
+	reg [1:0] reg_release_pipe;                 // 末级置位时允许本时钟域退出复位
+
+	//-------------主要任务处理区域-------------//
+	// 复位断言时异步清零，解除后用两个输出时钟沿同步释放。
+	always@(posedge i_clk_out or negedge reset_async_n)begin
+		if(!reset_async_n)reg_release_pipe <= 2'b00;
+		else reg_release_pipe <= {reg_release_pipe[0], 1'b1};
+	end
+
+	//---------------输出信号连线---------------//
+	// 用同步链末级释放本域的低有效复位。
+	assign o_domain_reset_n = reg_release_pipe[1];
 endmodule
 ```
 

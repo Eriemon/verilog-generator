@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-task
 description: Use for declaring, calling or reviewing Verilog tasks, including argument directions, local variables, timing controls, synthesis and testbench use.
+metadata:
+  version: "3.6.0"
 ---
 
 # task 块
@@ -19,7 +21,7 @@ task automatic measure_period;
 
 	//-----------------实数变量-----------------//
 	// 保存本次调用观察到的首沿时间。
-	real first_edge;
+	real first_edge;                            // 用于求差的第一个采样沿时刻
 	begin
 		@(posedge clk);
 		first_edge = $realtime;

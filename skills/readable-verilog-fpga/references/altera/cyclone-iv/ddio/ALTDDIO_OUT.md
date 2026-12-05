@@ -22,23 +22,55 @@
 
 让两组输入在核要求的并行采样窗口内同时稳定。若要生成转发时钟，将 h 固定 1、l 固定 0；也可反过来以形成相反相位。若接收端再采样 DDR 数据，应据板级延迟决定转发相位。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module altddio_out_example(
-    input wire clk,
-    input wire rise_bit,
-    input wire fall_bit,
-    output wire ddr_pad
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ALTDDIO_OUT
+// Module Name: altddio_out_example
+// Description: Uses altddio_out for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ALTDDIO_OUT.md
+// Dependencies: altddio_out
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ALTDDIO_OUT
+// 模块名称: altddio_out_example
+// 模块说明: 把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ALTDDIO_OUT.md
+// 依赖文件: altddio_out
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module altddio_out_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // outclock：输出双沿时钟，决定两个发送位槽
+
+	//---------------双沿数据接口---------------//
+	input wire i_rise_bit,                      // datain_h：上升沿对应的并行输入
+	input wire i_fall_bit,                      // datain_l：下降沿对应的并行输入
+	output wire o_ddr_pad                       // dataout：送往管脚的双沿数据
 );
 
-    altddio_out #(
-        .width(1)  // 参数，单通道双沿输出。
-    )u_tx(
-        .outclock(clk),       // 1 位，输出双沿时钟，决定两个发送位槽。
-        .outclocken(1'b1),    // 1 位，时钟使能固定为高，连续更新数据。
-        .datain_h(rise_bit),  // 1 位，上升沿对应的并行输入。
-        .datain_l(fall_bit),  // 1 位，下降沿对应的并行输入。
-        .dataout(ddr_pad)     // 1 位，送往管脚的双沿数据。
-    );
+	//--------------模块实例化区域--------------//
+	// altddio_out：把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+	altddio_out #(
+		.width(1)                               // 参数，单通道双沿输出。
+	)u_tx(
+		.outclock(i_clk),                       // 1 位，输出双沿时钟，决定两个发送位槽。
+		.outclocken(1'b1),                      // 1 位，时钟使能固定为高，连续更新数据。
+		.datain_h(i_rise_bit),                  // 1 位，上升沿对应的并行输入。
+		.datain_l(i_fall_bit),                  // 1 位，下降沿对应的并行输入。
+		.dataout(o_ddr_pad)                     // 1 位，送往管脚的双沿数据。
+	);
 endmodule
 ```
 

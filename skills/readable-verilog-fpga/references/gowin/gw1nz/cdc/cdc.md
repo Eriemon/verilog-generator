@@ -22,17 +22,59 @@
 
 在目标工具中为同步链使用该族识别方法，复核 CDC 报告和物理放置。下例没有复位，先等待两个目的沿。事件可用请求 toggle 加返回 ack：源只在 req==ack_sync 时翻转；目的端发现 req_sync 改变时接收一次再回送 ack。两边初始 toggle 一致，复位期间停发。
 
-```verilog
-module cdc_example(
-    input wire dst_clk,
-    input wire src_level,
-    output reg synced
-);
-    reg sync_meta;
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`synced` 对应 `o_synced_level`。
 
-    // sync_meta 是异步采样级。目的域后级只消费 synced。
-    always @(posedge dst_clk) sync_meta <= src_level;
-    always @(posedge dst_clk) synced <= sync_meta;
+```verilog
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: cdc
+// Module Name: cdc_example
+// Description: Demonstrates clock-domain crossing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: cdc.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: cdc
+// 模块名称: cdc_example
+// 模块说明: 在目的时钟域可靠地观察能保持多个周期的单比特状态，例如外设就绪标志。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: cdc.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module cdc_example
+(
+	//----------------目的时钟域----------------//
+	input wire i_dst_clk,                       // 目的域同步链采样时钟
+
+	//-----------------源时钟域-----------------//
+	input wire i_src_level,                     // 来自源时钟域的异步电平
+
+	//----------------目的时钟域----------------//
+	output reg o_synced_level                   // 目的域使用的同步后电平
+);
+
+	//----------------寄存器信号----------------//
+	// 在目的时钟域保存异步电平的第一级采样值。
+	reg reg_sync_meta;                          // 第一级采样值，供目的域下一时钟沿使用
+
+	//-------------主要任务处理区域-------------//
+	// reg_sync_meta 是异步采样级。目的域后级只消费 o_synced_level。
+	always@(posedge i_dst_clk)begin
+		reg_sync_meta <= i_src_level;
+	end
+
+	// 将第一级采样结果再寄存一拍，供目的域逻辑使用。
+	always@(posedge i_dst_clk)begin
+		o_synced_level <= reg_sync_meta;
+	end
 endmodule
 ```
 

@@ -22,19 +22,52 @@
 
 先建立 byte 地址到用户地址的换算。举例：包装若以 16 字节对齐的线性 beat 为单位，byte 地址 0x100 与 0x110 映射到相邻的 beat；若 IP 接受字节地址则保持原值。不要将这个例子的右移量用于按列地址编址的原语。校准失败要保持请求关闭并保存失败状态。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module ddr_interface_example(
-    input wire user_enabled,
-    input wire req_valid,
-    input wire req_ready,
-    input wire rd_valid,
-    output wire req_fire,
-    output wire capture_read
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ddr-interface
+// Module Name: ddr_interface_example
+// Description: Demonstrates memory-controller transactions.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ddr-interface.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ddr-interface
+// 模块名称: ddr_interface_example
+// 模块说明: 把业务逻辑接到已配置的外部内存控制器。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ddr-interface.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ddr_interface_example
+(
+	//--------------存储控制器接口--------------//
+	input wire i_user_enabled,                  // 用户接口已获准工作
+	input wire i_req_valid,                     // 当前请求有效
+	input wire i_req_ready,                     // 请求接收端就绪
+
+	//------------------读端口------------------//
+	input wire i_rd_valid,                      // 当前读数据有效
+
+	//--------------存储控制器接口--------------//
+	output wire o_req_fire,                     // 当前请求握手成功
+	output wire o_capture_read                  // 本拍捕获控制器返回的数据
 );
 
-    // 单请求包装示意。用户接口协议分离命令/数据时，分别记各自的接受事件。
-    assign req_fire = user_enabled && req_valid && req_ready;
-    assign capture_read = user_enabled && rd_valid;
+	//---------------输出信号连线---------------//
+	// 单请求包装示意。用户接口协议分离命令/数据时，分别记各自的接受事件。
+	assign o_req_fire = i_user_enabled && i_req_valid && i_req_ready;
+	assign o_capture_read = i_user_enabled && i_rd_valid;
 endmodule
 ```
 

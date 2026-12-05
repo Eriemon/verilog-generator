@@ -11,25 +11,55 @@
 ## 完整例化
 
 ```verilog
-module gtp_oddr_e1_example(
-    output wire o_serial,
-    input wire i_rise,
-    input wire i_fall,
-    input wire i_clk,
-    input wire i_reset
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_ODDR_E1
+// Module Name: gtp_oddr_e1_example
+// Description: Uses GTP_ODDR_E1 for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_ODDR_E1.md
+// Dependencies: GTP_ODDR_E1
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_ODDR_E1
+// 模块名称: gtp_oddr_e1_example
+// 模块说明: 把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_ODDR_E1.md
+// 依赖文件: GTP_ODDR_E1
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_oddr_e1_example
+(
+	//---------------双沿数据接口---------------//
+	output wire o_serial,                       // Q：单线双沿输出
+	input wire i_rise,                          // D0：上升沿发出的位
+	input wire i_fall,                          // D1：下降沿发出的位
+
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // CLK：上升沿、下降沿分别处理一个位槽
+	input wire i_reset                          // RS：高有效异步清零
 );
 
-    GTP_ODDR_E1 #(
-        .ODDR_MODE("OPPOSITE_EDGE"),      // 参数，分别在对应边沿采样。
-        .RS_TYPE("ASYNC_RESET")           // 参数，RS 拉高时异步清零。
-    )u_core(
-        .Q(o_serial),                     // 1 位，单线双沿输出。
-        .D0(i_rise),                      // 1 位，上升沿发出的位。
-        .D1(i_fall),                      // 1 位，下降沿发出的位。
-        .CLK(i_clk),                      // 1 位，上升沿、下降沿分别处理一个位槽。
-        .CE(1'b1),                        // 1 位，持续采样。
-        .RS(i_reset)                      // 1 位，高有效异步清零。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_ODDR_E1：把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+	GTP_ODDR_E1 #(
+		.ODDR_MODE("OPPOSITE_EDGE"),            // 参数，分别在对应边沿采样。
+		.RS_TYPE("ASYNC_RESET")                 // 参数，RS 拉高时异步清零。
+	)u_core(
+		.Q(o_serial),                           // 1 位，单线双沿输出。
+		.D0(i_rise),                            // 1 位，上升沿发出的位。
+		.D1(i_fall),                            // 1 位，下降沿发出的位。
+		.CLK(i_clk),                            // 1 位，上升沿、下降沿分别处理一个位槽。
+		.CE(1'b1),                              // 1 位，持续采样。
+		.RS(i_reset)                            // 1 位，高有效异步清零。
+	);
 endmodule
 ```
 

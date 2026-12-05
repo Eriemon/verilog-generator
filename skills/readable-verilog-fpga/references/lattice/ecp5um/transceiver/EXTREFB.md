@@ -11,21 +11,49 @@ ECP5UM/UM5G 的 DCU 专用参考时钟输入。此配置假设交流耦合，板
 ## 完整示例
 
 ```verilog
-module extrefb_example(
-    input wire i_ref_p,
-    input wire i_ref_n,
-    output wire o_dcu_ref
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EXTREFB
+// Module Name: extrefb_example
+// Description: Uses EXTREFB for transceiver clock or status handling.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EXTREFB.md
+// Dependencies: EXTREFB
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EXTREFB
+// 模块名称: extrefb_example
+// 模块说明: 将板上的差分参考时钟从专用管脚送到高速收发器的时钟资源。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EXTREFB.md
+// 依赖文件: EXTREFB
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module extrefb_example
+(
+	//----------------收发器接口----------------//
+	input wire i_ref_p,                         // REFCLKP：专用参考钟对的正端
+	input wire i_ref_n,                         // REFCLKN：专用参考钟对的负端
+	output wire o_dcu_ref                       // REFCLKO：送到同一或允许共用参考钟的 DCU
 );
 
-    EXTREFB #(
-        .REFCK_PWDNB("0b1"),                // 参数，打开参考时钟缓冲。
-        .REFCK_RTERM("0b1"),                // 参数，选择 100 Ω 片内差分终端。
-        .REFCK_DCBIAS_EN("0b1")             // 参数，打开片内直流偏置，用于本例交流耦合输入。
-    )u_core(
-        .REFCLKP(i_ref_p),                  // 1 位，专用参考钟对的正端。
-        .REFCLKN(i_ref_n),                  // 1 位，专用参考钟对的负端。
-        .REFCLKO(o_dcu_ref)                 // 1 位，送到同一或允许共用参考钟的 DCU。
-    );
+	//--------------模块实例化区域--------------//
+	// EXTREFB：将板上的差分参考时钟从专用管脚送到高速收发器的时钟资源。
+	EXTREFB #(
+		.REFCK_PWDNB("0b1"),                    // 参数，打开参考时钟缓冲。
+		.REFCK_RTERM("0b1"),                    // 参数，选择 100 Ω 片内差分终端。
+		.REFCK_DCBIAS_EN("0b1")                 // 参数，打开片内直流偏置，用于本例交流耦合输入。
+	)u_core(
+		.REFCLKP(i_ref_p),                      // 1 位，专用参考钟对的正端。
+		.REFCLKN(i_ref_n),                      // 1 位，专用参考钟对的负端。
+		.REFCLKO(o_dcu_ref)                     // 1 位，送到同一或允许共用参考钟的 DCU。
+	);
 endmodule
 ```
 

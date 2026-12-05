@@ -11,20 +11,48 @@
 ## 完整例化
 
 ```verilog
-module gtp_ioclkdiv_e2_example(
-    output wire o_clk_div,
-    input wire i_clk,
-    input wire i_reset_n
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_IOCLKDIV_E2
+// Module Name: gtp_ioclkdiv_e2_example
+// Description: Uses GTP_IOCLKDIV_E2 for clock management.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_IOCLKDIV_E2.md
+// Dependencies: GTP_IOCLKDIV_E2
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_IOCLKDIV_E2
+// 模块名称: gtp_ioclkdiv_e2_example
+// 模块说明: 从 I/O 高速时钟产生同源的低速字时钟。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_IOCLKDIV_E2.md
+// 依赖文件: GTP_IOCLKDIV_E2
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_ioclkdiv_e2_example
+(
+	//----------------时钟与复位----------------//
+	output wire o_clk_div,                      // CLKDIVOUT：供 I/O 字时钟域使用
+	input wire i_clk,                           // CLKIN：来自可达时钟源
+	input wire i_reset_n                        // RST_N：低有效分频复位
 );
 
-    GTP_IOCLKDIV_E2 #(
-        .DIV_FACTOR("2")                  // 参数，每两个输入周期输出一个周期。
-    )u_core(
-        .CLKDIVOUT(o_clk_div),            // 1 位，供 I/O 字时钟域使用。
-        .CLKIN(i_clk),                    // 1 位，来自可达时钟源。
-        .RST_N(i_reset_n),                // 1 位，低有效分频复位。
-        .CE(1'b1)                         // 1 位，持续分频。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_IOCLKDIV_E2：从 I/O 高速时钟产生同源的低速字时钟。
+	GTP_IOCLKDIV_E2 #(
+		.DIV_FACTOR("2")                        // 参数，每两个输入周期输出一个周期。
+	)u_core(
+		.CLKDIVOUT(o_clk_div),                  // 1 位，供 I/O 字时钟域使用。
+		.CLKIN(i_clk),                          // 1 位，来自可达时钟源。
+		.RST_N(i_reset_n),                      // 1 位，低有效分频复位。
+		.CE(1'b1)                               // 1 位，持续分频。
+	);
 endmodule
 ```
 

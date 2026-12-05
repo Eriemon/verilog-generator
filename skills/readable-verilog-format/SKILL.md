@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-format
 description: Use when previewing a formatting diff or applying the project's deterministic layout to a Verilog file, including post-generation and post-edit formatting.
+metadata:
+  version: "3.6.0"
 ---
 
 # 脚本排版
@@ -16,13 +18,13 @@ description: Use when previewing a formatting diff or applying the project's det
 & $py -m verilog_generator format $rtl --spec $spec --check-regions
 ```
 
-3. `--check-regions` 返回原件行号与规则。`--regions-only` 可预览或写回区域注释。对 `region.order` 或 `region.owner`，只读所报行及相邻声明，核对依赖后局部移动声明组或修正标题，保留过程体。复查该文件并续跑 dispatch。归属有歧义时交[审查](../readable-verilog-review/SKILL.md)。[版式与功能分区](../readable-verilog-generate/references/interface-standard.md)
+3. `--check-regions` 返回原件行号与规则。`--regions-only` 可预览或写回区域注释。对 `region.order` 或 `region.owner`，只读所报行及相邻声明，核对依赖后局部移动声明组或修正标题，保留过程体。复查该文件并续跑 dispatch。归属有歧义时交[审查](../readable-verilog-review/SKILL.md)。[版式与功能分区](../readable-verilog-rtl-implement/references/interface-standard.md)
 
 ## 核对候选
 
-保持 [RTL 功能分组](../readable-verilog-classify/SKILL.md) 的成员顺序和分组空行，相邻 always 之间留一行。缺少过程用途说明时，由生成或编辑技能对照实际行为补写。
+保持 [RTL 功能分组](../readable-verilog-classify/SKILL.md) 的成员顺序和分组空行，相邻 always 之间留一行。缺少过程用途说明时，由 RTL 实现或编辑技能对照实际行为补写。
 
-端口表内每组首项也要有区域标题。格式化器按原序补出可识别的时钟复位、接口和共同命名的通道。生成或编辑时应按规格细分业务接口，并用实际职责替换笼统的“用户接口”。
+端口表内每组首项也要有区域标题。格式化器按原序补出可识别的时钟复位、接口和共同命名的通道。实现或编辑时应按规格细分业务接口，并用实际职责替换笼统的“用户接口”。
 
 具名实例的参数和端口分别每行一项，沿用原绑定顺序。默认使用紧凑括号。规格顶层设置 `"align_instance_columns": true` 或单文件传 `--align-instance-columns` 时，参数和端口分别对齐左右括号。
 

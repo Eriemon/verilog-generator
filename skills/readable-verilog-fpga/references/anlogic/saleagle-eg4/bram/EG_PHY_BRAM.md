@@ -23,45 +23,88 @@ EG4/Eagle 库。为清楚展示物理地址，例子取 DP8K 模式、A/B 均为
 
 模块名大写、formal 小写。这里双口使用同一时钟，避免跨域假设。设置两个端口的 REGMODE 为 NOREG；换到时钟反相或输出寄存模式须调整采样。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`dout` 对应 `o_read_data`。
+
 ```verilog
-module eg_phy_bram_example(
-    input wire clk,
-    input wire we,
-    input wire [12:0] waddr,
-    input wire [12:0] raddr,
-    input wire din,
-    output wire dout
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EG_PHY_BRAM
+// Module Name: eg_phy_bram_example
+// Description: Uses EG_PHY_BRAM for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EG_PHY_BRAM.md
+// Dependencies: EG_PHY_BRAM
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EG_PHY_BRAM
+// 模块名称: eg_phy_bram_example
+// 模块说明: 指定使用 Eagle 的物理块 RAM。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EG_PHY_BRAM.md
+// 依赖文件: EG_PHY_BRAM
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module eg_phy_bram_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // clka：A 写端上升沿时钟
+
+	//----------------存储器访问----------------//
+	input wire i_write_enable,                  // wea：高有效，接受本拍写入
+
+	//------------------写端口------------------//
+	input wire [12:0] i_waddr,                  // addra：1 位组织时 13 位字地址直接选位
+
+	//------------------读端口------------------//
+	input wire [12:0] i_raddr,                  // addrb：13 位读地址，测试时避开正在写的字
+
+	//----------------存储器访问----------------//
+	input wire i_write_data,                    // 存储器写入数据
+	output wire o_read_data                     // 存储器读出值
 );
 
-    // 用 A 写、B 读，相同地址不在同一沿写读。
-    wire [8:0] read_word;
-    EG_PHY_BRAM #(
-        .MODE("DP8K"),        // 参数，选 DP8K 双口物理模式。
-        .DATA_WIDTH_A("1"),   // 参数，A 口配置为 1 位，参数使用字符串。
-        .DATA_WIDTH_B("1"),   // 参数，B 口同样按 1 位读取。
-        .REGMODE_A("NOREG"),  // 参数，A 口省去额外输出寄存器。
-        .REGMODE_B("NOREG")   // 参数，B 口读出没有额外输出寄存级。
-    )u_bits(
-        .clka(clk),           // 1 位，A 写端上升沿时钟。
-        .cea(1'b1),           // 1 位，写端访问常开，具体写入由 wea 控制。
-        .csa(3'b111),         // 3 位，使能本块的片选编码。
-        .wea(we),             // 1 位，高有效，接受本拍写入。
-        .addra(waddr),        // 13 位，1 位组织时 13 位字地址直接选位。
-        .dia({9{din}}),       // 9 位，复制输入位填充 9 位物理总线。
-        .ocea(1'b1),          // 1 位，A 口输出寄存器使能固定高。
-        .rsta(1'b0),          // 1 位，A 口读输出复位固定无效。
-        .doa(),               // 9 位，A 口专用于写，未消费的读数据留空。
-        .clkb(clk),           // 1 位，B 读端与写端共用本例时钟。
-        .ceb(1'b1),           // 1 位，B 口连续读取。
-        .csb(3'b111),         // 3 位，选中同一存储块的 B 端口。
-        .web(1'b0),           // 1 位，固定为 0，B 口只读。
-        .addrb(raddr),        // 13 位，13 位读地址，测试时避开正在写的字。
-        .dib(9'b0),           // 9 位，只读端的 9 位写数据固定为零。
-        .oceb(1'b1),          // 1 位，B 口输出寄存器使能固定高。
-        .rstb(1'b0),          // 1 位，B 口读输出复位固定无效。
-        .dob(read_word)       // 9 位，9 位物理读口，1 位模式使用最低位。
-    );
-    assign dout = read_word[0];
+	//-----------------其他信号-----------------//
+	// 用 A 写、B 读，相同地址不在同一沿写读。
+	wire [8:0] read_word;                       // 包含用户所读位的物理数据字
+
+	//--------------模块实例化区域--------------//
+	// EG_PHY_BRAM：指定使用 Eagle 的物理块 RAM。
+	EG_PHY_BRAM #(
+		.MODE("DP8K"),                          // 参数，选 DP8K 双口物理模式。
+		.DATA_WIDTH_A("1"),                     // 参数，A 口配置为 1 位，参数使用字符串。
+		.DATA_WIDTH_B("1"),                     // 参数，B 口同样按 1 位读取。
+		.REGMODE_A("NOREG"),                    // 参数，A 口省去额外输出寄存器。
+		.REGMODE_B("NOREG")                     // 参数，B 口读出没有额外输出寄存级。
+	)u_bits(
+		.clka(i_clk),                           // 1 位，A 写端上升沿时钟。
+		.cea(1'b1),                             // 1 位，写端访问常开，具体写入由 wea 控制。
+		.csa(3'b111),                           // 3 位，使能本块的片选编码。
+		.wea(i_write_enable),                   // 1 位，高有效，接受本拍写入。
+		.addra(i_waddr),                        // 13 位，1 位组织时 13 位字地址直接选位。
+		.dia({9{i_write_data}}),                // 9 位，复制输入位填充 9 位物理总线。
+		.ocea(1'b1),                            // 1 位，A 口输出寄存器使能固定高。
+		.rsta(1'b0),                            // 1 位，A 口读输出复位固定无效。
+		.doa(),                                 // 9 位，A 口专用于写，未消费的读数据留空。
+		.clkb(i_clk),                           // 1 位，B 读端与写端共用本例时钟。
+		.ceb(1'b1),                             // 1 位，B 口连续读取。
+		.csb(3'b111),                           // 3 位，选中同一存储块的 B 端口。
+		.web(1'b0),                             // 1 位，固定为 0，B 口只读。
+		.addrb(i_raddr),                        // 13 位，13 位读地址，测试时避开正在写的字。
+		.dib(9'b0),                             // 9 位，只读端的 9 位写数据固定为零。
+		.oceb(1'b1),                            // 1 位，B 口输出寄存器使能固定高。
+		.rstb(1'b0),                            // 1 位，B 口读输出复位固定无效。
+		.dob(read_word)                         // 9 位，9 位物理读口，1 位模式使用最低位。
+	);
+
+	//---------------输出信号连线---------------//
+	// 从物理读口取出最低位。
+	assign o_read_data = read_word[0];
 endmodule
 ```
 

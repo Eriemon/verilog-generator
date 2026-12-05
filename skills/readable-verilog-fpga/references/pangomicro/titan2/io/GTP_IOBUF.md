@@ -11,21 +11,49 @@
 ## 完整例化
 
 ```verilog
-module gtp_iobuf_example(
-    output wire o_rx,
-    inout wire io_pad,
-    input wire i_tx,
-    input wire i_release
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_IOBUF
+// Module Name: gtp_iobuf_example
+// Description: Uses GTP_IOBUF for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_IOBUF.md
+// Dependencies: GTP_IOBUF
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_IOBUF
+// 模块名称: gtp_iobuf_example
+// 模块说明: 让同一组管脚在发送和接收之间换向，并将管脚实际电平回读到逻辑。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_IOBUF.md
+// 依赖文件: GTP_IOBUF
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_iobuf_example
+(
+	//---------------管脚缓冲接口---------------//
+	output wire o_rx,                           // O：逻辑侧接收焊盘电平
+	inout wire io_pad,                          // IO：共享焊盘，释放时可由外部驱动
+	input wire i_tx,                            // I：逻辑侧发送数据
+	input wire i_release                        // T：高电平关闭输出驱动，交还线路
 );
 
-    GTP_IOBUF #(
-        .IOSTANDARD("DEFAULT")            // 参数，电气标准由本工程的管脚约束确定。
-    )u_core(
-        .O(o_rx),                         // 1 位，逻辑侧接收焊盘电平。
-        .IO(io_pad),                      // 1 位，共享焊盘，释放时可由外部驱动。
-        .I(i_tx),                         // 1 位，逻辑侧发送数据。
-        .T(i_release)                     // 1 位，高电平关闭输出驱动，交还线路。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_IOBUF：让同一组管脚在发送和接收之间换向，并将管脚实际电平回读到逻辑。
+	GTP_IOBUF #(
+		.IOSTANDARD("DEFAULT")                  // 参数，电气标准由本工程的管脚约束确定。
+	)u_core(
+		.O(o_rx),                               // 1 位，逻辑侧接收焊盘电平。
+		.IO(io_pad),                            // 1 位，共享焊盘，释放时可由外部驱动。
+		.I(i_tx),                               // 1 位，逻辑侧发送数据。
+		.T(i_release)                           // 1 位，高电平关闭输出驱动，交还线路。
+	);
 endmodule
 ```
 

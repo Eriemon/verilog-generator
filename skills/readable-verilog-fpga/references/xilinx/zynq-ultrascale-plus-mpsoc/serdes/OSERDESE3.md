@@ -10,28 +10,63 @@
 
 关闭动态三态，使用数据输出通路。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module oserdese3_example(
-    input wire bit_clk,
-    input wire word_clk,
-    input wire [7:0] tx_byte,
-    input wire reset,
-    output wire serial_out
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: OSERDESE3
+// Module Name: oserdese3_example
+// Description: Uses OSERDESE3 for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: OSERDESE3.md
+// Dependencies: OSERDESE3
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: OSERDESE3
+// 模块名称: oserdese3_example
+// 模块说明: 在字时钟沿装入并行数据，再按高速时钟逐位送到输出管脚。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: OSERDESE3.md
+// 依赖文件: OSERDESE3
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module oserdese3_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_bit_clk,                       // CLK：高速 DDR 发送钟
+	input wire i_word_clk,                      // CLKDIV：并行字时钟
+
+	//-----------------串并转换-----------------//
+	input wire [7:0] i_tx_byte,                 // D：8 位发送字，按外部协议安排位槽
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // RST：高有效复位，稳定时钟后释放
+
+	//-----------------串并转换-----------------//
+	output wire o_serial_out                    // OQ：串行输出接 I/O 缓冲
 );
 
-    // 关闭动态三态，使用数据输出通路。
-    OSERDESE3 #(
-        .DATA_WIDTH(8),                  // 参数，每个字钟发送八个串行位。
-        .SIM_DEVICE("ULTRASCALE_PLUS")   // 参数，选择与目标架构一致的功能模型。
-    )u_core(
-        .CLK(bit_clk),      // 1 位，高速 DDR 发送钟。
-        .CLKDIV(word_clk),  // 1 位，并行字时钟。
-        .D(tx_byte),        // 8 位，8 位发送字，按外部协议安排位槽。
-        .RST(reset),        // 1 位，高有效复位，稳定时钟后释放。
-        .T(1'b0),           // 1 位，本例单向发送，三态输入固定不释放。
-        .OQ(serial_out),    // 1 位，串行输出接 I/O 缓冲。
-        .T_OUT()            // 1 位，单向缓冲不使用输出三态控制。
-    );
+	//--------------模块实例化区域--------------//
+	// 关闭动态三态，使用数据输出通路。
+	OSERDESE3 #(
+		.DATA_WIDTH(8),                         // 参数，每个字钟发送八个串行位。
+		.SIM_DEVICE("ULTRASCALE_PLUS")          // 参数，选择与目标架构一致的功能模型。
+	)u_core(
+		.CLK(i_bit_clk),                        // 1 位，高速 DDR 发送钟。
+		.CLKDIV(i_word_clk),                    // 1 位，并行字时钟。
+		.D(i_tx_byte),                          // 8 位，8 位发送字，按外部协议安排位槽。
+		.RST(i_reset),                          // 1 位，高有效复位，稳定时钟后释放。
+		.T(1'b0),                               // 1 位，本例单向发送，三态输入固定不释放。
+		.OQ(o_serial_out),                      // 1 位，串行输出接 I/O 缓冲。
+		.T_OUT()                                // 1 位，单向缓冲不使用输出三态控制。
+	);
 endmodule
 ```
 

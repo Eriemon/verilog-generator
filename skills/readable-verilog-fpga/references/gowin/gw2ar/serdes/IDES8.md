@@ -10,32 +10,69 @@
 
 FCLK 双沿采样，PCLK 为并行字时钟；8:1 时两者频率比为 4:1。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module ides8_example(
-    input wire serial_in,
-    input wire fast_clk,
-    input wire word_clk,
-    input wire align_step,
-    input wire reset,
-    output wire [7:0] rx_raw
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: IDES8
+// Module Name: ides8_example
+// Description: Uses IDES8 for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: IDES8.md
+// Dependencies: IDES8
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: IDES8
+// 模块名称: ides8_example
+// 模块说明: 在 I/O 侧用高速采样时钟接收一条串行数据线，再在字时钟域输出多个并行位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: IDES8.md
+// 依赖文件: IDES8
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ides8_example
+(
+	//-----------------串并转换-----------------//
+	input wire i_serial_in,                     // D：连接输入缓冲输出的单比特数据
+
+	//----------------时钟与复位----------------//
+	input wire i_fast_clk,                      // FCLK：使用该脚可达的高速采样钟
+	input wire i_word_clk,                      // PCLK：低速字时钟，业务在此域检查整字
+
+	//-----------------串并转换-----------------//
+	input wire i_align_step,                    // CALIB：字边界校准请求，稳定锁定后撤销
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // RESET：高有效复位；在两个时钟有效时按要求释放
+
+	//-----------------串并转换-----------------//
+	output wire [7:0] o_rx_raw                  // 接收通路输出的原始数据
 );
 
-    // FCLK 双沿采样，PCLK 为并行字时钟；8:1 时两者频率比为 4:1。
-    IDES8 u_core(
-        .D(serial_in),       // 1 位，连接输入缓冲输出的单比特数据。
-        .FCLK(fast_clk),     // 1 位，使用该脚可达的高速采样钟。
-        .PCLK(word_clk),     // 1 位，低速字时钟，业务在此域检查整字。
-        .CALIB(align_step),  // 1 位，字边界校准请求，稳定锁定后撤销。
-        .RESET(reset),       // 1 位，高有效复位；在两个时钟有效时按要求释放。
-        .Q0(rx_raw[0]),      // 1 位，物理并行输出 Q0；训练后映射到协议位。
-        .Q1(rx_raw[1]),      // 1 位，物理并行输出 Q1；训练后映射到协议位。
-        .Q2(rx_raw[2]),      // 1 位，物理并行输出 Q2；训练后映射到协议位。
-        .Q3(rx_raw[3]),      // 1 位，物理并行输出 Q3；训练后映射到协议位。
-        .Q4(rx_raw[4]),      // 1 位，物理并行输出 Q4；训练后映射到协议位。
-        .Q5(rx_raw[5]),      // 1 位，物理并行输出 Q5；训练后映射到协议位。
-        .Q6(rx_raw[6]),      // 1 位，物理并行输出 Q6；训练后映射到协议位。
-        .Q7(rx_raw[7])       // 1 位，物理并行输出 Q7；训练后映射到协议位。
-    );
+	//--------------模块实例化区域--------------//
+	// FCLK 双沿采样，PCLK 为并行字时钟；8:1 时两者频率比为 4:1。
+	IDES8 u_core(
+		.D(i_serial_in),                        // 1 位，连接输入缓冲输出的单比特数据。
+		.FCLK(i_fast_clk),                      // 1 位，使用该脚可达的高速采样钟。
+		.PCLK(i_word_clk),                      // 1 位，低速字时钟，业务在此域检查整字。
+		.CALIB(i_align_step),                   // 1 位，字边界校准请求，稳定锁定后撤销。
+		.RESET(i_reset),                        // 1 位，高有效复位；在两个时钟有效时按要求释放。
+		.Q0(o_rx_raw[0]),                       // 1 位，物理并行输出 Q0；训练后映射到协议位。
+		.Q1(o_rx_raw[1]),                       // 1 位，物理并行输出 Q1；训练后映射到协议位。
+		.Q2(o_rx_raw[2]),                       // 1 位，物理并行输出 Q2；训练后映射到协议位。
+		.Q3(o_rx_raw[3]),                       // 1 位，物理并行输出 Q3；训练后映射到协议位。
+		.Q4(o_rx_raw[4]),                       // 1 位，物理并行输出 Q4；训练后映射到协议位。
+		.Q5(o_rx_raw[5]),                       // 1 位，物理并行输出 Q5；训练后映射到协议位。
+		.Q6(o_rx_raw[6]),                       // 1 位，物理并行输出 Q6；训练后映射到协议位。
+		.Q7(o_rx_raw[7])                        // 1 位，物理并行输出 Q7；训练后映射到协议位。
+	);
 endmodule
 ```
 

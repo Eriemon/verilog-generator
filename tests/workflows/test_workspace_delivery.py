@@ -50,7 +50,7 @@ class WorkspaceDelivery(unittest.TestCase):
                 self.assertEqual(command[command.index("-Backend")+1], "word")
                 raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
-            with patch.dict(os.environ, READABLE_VERILOG_DOC_BACKEND="Auto"), \
+            with patch("sys.platform", "win32"), patch.dict(os.environ, READABLE_VERILOG_DOC_BACKEND="Auto"), \
                  patch("shutil.which", return_value="pwsh"), \
                  patch("subprocess.run", side_effect=hung):
                 with self.assertRaisesRegex(ValueError, "word 导出超时"):

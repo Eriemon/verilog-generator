@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.5.3" src="https://img.shields.io/badge/version-v3.5.3-8ce85d">
+  <img alt="VERSION v3.6.0" src="https://img.shields.io/badge/version-v3.6.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -26,10 +26,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
-| **v3.5.3** | 审查自动对齐已有区域标题和信号尾注，缺少头注或职责说明时退回编辑；时序块写多个寄存器时给出拆分建议。将 FSM、always、流水线等核心示例放入各子技能正文。 |
-| **v3.5.2** | 恢复 v3.4.0 调度器的三列阶段表、FSM 与 always 分工示例及失败退回分支，在对应阶段补充新子技能、长路径审查和 Word 导出说明。 |
-| **v3.5.1** | 硬件审查可跨 `wire` 和 `assign` 追踪寄存器输入的组合路径；保留手写版式时仍检查端口尾注。默认用 Word 导出内嵌波形和表格网格；DSH web 按调度回执显示任务阶段与进度。 |
-| **v3.5.0** | 新增 **generate 块、function、task** 三个子技能，套件共 23 个技能。调度器按阶段同轮装载适用技能。强化端口与连续赋值的分组说明、区域尾注对齐、命名块排版和参数前缀检查。 |
+| **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
 | **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
 | **v3.3.0** | **DeepSeek Harness** 插件上架 npm。搜索 `dsh-readable-verilog@3.3.0` 即可安装该版本，也可运行 `dsh plugin --profile web add dsh-readable-verilog@3.3.0`。 |
 | **v3.2.0** | 为新设计、已有 RTL 排错和优化分别提供工作流，并在生成新设计前检查用户是否已确认规格。按照用户诉求增加了对 **DeepSeek Harness** 任务流程提速、提效的适配。 |
@@ -68,7 +65,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [总调度](skills/readable-verilog-generator/SKILL.md) | 从规格确认到验证交付，按阶段调度各技能。 |
 | [规格](skills/readable-verilog-spec/SKILL.md) | 定义端口和逐周期行为，用 WaveDrom 展示时序。 |
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
-| [RTL 生成](skills/readable-verilog-generate/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
+| [RTL 实现](skills/readable-verilog-rtl-implement/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
 | [分支化简](skills/readable-verilog-branch-simplify/SKILL.md) | 合并等效的 case 或 if/else 分支，核对优先级、保持行为与分支数。 |
@@ -82,7 +79,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [总线接口](skills/readable-verilog-bus/SKILL.md) | 按协议确定端口、时序和传输条件。 |
 | [状态机](skills/readable-verilog-fsm/SKILL.md) | 确定三段式 FSM、合法转移、恢复和输出拍序。 |
 | [always 块](skills/readable-verilog-always/SKILL.md) | 按时序块核对寄存器写入、复位和使能，检查组合路径覆盖。 |
-| [generate 块](skills/readable-verilog-generate-block/SKILL.md) | 规范展开条件、生成索引、命名层次和块内分组。 |
+| [generate 展开块](skills/readable-verilog-generate-block/SKILL.md) | 规范展开条件、生成索引、命名层次和块内分组。 |
 | [function 块](skills/readable-verilog-function/SKILL.md) | 核对返回值覆盖、局部声明和组合路径。 |
 | [task 块](skills/readable-verilog-task/SKILL.md) | 核对形参写回、时序控制及调用副作用。 |
 | [FPGA 资源](skills/readable-verilog-fpga/SKILL.md) | 为目标器件选用原语或 IP。 |
@@ -95,7 +92,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 规格明确每种输入组合对应的功能、波形与输出效果；调度器列出同阶段主责和协作技能，workspace 按阶段负责版本、源清单或交付路径。
 
-总技能统筹规格讨论、WaveDrom、独立 Python 模型、golden、RTL 生成或编辑、排版、审查与逐周期对拍。规格矛盾退回用户讨论并重新确认；简单修改和专项检查保留轻量路径。见[调度说明](skills/readable-verilog-generator/references/dispatch.md)和[逐信号规格模板说明及波形示例](skills/readable-verilog-spec/references/contract.md)。完整规格验收使用本机 WaveDrom CLI 渲染 SVG。
+总技能统筹规格讨论、WaveDrom、独立 Python 模型、golden、RTL 实现或编辑、排版、审查与逐周期对拍。规格矛盾退回用户讨论并重新确认；简单修改和专项检查保留轻量路径。见[调度说明](skills/readable-verilog-generator/references/dispatch.md)和[逐信号规格模板说明及波形示例](skills/readable-verilog-spec/references/contract.md)。完整规格验收使用本机 WaveDrom CLI 渲染 SVG。
 
 ## 安装
 
@@ -131,7 +128,7 @@ install.bat -Platform codex -Json
 使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.5.3.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.6.0.tgz
 ```
 
 ## 需要准备什么
@@ -209,23 +206,14 @@ dsh plugin --profile web add ./dsh-readable-verilog-3.5.3.tgz
 下面的示例是一个 32 位 AXI-Stream 计量器。它只在 `TVALID` 与 `TREADY` 完成传输后统计字节，在完成传输的 `TLAST` 上统计数据包，并在达到上限后饱和，不发生回卷。
 
 ```verilog
-// AXI-Stream 事务判定
-assign flag_transfer = i_axis_tvalid & i_axis_tready;
-assign flag_packet_end = flag_transfer & i_axis_tlast;
+//饱和统计输出选择
+assign cnt_packet_o = (flag_packet_saturated | flag_packet_overflow_pending) ? 32'hFFFF_FFFF : reg_frame_total; // 饱和后钳位数据包计数
+assign cnt_byte_o = (flag_byte_saturated | flag_byte_overflow_pending) ? 32'hFFFF_FFFF : reg_byte_total; // 饱和后钳位有效字节计数
 
-always@(posedge i_axis_aclk or negedge i_axis_arstn)begin
-	if(i_axis_arstn == 1'b0)begin
-		cnt_packet_o <= 32'd0;
-	end else if(i_clear == 1'b1)begin
-		cnt_packet_o <= 32'd0;
-	end else if(flag_packet_end == 1'b1)begin
-		if(data_frame_sum[32] == 1'b0)begin
-			cnt_packet_o <= data_frame_sum[31:0];
-		end else begin
-			cnt_packet_o <= 32'hFFFF_FFFF;
-		end
-	end
-end
+//---------------输出信号连线---------------//
+//用户接口--统计控制与读出
+assign o_packet_count = cnt_packet_o;       // 桥接已钳位的数据包计数
+assign o_byte_count = cnt_byte_o;           // 桥接已钳位的有效字节计数
 ```
 
 **[查看完整注释源码 →](assets/examples/readme/axis_packet_meter.v)**
@@ -280,7 +268,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.5.3},
+  version      = {3.6.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

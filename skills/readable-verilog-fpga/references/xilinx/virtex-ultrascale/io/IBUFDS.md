@@ -21,27 +21,57 @@
 
 在管脚约束中分别绑定 P/N，按 VCCO、端接和板级标准确定 IOSTANDARD。差分缓冲做电平转换；如果数据与系统钟异步仍需相应的捕获电路。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module ibufds_example(
-    input wire i_p,
-    input wire i_n,
-    input wire tx_bit,
-    output wire rx_bit,
-    output wire o_p,
-    output wire o_n
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: IBUFDS
+// Module Name: ibufds_example
+// Description: Uses IBUFDS, OBUFDS for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: IBUFDS.md
+// Dependencies: IBUFDS, OBUFDS
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: IBUFDS
+// 模块名称: ibufds_example
+// 模块说明: 把板外一对互补差分信号接收为一个内部逻辑位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: IBUFDS.md
+// 依赖文件: IBUFDS、OBUFDS
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ibufds_example
+(
+	//---------------管脚缓冲接口---------------//
+	input wire i_p,                             // I：接收差分对的正脚
+	input wire i_n,                             // IB：接收差分对的负脚
+	input wire i_tx_bit,                        // I：输出缓冲待发送的内部数据
+	output wire o_rx_bit,                       // O：差分判决后的内部数据
+	output wire o_p,                            // O：发送差分对的正脚
+	output wire o_n                             // OB：发送差分对的负脚
 );
 
-    // 收、发为不同管脚对。
-    IBUFDS u_input(
-        .I(i_p),     // 1 位，接收差分对的正脚。
-        .IB(i_n),    // 1 位，接收差分对的负脚。
-        .O(rx_bit)   // 1 位，差分判决后的内部数据。
-    );
-    OBUFDS u_output(
-        .I(tx_bit),  // 1 位，输出缓冲待发送的内部数据。
-        .O(o_p),     // 1 位，发送差分对的正脚。
-        .OB(o_n)     // 1 位，发送差分对的负脚。
-    );
+	//--------------模块实例化区域--------------//
+	// 收、发为不同管脚对。
+	IBUFDS u_input(
+		.I(i_p),                                // 1 位，接收差分对的正脚。
+		.IB(i_n),                               // 1 位，接收差分对的负脚。
+		.O(o_rx_bit)                            // 1 位，差分判决后的内部数据。
+	);
+	// OBUFDS：把板外一对互补差分信号接收为一个内部逻辑位。
+	OBUFDS u_output(
+		.I(i_tx_bit),                           // 1 位，输出缓冲待发送的内部数据。
+		.O(o_p),                                // 1 位，发送差分对的正脚。
+		.OB(o_n)                                // 1 位，发送差分对的负脚。
+	);
 endmodule
 ```
 

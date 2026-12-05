@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-edit
 description: Use when modifying, repairing or annotating existing Verilog. Start from real source, a requested behavior change, a diagnostic, or a failing waveform.
+metadata:
+  version: "3.6.0"
 ---
 
 # 修改与修复已有 RTL
@@ -23,7 +25,7 @@ description: Use when modifying, repairing or annotating existing Verilog. Start
 - 正文与区域标题沿用 `comment_language`；独立请求未定时确认语言（默认 Chinese）。逐模块核对英中头、实际功能及依赖。保留版权、工具注释和历史；单语或短头按文档任务范围补齐。翻译保留参数值、单位、极性和采样沿。
 - 行为变化同步修订相应条件、延迟与范围说明。仅排版、翻译或补注释默认保留版本；兼容修正建议升次版本，接口、外部时序或架构重大变化建议升主版本。确认后两段同改版本、日期、历史。
 
-遇到生成循环或条件展开时读取[generate 块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
+遇到生成循环或条件展开时读取[`generate` 展开块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
 
 ## 按任务验收
 

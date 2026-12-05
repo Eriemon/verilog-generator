@@ -10,6 +10,8 @@ import unittest
 EXPORT = (Path(__file__).resolve().parents[2] /
           "skills/readable-verilog-manual/scripts/manuals/export_documents.ps1")
 
+ROOT_IMAGE = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/hold.svg"
+
 # PowerShell renders real files; tests control Word and optional cmdlet discovery.
 DRIVER = """
 if ($env:HIDE_MARKDOWN -eq '1') {
@@ -47,6 +49,8 @@ function New-Object($ComObject) {
                 try {
                     [IO.File]::WriteAllText((Join-Path $env:EXPORT_ROOT 'doc-text.txt'), $saved.Content.Text)
                     if ($saved.Tables.Count -ne 2) { throw 'missing exported table' }
+                    if ($saved.InlineShapes.Count -ne 1 -or $saved.InlineShapes.Item(1).Type -ne 3 -or
+                        $saved.InlineShapes.Item(1).Range.ParagraphFormat.Alignment -ne 1) { throw 'waveform must be embedded and centered' }
                     $section = $saved.PageSetup
                     $bodyWidth = $section.PageWidth - $section.LeftMargin - $section.RightMargin
                     $columns = $saved.Tables.Item(2).Columns
@@ -120,11 +124,13 @@ class WordHtmlImport(unittest.TestCase):
     def test_real_word_exports_after_open_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            run = self.export(root, real_import=True)
+            shutil.copyfile(ROOT_IMAGE, root / "hold.svg")
+            run = self.export(root, real_import=True, extra="\n![hold](hold.svg)\n")
             self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8", "replace"))
             self.assertEqual((root / "spec.doc").read_bytes()[:8], bytes.fromhex("D0CF11E0A1B11AE1"))
             self.assertTrue((root / "spec.pdf").read_bytes().startswith(b"%PDF-"))
             text = (root / "doc-text.txt").read_text(encoding="utf-8")
             self.assertIn("UART 接收时序", text)
             self.assertIn("155", text)
+            self.assertNotIn("RVGPICTURE", text)
             self.assertFalse(list(root.glob(".render-*")))

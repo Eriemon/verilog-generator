@@ -97,7 +97,7 @@ class ResourceGuides(unittest.TestCase):
         self.assertEqual(lookup("Intel FPGA", "cyclone-v", resource="BRAM")["vendor"], "altera")
 
     def test_dispatch_and_cli_return_the_same_target(self):
-        stage = {"status": "write_rtl", "next_skill": "readable-verilog-generate",
+        stage = {"status": "write_rtl", "next_skill": "readable-verilog-rtl-implement",
                  "implementation_target": {"kind": "fpga", "vendor": "紫光同创", "part": "PG2L100H"}}
         route = assign_skills(stage)["fpga_reference"]
         cmd = [sys.executable, "-m", "verilog_generator", "fpga", "--part", "PG2L100H", "--resource", "fifo"]
@@ -174,7 +174,7 @@ module tb;
 reg [3:0] key_bits;
 wire hit;
 integer i;
-gtp_lut4_example dut(.key_bits(key_bits), .hit(hit));
+gtp_lut4_example dut(.i_key_bits(key_bits), .o_lut_result(hit));
 initial begin
     for (i = 0; i < 16; i = i + 1) begin
         key_bits = i;
@@ -217,7 +217,8 @@ module tb;
     wire [17:0] q;
     always #5 clk = ~clk;
     GTP_GRS GRS_INST(.GRS_N(1'b1));
-    TOP dut(.*);
+    TOP dut(.i_clk(clk), .i_en_a(en_a), .i_en_b(en_b), .i_write_enable(we),
+            .i_a_addr(a_addr), .i_b_addr(b_addr), .i_write_data(din), .i_reset(reset), .o_read_data(q));
     task write_word(input [WIDTH-1:0] addr, input [1:0] lanes, input [17:0] data);
         @(negedge clk); en_a=1; en_b=0; a_addr=addr; we=lanes; din=data;
     endtask
@@ -268,7 +269,8 @@ wire [7:0] rd_data;
 always #5 wclk=~wclk;
 always #7 rclk=~rclk;
 GTP_GRS GRS_INST(.GRS_N(1'b1));
-""" + primitive.lower() + """_example dut(.*);
+""" + primitive.lower() + """_example dut(.i_wclk(wclk), .i_rclk(rclk), .i_wr_req(wr_req), .i_rd_req(rd_req), .i_reset(reset),
+                .i_wr_data(wr_data), .o_full(full), .o_empty(empty), .o_rd_data(rd_data));
 initial begin
     #2; reset=1; #70; reset=0;
     repeat (5) @(negedge wclk);

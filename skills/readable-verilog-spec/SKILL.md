@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-spec
 description: Discuss a new RTL contract or an unresolved behavior with the user. Produce a reviewable Verilog specification, cycle examples and WaveDrom timing diagrams before modeling.
+metadata:
+  version: "3.5.0"
 ---
 
 # 讨论 RTL 规格

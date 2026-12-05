@@ -614,16 +614,14 @@ def diagram_wave(diagram, ports):
     return {**wave, "signal": scalar_holds(wave["signal"])}
 
 
-def center_illustrations(markdown):
+def center_tables(markdown):
     lines = markdown.splitlines()
     result, fence, i = [], False, 0
     while i < len(lines):
         line = lines[i]
         if line.startswith("```"):
             fence = not fence
-        if not fence and line.startswith("!["):
-            result.extend(['<div align="center">', "", line, "", "</div>", ""])
-        elif not fence and line.startswith("|") and i + 1 < len(lines) and re.fullmatch(r"[|: -]+", lines[i + 1]):
+        if not fence and line.startswith("|") and i + 1 < len(lines) and re.fullmatch(r"[|: -]+", lines[i + 1]):
             cells = line.count("|") - 1
             result.extend([line, "|" + ":---:|" * cells])
             i += 2
@@ -861,7 +859,7 @@ def write_specs(modules, root):
             if diagram.get("ascii_waveform"):
                 lines.extend(["", "```text", diagram["ascii_waveform"], "```"])
         path = root / name / (name + "_spec.md")
-        path.write_text(center_illustrations("\n".join(lines)), encoding="utf-8")
+        path.write_text(center_tables("\n".join(lines)), encoding="utf-8")
         files.append(path.relative_to(root).as_posix())
     return files
 

@@ -7,7 +7,7 @@ from pyslang import analysis, ast, syntax
 
 from verilog_generator.rtl.parse import parse_files
 from verilog_generator.formatting.render import replace_source
-from verilog_generator.checks.structure import drivers, module_findings, nodes, signal_comments
+from verilog_generator.checks.structure import drivers, module_findings, nodes, process_comments, signal_comments
 from verilog_generator.checks.procedural_paths import procedural_findings
 from verilog_generator.checks.comments import body_comments, header_findings, is_comment_rule
 
@@ -39,27 +39,35 @@ def architecture(tree):
     return results
 
 
-def review(files, includes, architecture_checks=False, *, hardware=True, comment_files=None, labels=None, fix_alignment=False):
+def review(files, includes, architecture_checks=False, *, hardware=True, comment_files=None, labels=None, fix_alignment=False, testbench_comments_only=False):
     manager, tree = parse_files(files, includes)
-    compilation = ast.Compilation()
-    compilation.addSyntaxTree(tree)
-    diagnostics = list(compilation.getAllDiagnostics())
+    if testbench_comments_only:
+        diagnostics = list(tree.diagnostics)
+    else:
+        compilation = ast.Compilation()
+        compilation.addSyntaxTree(tree)
+        diagnostics = list(compilation.getAllDiagnostics())
     structural = []
     sources, edits = {}, {}
     owned = {Path(p).resolve() for p in (files if comment_files is None else comment_files)}
     elaborated = not any(d.isError() for d in diagnostics)
     if elaborated:
-        analyzer = analysis.AnalysisManager()
-        analyzer.analyze(compilation)
-        diagnostics.extend(analyzer.getDiagnostics())
-        structural.extend(drivers(compilation, analyzer))
-        if hardware:
-            structural.extend(procedural_findings(compilation))
+        if not testbench_comments_only:
+            analyzer = analysis.AnalysisManager()
+            analyzer.analyze(compilation)
+            diagnostics.extend(analyzer.getDiagnostics())
+            structural.extend(drivers(compilation, analyzer))
+            if hardware:
+                structural.extend(procedural_findings(compilation))
         for module in nodes(tree.root, {"ModuleDeclaration"}):
+            if testbench_comments_only and Path(manager.getFileName(module.header.name.location)).resolve() not in owned:
+                continue
             structural.extend(header_findings(module))
             structural.extend(body_comments(module, labels))
             structural.extend(signal_comments(module, manager, sources, edits))
-            structural.extend(module_findings(module, architecture_checks))
+            structural.extend(process_comments(module, testbench=testbench_comments_only))
+            if not testbench_comments_only:
+                structural.extend(module_findings(module, architecture_checks))
     if fix_alignment and edits:
         editable = {Path(p).resolve() for p in files if not Path(p).is_symlink()} & owned
         aligned = {}
@@ -74,7 +82,8 @@ def review(files, includes, architecture_checks=False, *, hardware=True, comment
             replace_source(path, original, updated)
             aligned[str(path.resolve())] = hashlib.sha256(updated).hexdigest()
         if aligned:
-            report = review(files, includes, architecture_checks, hardware=hardware, comment_files=owned, labels=labels)
+            report = review(files, includes, architecture_checks, hardware=hardware, comment_files=owned, labels=labels,
+                            testbench_comments_only=testbench_comments_only)
             report["aligned_files"] = aligned
             return report
     engine = pyslang.DiagnosticEngine(manager)
@@ -92,7 +101,7 @@ def review(files, includes, architecture_checks=False, *, hardware=True, comment
             loc = node.sourceRange.start
             findings.append({"level": level, "file": str(manager.getFileName(loc)),
                              "line": manager.getLineNumber(loc), "rule": "architecture", "message": message})
-    checked = hardware and not any(d.isError() for d in diagnostics)
+    checked = hardware and not testbench_comments_only and not any(d.isError() for d in diagnostics)
     structural_passed = not any(f["level"] in {"error", "finding"} for f in findings)
     comments_passed = None
     if elaborated:

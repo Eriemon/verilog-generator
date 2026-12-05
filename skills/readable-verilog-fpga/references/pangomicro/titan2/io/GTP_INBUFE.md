@@ -11,18 +11,46 @@
 ## 完整例化
 
 ```verilog
-module gtp_inbufe_example(
-    output wire o_rx,
-    input wire i_pad
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_INBUFE
+// Module Name: gtp_inbufe_example
+// Description: Uses GTP_INBUFE for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_INBUFE.md
+// Dependencies: GTP_INBUFE
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_INBUFE
+// 模块名称: gtp_inbufe_example
+// 模块说明: 接收单端输入，并通过使能控制输入缓冲的工作状态。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_INBUFE.md
+// 依赖文件: GTP_INBUFE
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_inbufe_example
+(
+	//---------------管脚缓冲接口---------------//
+	output wire o_rx,                           // O：逻辑侧接收焊盘电平
+	input wire i_pad                            // I：板侧接收输入
 );
 
-    GTP_INBUFE #(
-        .IOSTANDARD("DEFAULT")            // 参数，电气标准由本工程的管脚约束确定。
-    )u_core(
-        .O(o_rx),                         // 1 位，逻辑侧接收焊盘电平。
-        .EN(1'b1),                        // 1 位，启用输入缓冲。
-        .I(i_pad)                         // 1 位，板侧接收输入。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_INBUFE：接收单端输入，并通过使能控制输入缓冲的工作状态。
+	GTP_INBUFE #(
+		.IOSTANDARD("DEFAULT")                  // 参数，电气标准由本工程的管脚约束确定。
+	)u_core(
+		.O(o_rx),                               // 1 位，逻辑侧接收焊盘电平。
+		.EN(1'b1),                              // 1 位，启用输入缓冲。
+		.I(i_pad)                               // 1 位，板侧接收输入。
+	);
 endmodule
 ```
 

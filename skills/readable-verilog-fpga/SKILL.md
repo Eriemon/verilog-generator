@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-fpga
 description: Select FPGA device resources for a specified part or family. Use when choosing inference, a vendor primitive, or generated IP, or when checking primitive ports, simulation libraries, constraints, and resource mapping.
+metadata:
+  version: "3.6.0"
 ---
 
 # FPGA 器件与原语
@@ -69,5 +71,5 @@ python -m verilog_generator fpga --vendor <厂商标识> --part <料号> --resou
 
 - 在模块 `implementation` 中记录资源选择、理由、时钟、复位、延迟及替代方案的行为差异。实例保留库中 formal 原名，包装层按功能命名；生成 IP 的端口由[总线](../readable-verilog-bus/SKILL.md)用 `bus-ports` 核对。
 - spec 与模型共用外部行为约定；golden 独立于厂商模型。缺库时记录库名、版本及受阻步骤，空 stub 仅用于核对接口。
-- 资源选择影响可见延迟或复位时交[规格](../readable-verilog-spec/SKILL.md)确认；绑定已定时把库声明、参数和约束交[生成](../readable-verilog-generate/SKILL.md)，库模型与测试条件交[验证](../readable-verilog-verify/SKILL.md)。
+- 资源选择影响可见延迟或复位时交[规格](../readable-verilog-spec/SKILL.md)确认；绑定已定时把库声明、参数和约束交[RTL 实现](../readable-verilog-rtl-implement/SKILL.md)，库模型与测试条件交[验证](../readable-verilog-verify/SKILL.md)。
 - 交付中分别给出实际仿真模型与功能覆盖、综合网表资源映射、实现后的时钟和 I/O 约束结果。

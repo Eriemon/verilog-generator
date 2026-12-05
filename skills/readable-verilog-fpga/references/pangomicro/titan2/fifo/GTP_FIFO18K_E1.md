@@ -24,42 +24,91 @@
 
 sys_reset 要满足器件对两时钟和复位脉宽的要求，复位期间禁止请求。对外可用 ready=!FULL。标准读模式应在一次有效 RCE 后向下游交付 DO；不能直接用 !EMPTY 当作当前 DO 已有效。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module gtp_fifo18k_e1_example(
-    input wire wclk,
-    input wire rclk,
-    input wire wr_req,
-    input wire rd_req,
-    input wire reset,
-    input wire [7:0] wr_data,
-    output wire full,
-    output wire empty,
-    output wire [7:0] rd_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_FIFO18K_E1
+// Module Name: gtp_fifo18k_e1_example
+// Description: Uses GTP_FIFO18K_E1 for FIFO transfers.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_FIFO18K_E1.md
+// Dependencies: GTP_FIFO18K_E1
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_FIFO18K_E1
+// 模块名称: gtp_fifo18k_e1_example
+// 模块说明: 将生产端写入的数据按原顺序交给独立读时钟域。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_FIFO18K_E1.md
+// 依赖文件: GTP_FIFO18K_E1
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_fifo18k_e1_example
+(
+	//------------------写端口------------------//
+	input wire i_wclk,                          // WCLK：写域时钟，上升沿判定写请求
+
+	//------------------读端口------------------//
+	input wire i_rclk,                          // RCLK：读域时钟，上升沿判定读请求
+
+	//------------------写端口------------------//
+	input wire i_wr_req,                        // 请求写入队列
+
+	//------------------读端口------------------//
+	input wire i_rd_req,                        // 请求读取队首数据
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // RST：高有效复位，两侧复位期间停止访问
+
+	//------------------写端口------------------//
+	input wire [7:0] i_wr_data,                 // 写请求提交的数据
+
+	//-----------------队列事务-----------------//
+	output wire o_full,                         // FULL：写域满标志，高时停止写入
+	output wire o_empty,                        // EMPTY：读域空标志，高时停止读出
+
+	//------------------读端口------------------//
+	output wire [7:0] o_rd_data                 // 读通路返回的数据
 );
 
-    // wr_req 和 rd_req 分别属于两个时钟域。
-    wire [35:0] fifo_q;
-    GTP_FIFO18K_E1 #(
-        .DATA_WIDTH(8),          // 参数，每字 8 位，原语物理数据口仍为 36 位。
-        .DO_REG(0),              // 参数，0 关闭额外的输出流水，保留同步读。
-        .USE_EMPTY(1),           // 参数，启用读侧空标志，EMPTY 供读门控。
-        .USE_FULL(1),            // 参数，启用写侧满标志，FULL 供写门控。
-        .SYNC_FIFO("FALSE")      // 参数，FALSE 选择异步 FIFO，写钟和读钟独立。
-    )u_queue(
-        .WCLK(wclk),             // 1 位，写域时钟，上升沿判定写请求。
-        .WCE(wr_req && !full),   // 1 位，写请求且本域未满时接收一个字。
-        .DI({28'b0, wr_data}),   // 36 位，28 个高位补零，低 8 位为待写字节。
-        .RCLK(rclk),             // 1 位，读域时钟，上升沿判定读请求。
-        .RCE(rd_req && !empty),  // 1 位，读请求且读域非空时弹出一个字。
-        .DO(fifo_q),             // 36 位，36 位物理读口，本例只消费低 8 位。
-        .ORCE(1'b1),             // 1 位，输出寄存使能恒高；当前未启用额外寄存级。
-        .RST(reset),             // 1 位，高有效复位，两侧复位期间停止访问。
-        .FULL(full),             // 1 位，写域满标志，高时停止写入。
-        .EMPTY(empty),           // 1 位，读域空标志，高时停止读出。
-        .ALMOST_FULL(),          // 1 位，未用提前满阈值告警，输出留空。
-        .ALMOST_EMPTY()          // 1 位，未用提前空阈值告警，输出留空。
-    );
-    assign rd_data = fifo_q[7:0];
+	//-----------------其他信号-----------------//
+	// i_wr_req 和 i_rd_req 分别属于两个时钟域。
+	wire [35:0] fifo_q;                         // 与 FIFO 物理读口同宽的数据字
+
+	//--------------模块实例化区域--------------//
+	// GTP_FIFO18K_E1：将生产端写入的数据按原顺序交给独立读时钟域。
+	GTP_FIFO18K_E1 #(
+		.DATA_WIDTH(8),                         // 参数，每字 8 位，原语物理数据口仍为 36 位。
+		.DO_REG(0),                             // 参数，0 关闭额外的输出流水，保留同步读。
+		.USE_EMPTY(1),                          // 参数，启用读侧空标志，EMPTY 供读门控。
+		.USE_FULL(1),                           // 参数，启用写侧满标志，FULL 供写门控。
+		.SYNC_FIFO("FALSE")                     // 参数，FALSE 选择异步 FIFO，写钟和读钟独立。
+	)u_queue(
+		.WCLK(i_wclk),                          // 1 位，写域时钟，上升沿判定写请求。
+		.WCE(i_wr_req && !o_full),              // 1 位，写请求且本域未满时接收一个字。
+		.DI({28'b0, i_wr_data}),                // 36 位，28 个高位补零，低 8 位为待写字节。
+		.RCLK(i_rclk),                          // 1 位，读域时钟，上升沿判定读请求。
+		.RCE(i_rd_req && !o_empty),             // 1 位，读请求且读域非空时弹出一个字。
+		.DO(fifo_q),                            // 36 位，36 位物理读口，本例只消费低 8 位。
+		.ORCE(1'b1),                            // 1 位，输出寄存使能恒高；当前未启用额外寄存级。
+		.RST(i_reset),                          // 1 位，高有效复位，两侧复位期间停止访问。
+		.FULL(o_full),                          // 1 位，写域满标志，高时停止写入。
+		.EMPTY(o_empty),                        // 1 位，读域空标志，高时停止读出。
+		.ALMOST_FULL(),                         // 1 位，未用提前满阈值告警，输出留空。
+		.ALMOST_EMPTY()                         // 1 位，未用提前空阈值告警，输出留空。
+	);
+
+	//---------------输出信号连线---------------//
+	// 从物理读总线截取逻辑数据字。
+	assign o_rd_data = fifo_q[7:0];
 endmodule
 ```
 

@@ -1,13 +1,15 @@
 ---
 name: readable-verilog-fsm
 description: Use when specifying, generating, editing or reviewing a Verilog finite-state machine, its state transitions, illegal-state recovery or cycle-visible outputs.
+metadata:
+  version: "3.6.0"
 ---
 
 # 状态机
 
 **规格与模型。** 从复位状态开始列转移表。每行写明当前状态、按优先级排列的条件、次态、输出动作和观察拍。分别写出等待、自环、竞争条件及非法编码的恢复目标。区分进入某状态的边沿和该状态首次被时序输出采样的边沿。
 
-**生成与编辑。** 使用同宽的 `state_current`、`state_next` 和显式定宽的 `localparam ST_*`。按 v2.0.0 的三段式规则分工。
+**实现与编辑。** 使用同宽的 `state_current`、`state_next` 和显式定宽的 `localparam ST_*`。按 v2.0.0 的三段式规则分工。
 
 | 职责 | 实现 |
 |---|---|
@@ -22,13 +24,13 @@ description: Use when specifying, generating, editing or reviewing a Verilog fin
 ```verilog
 	//-----------------状态编码-----------------//
 	// 空闲和运行各占一位。
-	localparam [1:0] ST_IDLE = 2'b01;
-	localparam [1:0] ST_RUN  = 2'b10;
+	localparam [1:0] ST_IDLE = 2'b01;           // 等待启动事件
+	localparam [1:0] ST_RUN  = 2'b10;           // 等待完成事件
 
 	//----------------状态机信号----------------//
 	// 保存当前状态及下一上升沿将载入的状态。
-	reg [1:0] state_current;
-	reg [1:0] state_next;
+	reg [1:0] state_current;                    // 当前时钟周期的状态编码
+	reg [1:0] state_next;                       // 按当前状态和输入计算的下一状态编码
 
 	//----------------状态机区域----------------//
 	// 每个状态只处理本阶段允许的事件。

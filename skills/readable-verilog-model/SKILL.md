@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-model
 description: Build an independent cycle-level Python RTL model from confirmed behavior. Simulate targeted scenarios, diagnose specification conflicts, and freeze golden outputs for RTL comparison.
+metadata:
+  version: "3.6.0"
 ---
 
 # 建立逐拍参考模型与 golden
@@ -35,4 +37,4 @@ json.dump(trace, sys.stdout)
 
 1. 运行 `python -m verilog_generator run-model --spec docs/spec/spec.json --model model/model.py --out-dir <新目录>`。所有场景的独立检查点通过后才写 golden。
 2. 失配报告场景、拍号、端口、期望与实际。模型有误则修复；规格允许两种结果时返回 `{"spec_question":"触发输入、冲突与需决定的行为"}`，交[规格](../readable-verilog-spec/SKILL.md)确认后重跑。
-3. 需要缓存时，在 spec 顶层用 `model_dependencies` 列出模型目录内全部数据和辅助模块（如 `["coeffs.json"]`）；确定为单文件、仅依赖 stdin 的模型填 `[]`。动态输入、随机性或依赖不明时省略该字段，每轮重算。保留历史轨迹。新设计将同版 golden 交[生成](../readable-verilog-generate/SKILL.md)作为行为基线；已有 DUT 需要对拍时交[验证](../readable-verilog-verify/SKILL.md)作逐拍比较。
+3. 需要缓存时，在 spec 顶层用 `model_dependencies` 列出模型目录内全部数据和辅助模块（如 `["coeffs.json"]`）；确定为单文件、仅依赖 stdin 的模型填 `[]`。动态输入、随机性或依赖不明时省略该字段，每轮重算。保留历史轨迹。新设计将同版 golden 交[RTL 实现](../readable-verilog-rtl-implement/SKILL.md)作为行为基线；已有 DUT 需要对拍时交[验证](../readable-verilog-verify/SKILL.md)作逐拍比较。

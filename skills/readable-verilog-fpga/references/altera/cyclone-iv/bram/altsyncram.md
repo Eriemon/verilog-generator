@@ -24,32 +24,61 @@ Quartus 的参数化存储宏。以 Cyclone V、256×16、A 口单时钟为例�
 业务接口按“有效访问沿后检查”定义时序。对同址读写有特定旧值或新值要求时，选择目标器件支持的 read_during_write_mode_port_a，或在外层显式旁路。
 
 ```verilog
-module altsyncram_example(
-    input wire i_clk,
-    input wire [7:0] i_addr,
-    input wire [15:0] i_data,
-    input wire i_we,
-    output wire [15:0] o_q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: altsyncram
+// Module Name: altsyncram_example
+// Description: Uses altsyncram for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: altsyncram.md
+// Dependencies: altsyncram
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: altsyncram
+// 模块名称: altsyncram_example
+// 模块说明: 通过 Quartus 参数化存储器明确深度、字宽和读输出寄存方式。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: altsyncram.md
+// 依赖文件: altsyncram
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module altsyncram_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // clock0：A 口访问时钟，上升沿采样
+
+	//----------------存储器访问----------------//
+	input wire [7:0] i_addr,                    // address_a：8 位字地址，不含字节偏移
+	input wire [15:0] i_data,                   // data_a：16 位待写数据
+	input wire i_we,                            // wren_a：上升沿为高时执行写入
+	output wire [15:0] o_q                      // q_a：16 位同步读结果
 );
 
-    // 16 位整字写；示例不依赖写入沿的 q_a。
-    altsyncram #(
-        .operation_mode("SINGLE_PORT"),        // 参数，选择单端口 RAM，仅使用 A 口。
-        .width_a(16),                          // 参数，每个逻辑字宽 16 位。
-        .widthad_a(8),                         // 参数，8 位字地址，覆盖 256 个位置。
-        .numwords_a(256),                      // 参数，本配置分配 256 个字。
-        .outdata_reg_a("UNREGISTERED"),        // 参数，不增加输出寄存级，同步地址路径仍有效。
-        .intended_device_family("Cyclone IV")  // 参数，按工程所选系列生成和映射 RAM。
-    )u_words(
-        .clock0(i_clk),                        // 1 位，A 口访问时钟，上升沿采样。
-        .clocken0(1'b1),                       // 1 位，时钟使能恒高。
-        .address_a(i_addr),                    // 8 位，8 位字地址，不含字节偏移。
-        .data_a(i_data),                       // 16 位，16 位待写数据。
-        .wren_a(i_we),                         // 1 位，上升沿为高时执行写入。
-        .rden_a(1'b1),                         // 1 位，保持读使能，独立读周期检查结果。
-        .byteena_a(1'b1),                      // 1 位，单个整字 lane 恒使能。
-        .q_a(o_q)                              // 16 位，16 位同步读结果。
-    );
+	//--------------模块实例化区域--------------//
+	// 16 位整字写；示例不依赖写入沿的 q_a。
+	altsyncram #(
+		.operation_mode("SINGLE_PORT"),         // 参数，选择单端口 RAM，仅使用 A 口。
+		.width_a(16),                           // 参数，每个逻辑字宽 16 位。
+		.widthad_a(8),                          // 参数，8 位字地址，覆盖 256 个位置。
+		.numwords_a(256),                       // 参数，本配置分配 256 个字。
+		.outdata_reg_a("UNREGISTERED"),         // 参数，不增加输出寄存级，同步地址路径仍有效。
+		.intended_device_family("Cyclone IV")   // 参数，按工程所选系列生成和映射 RAM。
+	)u_words(
+		.clock0(i_clk),                         // 1 位，A 口访问时钟，上升沿采样。
+		.clocken0(1'b1),                        // 1 位，时钟使能恒高。
+		.address_a(i_addr),                     // 8 位，8 位字地址，不含字节偏移。
+		.data_a(i_data),                        // 16 位，16 位待写数据。
+		.wren_a(i_we),                          // 1 位，上升沿为高时执行写入。
+		.rden_a(1'b1),                          // 1 位，保持读使能，独立读周期检查结果。
+		.byteena_a(1'b1),                       // 1 位，单个整字 lane 恒使能。
+		.q_a(o_q)                               // 16 位，16 位同步读结果。
+	);
 endmodule
 ```
 

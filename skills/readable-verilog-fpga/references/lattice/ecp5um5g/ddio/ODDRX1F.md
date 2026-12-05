@@ -22,23 +22,54 @@
 
 把一组数据在并行采样沿之前准备好。约定外部按先 D0 后 D1 解码时，应将外部第一位映射给 D0。复位期间的起始延迟应以对应器件仿真模型确定。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module oddrx1f_example(
-    input wire clk,
-    input wire reset,
-    input wire first_bit,
-    input wire second_bit,
-    output wire serial_q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ODDRX1F
+// Module Name: oddrx1f_example
+// Description: Uses ODDRX1F for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ODDRX1F.md
+// Dependencies: ODDRX1F
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ODDRX1F
+// 模块名称: oddrx1f_example
+// 模块说明: 把一个周期内的两个并行数据位分别送到输出时钟的两个边沿。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ODDRX1F.md
+// 依赖文件: ODDRX1F
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module oddrx1f_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // SCLK：双沿发送用的并行时钟
+	input wire i_reset,                         // RST：复位输出 DDR 单元
+	input wire i_first_bit,                     // D0：本组先发送的位
+
+	//---------------双沿数据接口---------------//
+	input wire i_second_bit,                    // D1：同组后发送的位
+	output wire o_serial_q                      // Q：在 SCLK 两个边沿更新的串行输出
 );
 
-    // 同一个并行字的两位由一只 I/O 单元发出。
-    ODDRX1F u_lane(
-        .SCLK(clk),       // 1 位，双沿发送用的并行时钟。
-        .RST(reset),      // 1 位，复位输出 DDR 单元。
-        .D0(first_bit),   // 1 位，本组先发送的位。
-        .D1(second_bit),  // 1 位，同组后发送的位。
-        .Q(serial_q)      // 1 位，在 SCLK 两个边沿更新的串行输出。
-    );
+	//--------------模块实例化区域--------------//
+	// 同一个并行字的两位由一只 I/O 单元发出。
+	ODDRX1F u_lane(
+		.SCLK(i_clk),                           // 1 位，双沿发送用的并行时钟。
+		.RST(i_reset),                          // 1 位，复位输出 DDR 单元。
+		.D0(i_first_bit),                       // 1 位，本组先发送的位。
+		.D1(i_second_bit),                      // 1 位，同组后发送的位。
+		.Q(o_serial_q)                          // 1 位，在 SCLK 两个边沿更新的串行输出。
+	);
 endmodule
 ```
 

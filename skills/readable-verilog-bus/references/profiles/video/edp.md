@@ -26,22 +26,27 @@
 
 ```verilog
 module edp_panel_phy_top #(
-    parameter integer C_EDP_LANES = 2
-) (
-    //---------------板上参考时钟---------------//
-    input  wire                   i_edp_refclk_p,
-    input  wire                   i_edp_refclk_n,
-    //--------------主链路差分输出--------------//
-    output wire [C_EDP_LANES-1:0] o_edp_tx_p,
-    output wire [C_EDP_LANES-1:0] o_edp_tx_n,
-    //----------------AUX双向通道---------------//
-    inout  wire                   io_edp_aux_p,
-    inout  wire                   io_edp_aux_n,
-    //---------------板级控制接口---------------//
-    input  wire                   i_edp_hpd,
-    output wire                   o_edp_panel_power_en,
-    output wire                   o_edp_backlight_en,
-    output wire                   o_edp_backlight_pwm
+	//----------------可覆盖参数----------------//
+	parameter integer C_EDP_LANES = 2           // eDP 主链路的数据通道数
+)
+(
+	//---------------板上参考时钟---------------//
+	input wire i_edp_refclk_p,                  // 差分参考时钟输入正端
+	input wire i_edp_refclk_n,                  // 差分参考时钟输入负端
+
+	//--------------主链路差分输出--------------//
+	output wire [C_EDP_LANES-1:0] o_edp_tx_p,   // 主链路差分发送通道正端
+	output wire [C_EDP_LANES-1:0] o_edp_tx_n,   // 主链路差分发送通道负端
+
+	//----------------AUX双向通道---------------//
+	inout wire io_edp_aux_p,                    // AUX 双向差分通道正端
+	inout wire io_edp_aux_n,                    // AUX 双向差分通道负端
+
+	//---------------板级控制接口---------------//
+	input wire i_edp_hpd,                       // 显示接收端热插拔检测
+	output wire o_edp_panel_power_en,           // 面板电源使能
+	output wire o_edp_backlight_en,             // 面板背光使能
+	output wire o_edp_backlight_pwm             // 背光亮度调制
 );
 ```
 

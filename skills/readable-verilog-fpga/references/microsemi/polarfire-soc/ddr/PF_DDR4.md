@@ -21,19 +21,48 @@ PolarFire fabric DDR4 子系统。MSS DDR 是另一条集成路径。以本例�
 
 训练包含参考时钟、PHY、DRAM 模式寄存器以及读写校准。将 CTRLR_READY 作为就绪条件，初始化时间由生成的控制器处理。重新训练前先冻结新事务并排空或明确作废未完成请求。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module pf_ddr4_example(
-    input wire ctrl_ready_user,
-    input wire restart_pending,
-    input wire port_ready,
-    input wire req_valid,
-    output wire req_ready,
-    output wire req_fire
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: PF_DDR4
+// Module Name: pf_ddr4_example
+// Description: Demonstrates memory-controller transactions.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: PF_DDR4.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: PF_DDR4
+// 模块名称: pf_ddr4_example
+// 模块说明: 在 PolarFire DDR4 控制器完成初始化后才向用户端口发起访问。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: PF_DDR4.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module pf_ddr4_example
+(
+	//--------------存储控制器接口--------------//
+	input wire i_ctrl_ready_user,               // 控制器用户侧就绪
+	input wire i_restart_pending,               // 通路恢复后需要重新启动
+	input wire i_port_ready,                    // 用户端口可提交请求
+	input wire i_req_valid,                     // 当前请求有效
+	output wire o_req_ready,                    // 请求接收端就绪
+	output wire o_req_fire                      // 当前请求握手成功
 );
 
-    // 用户包装；ctrl_ready_user 是用户时钟域安全的就绪信号。
-    assign req_ready = ctrl_ready_user && !restart_pending && port_ready;
-    assign req_fire = req_valid && req_ready;
+	//---------------输出信号连线---------------//
+	// 用户包装；i_ctrl_ready_user 是用户时钟域安全的就绪信号。
+	assign o_req_ready = i_ctrl_ready_user && !i_restart_pending && i_port_ready;
+	assign o_req_fire = i_req_valid && o_req_ready;
 endmodule
 ```
 

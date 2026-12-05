@@ -24,24 +24,57 @@
 若 src_in 在 D0 之前已稳定，则 D0 后第一级取新值，D1 后末级才可见。接近 D0 的异步翻转可能晚一拍出现。目的域遇到停钟时没有有界延迟。每位单独同步不能保证总线取自同一个字。
 
 ```verilog
-module xpm_cdc_single_example(
-    input wire i_status,
-    input wire i_src_clk,
-    input wire i_dst_clk,
-    output wire o_status
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: XPM_CDC_SINGLE
+// Module Name: xpm_cdc_single_example
+// Description: Uses xpm_cdc_single for clock-domain crossing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: XPM_CDC_SINGLE.md
+// Dependencies: xpm_cdc_single
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: XPM_CDC_SINGLE
+// 模块名称: xpm_cdc_single_example
+// 模块说明: 把一个持续足够久的单比特电平同步到目的时钟域。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: XPM_CDC_SINGLE.md
+// 依赖文件: xpm_cdc_single
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module xpm_cdc_single_example
+(
+	//-----------------跨域传输-----------------//
+	input wire i_status,                        // src_in：待跨域的单比特稳定电平
+
+	//-----------------源时钟域-----------------//
+	input wire i_src_clk,                       // src_clk：源域时钟；关闭源寄存器后不用于源端采样
+
+	//----------------目的时钟域----------------//
+	input wire i_dst_clk,                       // dest_clk：两级同步器都在目的域时钟采样
+
+	//-----------------跨域传输-----------------//
+	output wire o_status                        // dest_out：目的域末级输出，只从这里扇出
 );
 
-    // 稳定电平从源寄存器跨到目的时钟。
-    xpm_cdc_single #(
-        .DEST_SYNC_FF(2),      // 参数，目的时钟域同步链为两级。
-        .SRC_INPUT_REG(0),     // 参数，源信号已由寄存器产生，宏内不再加一级。
-        .SIM_ASSERT_CHK(1)     // 参数，启用宏的使用检查，诊断输入变化等条件。
-    )u_status_sync(
-        .src_in(i_status),     // 1 位，待跨域的单比特稳定电平。
-        .src_clk(i_src_clk),   // 1 位，源域时钟；关闭源寄存器后不用于源端采样。
-        .dest_clk(i_dst_clk),  // 1 位，两级同步器都在目的域时钟采样。
-        .dest_out(o_status)    // 1 位，目的域末级输出，只从这里扇出。
-    );
+	//--------------模块实例化区域--------------//
+	// 稳定电平从源寄存器跨到目的时钟。
+	xpm_cdc_single #(
+		.DEST_SYNC_FF(2),                       // 参数，目的时钟域同步链为两级。
+		.SRC_INPUT_REG(0),                      // 参数，源信号已由寄存器产生，宏内不再加一级。
+		.SIM_ASSERT_CHK(1)                      // 参数，启用宏的使用检查，诊断输入变化等条件。
+	)u_status_sync(
+		.src_in(i_status),                      // 1 位，待跨域的单比特稳定电平。
+		.src_clk(i_src_clk),                    // 1 位，源域时钟；关闭源寄存器后不用于源端采样。
+		.dest_clk(i_dst_clk),                   // 1 位，两级同步器都在目的域时钟采样。
+		.dest_out(o_status)                     // 1 位，目的域末级输出，只从这里扇出。
+	);
 endmodule
 ```
 

@@ -10,18 +10,49 @@
 
 以配置为 8 位的接收通道为例，用户端在 SLOWCLK 域接收整字。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module trion_lvds_rx_example(
-    input wire word_clk,
-    input wire word_aligned,
-    input wire [7:0] lvds_rx_word,
-    output reg [7:0] rx_byte
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: TRION_LVDS_RX
+// Module Name: trion_lvds_rx_example
+// Description: Demonstrates serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: TRION_LVDS_RX.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: TRION_LVDS_RX
+// 模块名称: trion_lvds_rx_example
+// 模块说明: 把 Interface Designer 配置的 LVDS 接收通道接入业务逻辑。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: TRION_LVDS_RX.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module trion_lvds_rx_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_word_clk,                      // 并行字时钟
+
+	//-----------------串并转换-----------------//
+	input wire i_word_aligned,                  // 接收字边界已对齐
+	input wire [7:0] i_lvds_rx_word,            // 接收器解串后的并行字
+	output reg [7:0] o_rx_byte                  // 在字边界采样的字节
 );
 
-    // lvds_rx_word 是设计器生成的并行 IN 接口；字边界确认后才让业务取样。
-    always @(posedge word_clk) begin
-        if (word_aligned) rx_byte <= lvds_rx_word;
-    end
+	//-------------主要任务处理区域-------------//
+	// i_lvds_rx_word 是设计器生成的并行 IN 接口；字边界确认后才让业务取样。
+	always@(posedge i_word_clk)begin
+		if(i_word_aligned)o_rx_byte <= i_lvds_rx_word;
+	end
 endmodule
 ```
 

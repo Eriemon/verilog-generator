@@ -20,11 +20,11 @@ assign_skills 在已有 FPGA 目标信息的协作阶段解析型号；fpga_refe
 
 `advance` 为本次规格预览取得一次严格解析后的模块表；接下来用同一份模块校验逐拍场景、生成本修订的文档、枚举规格 Markdown 和生成接口审阅。沿用渲染后的原件摘要检查；校验失败时仍可用宽松解析取得定位信息。
 
-`assign_skills` 在 generate、edit、format 和人工 review 分派 classify。已有 RTL 的编辑步骤也列入该入口。完整设计运行静态审查后，`advance` 对本次自维护 RTL 的 always.missing_comment 返回 document_always 和原源码位置；供应商 IP 的发现仍留在审查报告中。已完成注释检查的验证回执才可复用。
+`assign_skills` 在 rtl-implement、edit、format 和人工 review 分派 classify。已有 RTL 的编辑步骤也列入该入口。完整设计运行静态审查后，`advance` 对本次自维护 RTL 的 always.missing_comment 返回 document_always 和原源码位置；供应商 IP 的发现仍留在审查报告中。已完成注释检查的验证回执才可复用。
 
 正式展示时，`advance` 按规格中的模块顺序取修订目录内实际存在的 `<模块>/<模块>_spec.md`，返回 spec_files 和可打开的逐文件链接，并保存相对于工作目录的路径及文件摘要。接收 --confirm 时重新核对本次展示的正文。缺档、异常路径或内容已变时，原展示不能直接获准。
 
-`assign_skills` 在生成阶段为明确需要分级打拍的设计列出 pipeline 协作入口。`dispatch_existing` 在 optimize 的 review、edit、verify 三步提供相同的条件入口，分别用于基线路径定位、实施寄存器切分、按约定延迟或事务比对。
+`assign_skills` 在 RTL 实现阶段为明确需要分级打拍的设计列出 pipeline 协作入口。`dispatch_existing` 在 optimize 的 review、edit、verify 三步提供相同的条件入口，分别用于基线路径定位、实施寄存器切分、按约定延迟或事务比对。
 
 DSH 首次设计调度用 --dsh-session 绑定会话。待答规格问题绑定本批随机标识，正式待确认状态绑定会话、当前规格摘要和每次展示的标识；同一版等待时重复调度复用标识。`require_dsh_answer` 检查对应回执的会话、问题标识、版本、肯定答复和调用 ID；来源为 DSH 原生问答工具。续跑复用绑定，变更任务或规格后重新展示。设计验证前先校验场景再渲染波形，重用已加载的模块与已解析轨迹；轨迹编码错误转为 repair_trace，交给 verify 修正 TB 序列化；编译或 DUT 仿真故障继续交给 debug。
 
@@ -40,7 +40,7 @@ DSH 首次设计调度用 --dsh-session 绑定会话。待答规格问题绑定�
 
 规格阶段优先讨论模块接口；可解析的草稿和最终确认请求都携带 interface_review。用户一次确认当前内容摘要即可同时覆盖接口和行为；改动端口或参数会改变规格摘要。
 
-bus_contracts.port_prefixes 将所选协议映射到项目端口标记，供 spec、generate、verify 等协作环节对齐完整引脚名。
+bus_contracts.port_prefixes 将所选协议映射到项目端口标记，供 spec、rtl-implement、verify 等协作环节对齐完整引脚名。
 
 bus_contracts.references 将每个已选协议映射到安装副本中的独立设计页，协作技能可直接读取该端点的端口、有效电平与时序示例。
 
@@ -64,7 +64,7 @@ advance 在首次阶段读取规格顶层 implementation_target，允许与平�
 
 TB 编译和展开失败时，verify 仅有 Icarus 编译记录。advance 将阶段记为 elaboration，交 debug 的 diagnose_structure；vvp 启动后遇到运行错误或自检失败，才返回 diagnose_simulation。
 
-dispatch 在同一调度锁内维护 task.json 的目标、范围、协议。每次输出当前计划与宿主交接动作。不同目标的确认状态不可互用；目标冲突或暂停时由总技能处理。生成或编辑阶段由现有 advance 的证据判断实际推进。
+dispatch 在同一调度锁内维护 task.json 的目标、范围、协议。每次输出当前计划与宿主交接动作。不同目标的确认状态不可互用；目标冲突或暂停时由总技能处理。RTL 实现或编辑阶段由现有 advance 的证据判断实际推进。
 
 task.json 的 inputs 记录最近一次显式调用的有序源码、TB、顶层、include、排版说明与标记。省略整组参数可恢复，重新核对实际文件归属；任意显式输入表示替换整组。
 
@@ -72,7 +72,7 @@ task.json 的 inputs 记录最近一次显式调用的有序源码、TB、顶层
 
 按规格、模型、完整依赖摘要复用 golden；未声明依赖每轮执行并按结果内容保留历史。已声明文件在验收与出版前再次核对。draft 带具体字段的修复清单；调度输出区分仿真进程、独立自检和 golden 对拍的功能判定。
 
-`assign_skills` 在生成或编辑 RTL、verify 撰写 Verilog 测试台时直接加入 compact。此分派只取决于当前撰写动作，源码尚未生成时同样成立。
+`assign_skills` 在实现或编辑 RTL、verify 撰写 Verilog 测试台时直接加入 compact。此分派只取决于当前撰写动作，源码尚未生成时同样成立。
 
 assign_skills 统一生成当前主责与协作行，包括相对 entry 路径，协作项带 when、task 和 handoff_to。无可读接口的初稿跳过模型协作；到展示规格前再核对场景。规格、模型、生成、编辑、排版、验证、故障定位和手册阶段带有 FSM 与 always 条件协作行。仅在当前设计涉及相应结构时执行，交回当前主责。已选协议和 FPGA 平台按阶段添加专项分工。自动静态 review 在 format 写回后运行。
 
@@ -89,3 +89,7 @@ design、debug、optimize 的 last-run.json 同时记录 stage_progress；已有
 结构诊断先分流。自维护 RTL 的头注、区域或职责说明不合格时，按 missing_comments 返回文件、规则和行号。已有验证回执须证明 review.comments_passed 为 true 才复用。
 
 编码交回源码时执行 review。已有标题和尾注自动对齐，缺内容直接交 edit。调度器将写回的哈希用于后续对拍与缓存核验。always_advice 保留多目标写入的行号及名称，在简要回执中也可见。
+
+正式送审在 revision 校验后按模块调用 `review_section`。表中使用该模块的条款、接口、明确绑定的模型场景与观察窗口。独立检查点来自实际 outputs；场景说明与未绑定条款分别标明。波形和正文链接在本机使用绝对路径，在 DSH 使用工作区相对路径。生成的同一份 Markdown 进入 question 及 next_action.question。
+
+完整设计预先交付 TB 路径、顶层、说明及成对标记；缺省采用 PASS/FAIL。仿真前只对自维护 TB 运行语法与注释检查；缺说明退回 verify。tb_comments.files 记录对齐后的文件摘要。缓存复用还要求这份证据、标记通过及 trace_matches 为真。可比较的仿真独立输出 trace_matches；两类判据均通过才发布。

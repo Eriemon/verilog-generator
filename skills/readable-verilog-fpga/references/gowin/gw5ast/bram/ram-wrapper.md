@@ -12,7 +12,7 @@
 
 | 信号 | 类型 | 连接 |
 |---|---|---|
-| word_addr | 入 10 位 | 外部字节偏移 addr[11:2]，低两位按总线对齐规则处理 |
+| i_addr | 入 10 位 | 外部字节偏移 addr[11:2]，低两位按总线对齐规则处理 |
 | din、q | 入/出，各 32 位 | 采用小端字节 lane0=bits[7:0] |
 | we | 入 4 位 | 本例每位 1 允许写一个 byte；物理 RAM 的 mask 极性可能相反 |
 | en、clk | 入，各 1 位 | 有效上升沿访问。读数据返回时另配 valid |
@@ -22,31 +22,68 @@
 
 举例：当前字 0x11223344，用 we=0101 写 0xAABBCCDD，应保留 lane3 与 lane1，新字为 0x11BB33DD。以下是单字的参考计算，可用作验证模型，不约束厂商如何实现存储。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`en` 对应 `i_enable`、`we` 对应 `i_write_enable`、`din` 对应 `i_write_data`、`q` 对应 `o_read_data`。
+
 ```verilog
-module ram_wrapper_example(
-    input wire clk,
-    input wire en,
-    input wire [9:0] addr,
-    input wire [3:0] we,
-    input wire [31:0] din,
-    output reg [31:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ram-wrapper
+// Module Name: ram_wrapper_example
+// Description: Demonstrates block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ram-wrapper.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ram-wrapper
+// 模块名称: ram_wrapper_example
+// 模块说明: 用可综合 RTL 描述按字节写入、按地址同步读出的缓存。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ram-wrapper.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ram_wrapper_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // 逻辑工作时钟
+
+	//----------------存储器访问----------------//
+	input wire i_enable,                        // 允许本次存储访问
+	input wire [9:0] i_addr,                    // 本次事务的访问地址
+	input wire [3:0] i_write_enable,            // 更新所选地址的写选通
+	input wire [31:0] i_write_data,             // 存储器写入数据
+	output reg [31:0] o_read_data               // 存储器读出数据
 );
 
-    // 1024 × 32 同步读 RAM，每个写选通更新一个字节。
-    reg [31:0] mem [0:1023];
-    integer lane;
-    always @(posedge clk) begin
-        if (en) begin
-            for (lane = 0; lane < 4; lane = lane + 1) begin
-                if (we[lane]) mem[addr][8*lane +: 8] <= din[8*lane +: 8];
-            end
-        end
-    end
+	//----------------寄存器信号----------------//
+	// 1024 × 32 同步读 RAM，每个写选通更新一个字节。
+	reg [31:0] mem_words [0:1023];              // 按字地址索引的数据阵列
 
-    // 读写同址时，非阻塞赋值令 q 在写入沿取得旧字。
-    always @(posedge clk) begin
-        if (en) q <= mem[addr];
-    end
+	//-----------------整数变量-----------------//
+	// 遍历写掩码各位及相应的字节通道。
+	integer lane;                               // 写选通的字节索引
+
+	//-------------主要任务处理区域-------------//
+	// 使能沿按写选通逐字节更新所选地址。
+	always@(posedge i_clk)begin
+		if(i_enable)begin
+			for(lane = 0; lane < 4; lane = lane + 1)begin
+				if(i_write_enable[lane])mem_words[i_addr][8*lane +: 8] <= i_write_data[8*lane +: 8];
+			end
+		end
+	end
+
+	// 读写同址时，非阻塞赋值令 o_read_data 在写入沿取得旧字。
+	always@(posedge i_clk)begin
+		if(i_enable)o_read_data <= mem_words[i_addr];
+	end
 endmodule
 ```
 

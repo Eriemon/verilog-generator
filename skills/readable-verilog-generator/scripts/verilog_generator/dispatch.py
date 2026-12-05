@@ -48,7 +48,7 @@ def assign_skills(result):
             ("workspace", "", "核对模型、激励和 golden 的版本归属"),
             ("spec", "同一组激励的期望或采样语义需核对时", "核对检查点与已确认功能"),
         ]),
-        "generate": ("根据确认版接口与 golden 编写 RTL", [
+        "rtl-implement": ("根据确认版接口与 golden 编写 RTL", [
             ("workspace", "", "分配 rtl/ip 路径并登记源顺序"),
             ("verify", "接口、场景和 golden 已确认，RTL 与独立 TB 可分别编写时", "按相同场景准备独立 TB 激励"),
         ]),
@@ -77,17 +77,17 @@ def assign_skills(result):
     }
     primary, support = teams[lead]
     if result.get("implementation_target", {}).get("kind") != "simulation" and (
-            lead == "generate" or result["status"] == "repair_comb_path"):
+            lead == "rtl-implement" or result["status"] == "repair_comb_path"):
         support.append(("pipeline", "编写硬件 RTL 或修订组合长路径时", "动笔前列寄存边界、循环携带依赖、动态选路与算术级数，按已确认延迟设计数据通路"))
     if result.get("task_type") == "debug" and lead == "debug":
         support.append(("spec", "首次读取已有代码现状或期望有歧义时", "对照 source_spec、已有需求及失败用例，区分实现事实与期望"))
-    if lead in {"generate", "edit"} or (lead == "verify" and result["status"] in {"write_testbench", "repair_trace"}):
+    if lead in {"rtl-implement", "edit"} or (lead == "verify" and result["status"] in {"write_testbench", "document_testbench", "repair_self_check", "repair_trace"}):
         support.append(("compact", "进入本次 Verilog 撰写或修改阶段时", "动笔前与主责同轮读取，逐分支选择紧凑写法并保留作用域和执行顺序"))
-    if lead in {"generate", "edit", "format", "review"}:
+    if lead in {"rtl-implement", "edit", "format", "review"} or result["status"] in {"write_testbench", "document_testbench"}:
         support.append(("classify", "编写、整理或核对 RTL 的功能分组与过程注释时", "将 reg、wire、assign 和 always 分区再按职责归组，逐块核对用途说明"))
-    if lead in {"generate", "edit", "format", "review", "verify"}:
+    if lead in {"rtl-implement", "edit", "format", "review", "verify"}:
         support.extend(BLOCK_SKILLS)
-    if lead in {"spec", "model", "generate", "edit", "format", "verify", "debug", "manual"}:
+    if lead in {"spec", "model", "rtl-implement", "edit", "format", "verify", "debug", "manual"}:
         support.extend([
             ("fsm", "本阶段涉及状态机时", "按转移表核对三段分工、非法恢复及输出采样拍"),
             ("always", "本阶段涉及过程触发、寄存器更新或组合译码时", "判断时序块中的各目标是否适合拆分，核对复位使能优先级与组合覆盖"),
@@ -119,7 +119,7 @@ def assign_skills(result):
             "spec": "确认器件及资源类别，记录推断、原语或 IP 的选择依据",
             "model": "对照器件文档核对读写冲突、复位和流水延迟等可观察行为",
             "workspace": "核对器件型号、原语库和 IP 生成物来源",
-            "generate": "核对目标族原语的正式参数、端口和约束",
+            "rtl-implement": "核对目标族原语的正式参数、端口和约束",
             "edit": "核对修改对资源映射、原语控制和延迟的影响",
             "format": "保护厂商生成物及原语绑定",
             "verify": "核对仿真库、配置参数和功能模型的覆盖范围",
@@ -132,7 +132,7 @@ def assign_skills(result):
     if result.get("bus_contracts"):
         duties = {"spec": "先读协议设计页，按 port_prefix 确定端口全名、方向、角色与采样边沿；落实到端口表、波形和检查点",
                   "model": "核对模型逐事务计数及等待、错误、恢复的周期约定",
-                  "generate": "按同版 spec 的协议端口全名实现并绑定，核对通道分工、缓冲、CDC 和反压策略",
+                  "rtl-implement": "按同版 spec 的协议端口全名实现并绑定，核对通道分工、缓冲、CDC 和反压策略",
                   "edit": "核对变更影响的接口时序和对端兼容性",
                   "format": "核对协议通道分组与端口绑定顺序",
                   "verify": "按协议角色设计独立对端激励和边界检查",
@@ -352,7 +352,7 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
         if result["status"] != "await_confirmation" and result["next_skill"] not in (None, "readable-verilog-generator"):
             selected = list(task["protocols"])
             catalog = None
-            if selected or result["next_skill"] in {"readable-verilog-spec", "readable-verilog-generate", "readable-verilog-edit"}:
+            if selected or result["next_skill"] in {"readable-verilog-spec", "readable-verilog-rtl-implement", "readable-verilog-edit"}:
                 from .interfaces.catalog import profiles
                 catalog = profiles(selected, context=task["objective"] or "")
             if catalog and (selected or catalog["profiles"]):
@@ -466,6 +466,79 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
         return result
     finally:
         lock.rmdir()
+
+
+def review_section(name, module, ports, path):
+    """Render one module's formal review using only its own contract and linked cases."""
+    from .specs.specification import readable_value
+
+    def cell(value):
+        return " ".join(readable_value(value).splitlines()).replace("|", r"\|")
+
+    url = quote(path.as_posix(), safe="/:")
+    lines = [f"### {name}", f"[{path.name}](<{url}>)", "",
+             "| 事项 | 本次约定或待选方案 | 验收示例 |", "|---|---|---|"]
+    missing = "本版尚未给出对应验收示例"
+
+    def row(item, terms, example):
+        lines.append(f"| {cell(item)} | {cell(terms)} | {cell(example or missing)} |")
+
+    diagrams = module.get("timing_diagrams", [])
+    cases = {case["id"]: case for case in module.get("model_cases", [])}
+    examples = [d.get("feature") or d["id"] for d in diagrams] + list(cases)
+    separate = "见下列验收场景（此条款未单独绑定检查点）" if examples else missing
+    row("模块功能", module.get("description", name), "、".join(dict.fromkeys(examples)))
+    row("外部端口", "、".join(f"{p.get('direction', '')} {p['name']}".strip() for p in ports), separate)
+    for bus in module.get("bus_interfaces", []):
+        related = [d.get("feature") or d["id"] for d in diagrams
+                   if set(bus.get("signals", ())).intersection(d.get("signals", ()))]
+        row(bus["name"], bus.get("transfer") or bus.get("protocol"), "、".join(related) or separate)
+    for parameter in module.get("parameters", []):
+        row(parameter["name"], {k: parameter[k] for k in ("default", "range", "meaning") if k in parameter},
+            "、".join(c["id"] for c in cases.values() if parameter["name"] in c.get("parameters", {})) or separate)
+    for block in module.get("implementation", []):
+        row(block["block"], block["behavior"], separate)
+    for field, title in (("clock_reset", "时钟与复位"), ("cycle_behavior", "逐拍行为"),
+                         ("constraints", "约束"), ("corner_cases", "边界条件")):
+        if module.get(field):
+            row(title, module[field], separate)
+
+    def check_example(case, start=0, stop=None, pins=()):
+        # Keep the review short. Full vectors are available from the module document.
+        checks = [c for c in case.get("checks", []) if c["cycle"] >= start
+                  and (stop is None or c["cycle"] < stop)
+                  and (not pins or set(pins).intersection(c["outputs"]))]
+        if not checks:
+            return ""
+        check = next((c for c in checks if c["cycle"] == case.get("illustrate_cycle")), checks[0])
+        cycle = check["cycle"]
+        inputs = "、".join(f"{k}={v}" for k, v in case["inputs"][cycle].items())
+        values = "、".join(f"{k}={v}" for k, v in check["outputs"].items() if not pins or k in pins)
+        return f"第 {cycle} 拍（输入 {inputs}）预期 {values}" if inputs else f"第 {cycle} 拍预期 {values}"
+
+    waves, linked = [], set()
+    for d in diagrams:
+        title = d.get("feature") or d.get("title") or d["id"]
+        example = d.get("effect", "")
+        case_id = d.get("model_case")
+        if case_id in cases:
+            linked.add(case_id)
+            start = d.get("start_cycle", 0)
+            stop = start + len(d["samples"]) if "signals" in d else None
+            check = check_example(cases[case_id], start, stop, d.get("signals", ()))
+            example = " ".join(filter(None, [example, check]))
+        row(title, d.get("input_condition") or d.get("initial_state") or title, example)
+        wave = path.parent / "waveforms" / (d["id"] + ".svg")
+        waves.append(f"[{d['id']}.svg](<{quote(wave.as_posix(), safe='/:')}>)")
+    for label, case in cases.items():
+        if label not in linked:
+            row(label, case.get("description") or label,
+                check_example(case) or case.get("effect") or case.get("description"))
+            wave = path.parent / "waveforms" / "cases" / (label + "-1.svg")
+            waves.append(f"[{label}-1.svg](<{quote(wave.as_posix(), safe='/:')}>)")
+    if waves:
+        lines.extend(["", "对应波形：" + "、".join(waves)])
+    return "\n".join(lines)
 
 
 def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False):
@@ -621,9 +694,9 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             if dsh_session and not state.get("challenge"):
                 state["challenge"] = uuid.uuid4().hex
             save_state(state)
-            links = [f"- [{p.name}](<{quote(p.relative_to(work).as_posix() if dsh_session else p.as_posix(), safe='/:')}>)"
-                     for p in spec_files]
-            question = "请打开本版规格正文：\n\n" + "\n".join(links)
+            sections = [review_section(name, module, ports, p.relative_to(work) if dsh_session else p)
+                        for (name, (module, ports)), p in zip(modules.items(), spec_files)]
+            question = "请审阅本版规格。\n\n" + "\n\n".join(sections)
             if case_diff:
                 question += f"\n\n本版变更了已确认的 model_cases，请逐项核对差异：{case_diff}"
             return step("spec", "await_confirmation", revision=revision, documents=str(draft),
@@ -686,7 +759,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                       and Path(p).suffix.lower() in (".v", ".sv")]
         if candidates:
             return step("workspace", "select_sources", candidates=candidates, **evidence)
-        return step("generate", "write_rtl", **evidence)
+        return step("rtl-implement", "write_rtl", **evidence)
     from .formatting.render import format_file, region_text
     from .checks.design import review
     from .verification.simulate import verify
@@ -709,6 +782,13 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
 
     report_path = work / "reports/verification.json"
     verified_sources = {str(Path(p).resolve()):digest(p) for p in [*sources, *bench]}
+    if pass_marker is None and fail_marker is None:
+        pass_marker, fail_marker = "PASS", "FAIL"
+    elif not pass_marker or not fail_marker or pass_marker == fail_marker:
+        raise ValueError("自检须指定两个不同的非空 --pass-marker / --fail-marker")
+    owned_tb = {path for path in (Path(p).resolve() for p in bench)
+                if path.is_relative_to(work / "tb") or (layout["legacy"] and not path.is_relative_to(work / "ip"))}
+    tb_hashes = {str(path): verified_sources[str(path)] for path in owned_tb}
     invocation = {"sources": [str(Path(p).resolve()) for p in sources],
                   "testbench": [str(Path(p).resolve()) for p in bench], "top": top,
                   "includes": [str(Path(p).resolve()) for p in includes],
@@ -727,6 +807,10 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     if reusable and not design_only and report_path.is_file() and state.get("verification_sha256") == digest(report_path):
         prior = json.loads(report_path.read_text(encoding="utf-8"))
         if (prior.get("design_verified") and prior.get("review", {}).get("comments_passed") is True
+                and prior.get("tb_comments", {}).get("passed") is True
+                and prior["tb_comments"].get("files") == tb_hashes
+                and prior.get("simulation", {}).get("self_check") == {"pass_seen": True, "fail_seen": False}
+                and prior.get("trace_matches") is True
                 and "aligned_files" in prior.get("review", {})
                 and prior.get("process_comments_checked") and prior.get("port_comments_checked")
                 and (target.get("kind") == "simulation" or prior.get("review", {}).get("continuous_drivers_checked"))
@@ -805,19 +889,43 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     model_top = document.get("model_top") or next(iter(modules))
     if not bench or not top:
         module, ports = modules[model_top]
+        tb_file = Path(bench[0]).resolve() if bench else work / "tb" / f"tb_{model_top}.v"
         return step("verify", "write_testbench", review=review_report, testbench_inputs={
+            "tb_file": str(tb_file), "tb_top": top or tb_file.stem,
+            "tb_manual": str(work / "docs" / (tb_file.relative_to(work).as_posix() + ".md")),
+            "pass_marker": pass_marker, "fail_marker": fail_marker,
             "dut": model_top,
             "case_files": [str(confirmed / model_top / "model_cases" / (case["id"] + ".json"))
                            for case in module["model_cases"]],
             "output_ports": [p["name"] for p in ports if p["direction"] in ("output", "inout")],
         }, **evidence)
+    tb_review = review([*sources, *bench], includes, hardware=False, comment_files=owned_tb,
+                       labels=labels, fix_alignment=True, testbench_comments_only=True)
+    tb_hashes.update(tb_review["aligned_files"])
+    verified_sources.update(tb_review["aligned_files"])
+    comment_issues = [f for f in tb_review["findings"] if is_comment_rule(f["rule"])
+                      and Path(f["file"]).resolve() in owned_tb]
+    evidence["tb_comments"] = {"passed": tb_review["comments_passed"] is True, "files": tb_hashes,
+                               "aligned_files": tb_review["aligned_files"]}
+    if comment_issues:
+        return step("verify", "document_testbench", missing_comments=comment_issues, **evidence)
+    if not evidence["tb_comments"]["passed"]:
+        return step("debug", "diagnose_structure", review=tb_review, problem="TB 语法解析失败，尚未完成注释验收", **evidence)
     observed = []
     sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker, observed_trace=observed)
+    reference = json.loads(golden.read_text(encoding="utf-8"))["trace"]
+    compared = len(sim["stages"]) == 2 and sim["stages"][-1]["returncode"] == 0 and not sim.get("trace_error")
+    mismatch = first_mismatch(sim, reference, modules[model_top], observed=observed) if compared else None
+    evidence["trace_matches"] = (mismatch is None) if compared else None
     if not sim["passed"]:
         if sim.get("trace_error"):
             return step("verify", "repair_trace", simulation=sim, problem=sim["trace_error"],
                         functional_verdict="fail", **evidence)
         failed = sim["stages"][-1]
+        if compared and sim["self_check"] != {"pass_seen": True, "fail_seen": False}:
+            reason = f"观察到失败标记 {fail_marker}" if sim["self_check"]["fail_seen"] else f"缺少成功标记 {pass_marker}"
+            return step("verify", "repair_self_check", simulation=sim, functional_verdict="fail",
+                        problem=reason, first_mismatch=mismatch, **evidence)
         log = (failed["stderr"] + "\n" + failed["stdout"]).strip() or "未观察到自检通过标记"
         # verify records Icarus compilation first, then vvp only if compilation succeeded.
         compile_failed = sim["stages"][0]["returncode"] != 0
@@ -825,8 +933,6 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         detail = diagnose([*sources, *bench], stage, log, top=top, includes=includes)
         status = "diagnose_structure" if compile_failed else "diagnose_simulation"
         return step("debug", status, simulation=sim, functional_verdict=sim["functional_verdict"], diagnosis=detail, **evidence)
-    reference = json.loads(golden.read_text(encoding="utf-8"))["trace"]
-    mismatch = first_mismatch(sim, reference, modules[model_top], observed=observed)
     if (digest(spec), digest(model), dependency_hashes(document, model)) != (revision, model_hash, dependencies):
         raise ValueError("验收期间规格或模型已变更，请重新调度")
     if mismatch:
@@ -838,7 +944,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         dut = model_top
         detail = diagnose([*sources, *bench], "simulation", f"Golden mismatch at trace index {mismatch['index']}",
                           signal=pin, top=top, includes=includes, module=dut)
-        return step("debug", "diagnose_mismatch", functional_verdict="fail", first_mismatch=mismatch, diagnosis=detail, **evidence)
+        return step("debug", "diagnose_mismatch", simulation=sim, functional_verdict="fail",
+                    first_mismatch=mismatch, diagnosis=detail, **evidence)
     if any(digest(Path(p)) != sha for p,sha in verified_sources.items()):
         raise ValueError("对拍期间 RTL 或 TB 已更新，请重跑")
     verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, process_comments_checked=True, port_comments_checked=True, functional_verdict="pass",

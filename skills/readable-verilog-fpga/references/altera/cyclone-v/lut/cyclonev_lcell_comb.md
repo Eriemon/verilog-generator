@@ -10,32 +10,61 @@
 
 明确关闭扩展 LUT 和共享算术模式。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`hit` 对应 `o_lut_result`。
+
 ```verilog
-module cyclonev_lcell_comb_example(
-    input wire [5:0] key_bits,
-    output wire hit
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: cyclonev_lcell_comb
+// Module Name: cyclonev_lcell_comb_example
+// Description: Uses cyclonev_lcell_comb for combinational lookup.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: cyclonev_lcell_comb.md
+// Dependencies: cyclonev_lcell_comb
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: cyclonev_lcell_comb
+// 模块名称: cyclonev_lcell_comb_example
+// 模块说明: 用 Cyclone V 逻辑单元的组合通路实现查表译码。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: cyclonev_lcell_comb.md
+// 依赖文件: cyclonev_lcell_comb
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module cyclonev_lcell_comb_example
+(
+	//----------------查表与选择----------------//
+	input wire [5:0] i_key_bits,                // 选择查找表条目的输入位
+	output wire o_lut_result                    // combout：普通组合结果
 );
 
-    // 明确关闭扩展 LUT 和共享算术模式。
-    cyclonev_lcell_comb #(
-        .lut_mask(64'h0000_0020_0000_0000),  // 参数，只选中地址 37。
-        .extended_lut("off"),                // 参数，禁用额外输入路径。
-        .shared_arith("off")                 // 参数，使用普通 LUT 通路。
-    )u_core(
-        .dataa(key_bits[0]),  // 1 位，普通 LUT6 模式，真值表地址权重 1。
-        .datab(key_bits[1]),  // 1 位，普通 LUT6 模式，真值表地址权重 2。
-        .datac(key_bits[2]),  // 1 位，普通 LUT6 模式，真值表地址权重 4。
-        .datad(key_bits[3]),  // 1 位，普通 LUT6 模式，真值表地址权重 8。
-        .datae(key_bits[4]),  // 1 位，普通 LUT6 模式，真值表地址权重 16。
-        .dataf(key_bits[5]),  // 1 位，普通 LUT6 模式，真值表地址权重 32。
-        .datag(1'b0),         // 1 位，普通六输入模式不用第七个输入。
-        .cin(1'b0),           // 1 位，不使用进位输入。
-        .sharein(1'b0),       // 1 位，不接共享运算链。
-        .combout(hit),        // 1 位，普通组合结果。
-        .sumout(),            // 1 位，本例不使用加法输出。
-        .cout(),              // 1 位，本例不使用进位输出。
-        .shareout()           // 1 位，本例不开共享算术。
-    );
+	//--------------模块实例化区域--------------//
+	// 明确关闭扩展 LUT 和共享算术模式。
+	cyclonev_lcell_comb #(
+		.lut_mask(64'h0000_0020_0000_0000),     // 参数，只选中地址 37。
+		.extended_lut("off"),                   // 参数，禁用额外输入路径。
+		.shared_arith("off")                    // 参数，使用普通 LUT 通路。
+	)u_core(
+		.dataa(i_key_bits[0]),                  // 1 位，普通 LUT6 模式，真值表地址权重 1。
+		.datab(i_key_bits[1]),                  // 1 位，普通 LUT6 模式，真值表地址权重 2。
+		.datac(i_key_bits[2]),                  // 1 位，普通 LUT6 模式，真值表地址权重 4。
+		.datad(i_key_bits[3]),                  // 1 位，普通 LUT6 模式，真值表地址权重 8。
+		.datae(i_key_bits[4]),                  // 1 位，普通 LUT6 模式，真值表地址权重 16。
+		.dataf(i_key_bits[5]),                  // 1 位，普通 LUT6 模式，真值表地址权重 32。
+		.datag(1'b0),                           // 1 位，普通六输入模式不用第七个输入。
+		.cin(1'b0),                             // 1 位，不使用进位输入。
+		.sharein(1'b0),                         // 1 位，不接共享运算链。
+		.combout(o_lut_result),                 // 1 位，普通组合结果。
+		.sumout(),                              // 1 位，本例不使用加法输出。
+		.cout(),                                // 1 位，本例不使用进位输出。
+		.shareout()                             // 1 位，本例不开共享算术。
+	);
 endmodule
 ```
 

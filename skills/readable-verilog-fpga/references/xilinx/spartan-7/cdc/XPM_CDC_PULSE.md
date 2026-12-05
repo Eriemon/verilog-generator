@@ -10,30 +10,63 @@
 
 两个域都使用高有效复位。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module xpm_cdc_pulse_example(
-    input wire src_clk,
-    input wire src_reset,
-    input wire event_pulse,
-    input wire dst_clk,
-    input wire dst_reset,
-    output wire dst_event
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: XPM_CDC_PULSE
+// Module Name: xpm_cdc_pulse_example
+// Description: Uses xpm_cdc_pulse for clock-domain crossing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: XPM_CDC_PULSE.md
+// Dependencies: xpm_cdc_pulse
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: XPM_CDC_PULSE
+// 模块名称: xpm_cdc_pulse_example
+// 模块说明: 将源时钟域的一次事件变成目的域可采样的单拍脉冲。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: XPM_CDC_PULSE.md
+// 依赖文件: xpm_cdc_pulse
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module xpm_cdc_pulse_example
+(
+	//-----------------源时钟域-----------------//
+	input wire i_src_clk,                       // src_clk：源域事件时钟
+	input wire i_src_reset,                     // src_rst：源域复位，与目的复位共同覆盖清除窗口
+
+	//-----------------跨域传输-----------------//
+	input wire i_event_pulse,                   // src_pulse：源域上升沿发起一次事件
+
+	//----------------目的时钟域----------------//
+	input wire i_dst_clk,                       // dest_clk：目的域时钟
+	input wire i_dst_reset,                     // dest_rst：目的域高有效复位
+	output wire o_dst_event                     // dest_pulse：目的域单周期事件
 );
 
-    // 两个域都使用高有效复位。
-    xpm_cdc_pulse #(
-        .DEST_SYNC_FF(3),    // 参数，目的域同步级数。
-        .REG_OUTPUT(1),      // 参数，寄存目的脉冲，延迟计入该寄存级。
-        .RST_USED(1),        // 参数，源、目的两侧均启用复位。
-        .SIM_ASSERT_CHK(1)   // 参数，启用仿真使用检查。
-    )u_core(
-        .src_clk(src_clk),        // 1 位，源域事件时钟。
-        .src_rst(src_reset),      // 1 位，源域复位，与目的复位共同覆盖清除窗口。
-        .src_pulse(event_pulse),  // 1 位，源域上升沿发起一次事件。
-        .dest_clk(dst_clk),       // 1 位，目的域时钟。
-        .dest_rst(dst_reset),     // 1 位，目的域高有效复位。
-        .dest_pulse(dst_event)    // 1 位，目的域单周期事件。
-    );
+	//--------------模块实例化区域--------------//
+	// 两个域都使用高有效复位。
+	xpm_cdc_pulse #(
+		.DEST_SYNC_FF(3),                       // 参数，目的域同步级数。
+		.REG_OUTPUT(1),                         // 参数，寄存目的脉冲，延迟计入该寄存级。
+		.RST_USED(1),                           // 参数，源、目的两侧均启用复位。
+		.SIM_ASSERT_CHK(1)                      // 参数，启用仿真使用检查。
+	)u_core(
+		.src_clk(i_src_clk),                    // 1 位，源域事件时钟。
+		.src_rst(i_src_reset),                  // 1 位，源域复位，与目的复位共同覆盖清除窗口。
+		.src_pulse(i_event_pulse),              // 1 位，源域上升沿发起一次事件。
+		.dest_clk(i_dst_clk),                   // 1 位，目的域时钟。
+		.dest_rst(i_dst_reset),                 // 1 位，目的域高有效复位。
+		.dest_pulse(o_dst_event)                // 1 位，目的域单周期事件。
+	);
 endmodule
 ```
 

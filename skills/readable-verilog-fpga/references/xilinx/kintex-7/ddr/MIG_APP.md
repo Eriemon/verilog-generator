@@ -24,52 +24,87 @@
 
 最小单事务控制器可先交付写数据，数据握手后才发匹配命令，遵守 MIG 对命令领先数据的最大间隔。两条通道各自保存 pending 位，等待时保持本通道的所有字段，已握手的一侧不能重复发送。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module mig_app_example(
-    input wire ui_clk,
-    input wire reset,
-    input wire app_rdy,
-    input wire app_wdf_rdy,
-    input wire start,
-    input wire [27:0] addr,
-    input wire [127:0] data,
-    input wire init_calib_complete,
-    output reg app_en,
-    output reg app_wdf_wren,
-    output wire app_wdf_end,
-    output wire [2:0] app_cmd,
-    output reg [27:0] app_addr,
-    output reg [127:0] app_wdf_data,
-    output wire [15:0] app_wdf_mask,
-    output wire ready
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: MIG_APP
+// Module Name: mig_app_example
+// Description: Demonstrates memory-controller transactions.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: MIG_APP.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: MIG_APP
+// 模块名称: mig_app_example
+// 模块说明: 把业务侧的一次写请求交给 MIG 原生用户接口。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: MIG_APP.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module mig_app_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_ui_clk,                        // 存储器用户接口时钟
+	input wire i_reset,                         // 复位控制
+
+	//--------------存储控制器接口--------------//
+	input wire i_app_rdy,                       // 控制器可接受命令
+	input wire i_app_wdf_rdy,                   // 控制器可接受写数据
+	input wire i_start,                         // 请求启动本次事务
+	input wire [27:0] i_addr,                   // 待提交命令的访问地址
+	input wire [127:0] i_data,                  // 当前事务的数据字
+	input wire i_init_calib_complete,           // 存储器初始化与校准完成
+	output reg o_app_en,                        // 命令通道请求有效
+	output reg o_app_wdf_wren,                  // 写数据通道有效
+	output wire o_app_wdf_end,                  // 写突发的最后一个数据拍
+	output wire [2:0] o_app_cmd,                // 存储命令编码
+	output reg [27:0] o_app_addr,               // 提交给控制器的存储地址
+	output reg [127:0] o_app_wdf_data,          // 当前写突发的载荷
+	output wire [15:0] o_app_wdf_mask,          // 写数据逐字节屏蔽位
+	output wire o_ready                         // 本端可接受当前事务
 );
 
-    assign app_cmd = 3'b000;
-    assign app_wdf_mask = 16'b0;
-    assign app_wdf_end = app_wdf_wren;
-    assign ready = init_calib_complete && !app_en && !app_wdf_wren && !reset;
+	//---------------输出信号连线---------------//
+	// 设置写命令编码及本次突发的数据控制信号。
+	assign o_app_cmd = 3'b000;
+	assign o_app_wdf_mask = 16'b0;
+	assign o_app_wdf_end = o_app_wdf_wren;
+	assign o_ready = i_init_calib_complete && !o_app_en && !o_app_wdf_wren && !i_reset;
 
-    // 锁存一个已对齐的请求，直至数据与命令均在 UI 时钟域获接收。
-    always @(posedge ui_clk) begin
-        if (ready && start) app_addr <= addr;
-    end
+	//-------------主要任务处理区域-------------//
+	// 锁存一个已对齐的请求，直至数据与命令均在 UI 时钟域获接收。
+	always@(posedge i_ui_clk)begin
+		if(o_ready && i_start)o_app_addr <= i_addr;
+	end
 
-    always @(posedge ui_clk) begin
-        if (ready && start) app_wdf_data <= data;
-    end
+	// 接受启动请求时锁存对应的写突发数据。
+	always@(posedge i_ui_clk)begin
+		if(o_ready && i_start)o_app_wdf_data <= i_data;
+	end
 
-    // 一个突发恰好一个 UI beat。先送数据，只有数据握手后才置命令有效。
-    always @(posedge ui_clk) begin
-        if (reset) app_wdf_wren <= 1'b0;
-        else if (ready && start) app_wdf_wren <= 1'b1;
-        else if (app_wdf_rdy) app_wdf_wren <= 1'b0;
-    end
+	// 一个突发恰好一个 UI beat。先送数据，只有数据握手后才置命令有效。
+	always@(posedge i_ui_clk)begin
+		if(i_reset)o_app_wdf_wren <= 1'b0;
+		else if(o_ready && i_start)o_app_wdf_wren <= 1'b1;
+		else if(i_app_wdf_rdy)o_app_wdf_wren <= 1'b0;
+	end
 
-    always @(posedge ui_clk) begin
-        if (reset) app_en <= 1'b0;
-        else if (app_wdf_wren && app_wdf_rdy) app_en <= 1'b1;
-        else if (app_rdy) app_en <= 1'b0;
-    end
+	// 写数据被接受后置命令有效；命令握手或复位时清除。
+	always@(posedge i_ui_clk)begin
+		if(i_reset)o_app_en <= 1'b0;
+		else if(o_app_wdf_wren && i_app_wdf_rdy)o_app_en <= 1'b1;
+		else if(i_app_rdy)o_app_en <= 1'b0;
+	end
 endmodule
 ```
 

@@ -22,7 +22,7 @@ keywords:
   - hardware generation
 repository-code: "https://github.com/Eriemon/verilog-generator.git"
 url: "https://github.com/Eriemon/verilog-generator.git"
-version: "3.5.3"
+version: "3.6.0"
 license: "Apache-2.0"
 references:
   - type: conference-paper

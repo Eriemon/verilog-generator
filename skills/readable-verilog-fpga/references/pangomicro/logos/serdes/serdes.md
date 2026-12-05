@@ -21,20 +21,51 @@
 
 4:1 双沿例发送并行 0xD（约定 LSB first），四个串行采样点为 1、0、1、1。接收时可以 4 种相位拼出不同字；用已知训练序列定位首位，随后再启用数据 valid。对于 8b/10b 配置应同时检查控制字符和 disparity/编码错误。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module serdes_example(
-    input wire rx_word_clk,
-    input wire rx_reset_done,
-    input wire word_locked,
-    input wire payload_valid,
-    output reg [31:0] words_seen
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: serdes
+// Module Name: serdes_example
+// Description: Demonstrates serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: serdes.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: serdes
+// 模块名称: serdes_example
+// 模块说明: 在接收字时钟域判定哪些字可以计入有效载荷。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: serdes.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module serdes_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_rx_word_clk,                   // 接收字接口时钟
+	input wire i_rx_reset_done,                 // 接收侧完成复位序列
+
+	//-----------------串并转换-----------------//
+	input wire i_word_locked,                   // 接收字边界锁定
+	input wire i_payload_valid,                 // 当前接收载荷有效
+	output reg [31:0] o_words_seen              // 已接受的有效字计数
 );
 
-    // 只对已经完成训练的有效用户字计数。
-    always @(posedge rx_word_clk) begin
-        if (!rx_reset_done || !word_locked) words_seen <= 0;
-        else if (payload_valid) words_seen <= words_seen + 1'b1;
-    end
+	//-------------主要任务处理区域-------------//
+	// 只对已经完成训练的有效用户字计数。
+	always@(posedge i_rx_word_clk)begin
+		if(!i_rx_reset_done || !i_word_locked)o_words_seen <= 0;
+		else if(i_payload_valid)o_words_seen <= o_words_seen + 1'b1;
+	end
 endmodule
 ```
 

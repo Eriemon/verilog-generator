@@ -49,11 +49,7 @@
 
 下面为时钟沿后观察的使能寄存器示例。逐拍输入同时供 Python 模型和 testbench 驱动；每个场景独立开始，首拍建立已知状态。多时钟设计在激励中明确哪个域发生采样事件。
 
-<div align="center">
-
 ![上升沿复位、采入、保持三个周期的 WaveDrom 时序图](hold.svg)
-
-</div>
 
 [完整的可执行规格 JSON](capture-spec.json) 包含三个独立可重放场景。
 

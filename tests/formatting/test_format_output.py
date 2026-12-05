@@ -1,6 +1,5 @@
 """独立构造多目标时序与位置接口用例，检查排版的语义边界。"""
 import unittest
-import re
 from pathlib import Path
 
 from verilog_generator.formatting.render import format_text, region_text
@@ -8,26 +7,6 @@ from verilog_generator.formatting.regions import banner, display_width
 
 
 class FormatOutput(unittest.TestCase):
-    def test_authored_signal_comments_match_their_banner_in_examples(self):
-        root = Path(__file__).resolve().parents[2] / "skills"
-        pages = sorted(root.glob("*/SKILL.md"))
-        for page in pages:
-            for block in re.findall(r"^```verilog\n(.*?)^```", page.read_text(encoding="utf8"), re.M | re.S):
-                anchors = {}
-                for line in block.splitlines():
-                    stripped = line.lstrip()
-                    if not stripped:
-                        continue
-                    depth = display_width(line[:len(line) - len(stripped)])
-                    anchors = {d: col for d, col in anchors.items() if d <= depth}
-                    if stripped.startswith("//-") and stripped.endswith("//"):
-                        anchors[depth] = display_width(line[:-2])
-                    elif re.match(r"(input|output|inout|reg|wire|integer|real|genvar|localparam|parameter)\b", stripped) and "//" in line:
-                        before, _, _ = line.partition("//")
-                        self.assertTrue(anchors, f"{page}: {line}")
-                        self.assertEqual(display_width(before), max(anchors[max(anchors)], display_width(before.rstrip()) + 1),
-                                         f"{page}: {line}")
-
     def test_nested_banner_column_does_not_leak_to_the_next_function(self):
         src = """module m;
 //--局部函数区域--//

@@ -22,28 +22,57 @@
 
 差分口和三态口下面分属不同引脚。若用户信号 tx_enable 为高驱动，则将其取反接 T。真正的双向总线还需要输入读回路径，采用该族的双向 I/O 单元。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module gtp_inbufds_example(
-    input wire i_rx_p,
-    input wire i_rx_n,
-    input wire tx_bit,
-    input wire tx_enable,
-    output wire rx_bit,
-    output wire o_shared_pad
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_INBUFDS
+// Module Name: gtp_inbufds_example
+// Description: Uses GTP_INBUFDS, GTP_OUTBUFT for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_INBUFDS.md
+// Dependencies: GTP_INBUFDS, GTP_OUTBUFT
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_INBUFDS
+// 模块名称: gtp_inbufds_example
+// 模块说明: 把板外一对互补差分信号接收为一个内部逻辑位。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_INBUFDS.md
+// 依赖文件: GTP_INBUFDS、GTP_OUTBUFT
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_inbufds_example
+(
+	//---------------管脚缓冲接口---------------//
+	input wire i_rx_p,                          // I：差分输入 P 管脚
+	input wire i_rx_n,                          // IB：差分输入 N 管脚，与 I 成对
+	input wire i_tx_bit,                        // I：fabric 要输出到共享管脚的数据位
+	input wire i_tx_enable,                     // 输出驱动使能
+	output wire o_rx_bit,                       // O：差分判决结果，送入 fabric
+	output wire o_shared_pad                    // O：物理共享输出，释放期间由外设或偏置决定电平
 );
 
-    // 差分正负脚保持原始极性。
-    GTP_INBUFDS u_rx(
-        .I(i_rx_p),       // 1 位，差分输入 P 管脚。
-        .IB(i_rx_n),      // 1 位，差分输入 N 管脚，与 I 成对。
-        .O(rx_bit)        // 1 位，差分判决结果，送入 fabric。
-    );
-    // FPGA 释放共享线后，板上其他器件才能驱动。
-    GTP_OUTBUFT u_tx(
-        .I(tx_bit),       // 1 位，fabric 要输出到共享管脚的数据位。
-        .T(!tx_enable),   // 1 位，高值关断输出，故用驱动使能的反相信号。
-        .O(o_shared_pad)  // 1 位，物理共享输出，释放期间由外设或偏置决定电平。
-    );
+	//--------------模块实例化区域--------------//
+	// 差分正负脚保持原始极性。
+	GTP_INBUFDS u_rx(
+		.I(i_rx_p),                             // 1 位，差分输入 P 管脚。
+		.IB(i_rx_n),                            // 1 位，差分输入 N 管脚，与 I 成对。
+		.O(o_rx_bit)                            // 1 位，差分判决结果，送入 fabric。
+	);
+	// FPGA 释放共享线后，板上其他器件才能驱动。
+	GTP_OUTBUFT u_tx(
+		.I(i_tx_bit),                           // 1 位，fabric 要输出到共享管脚的数据位。
+		.T(!i_tx_enable),                       // 1 位，高值关断输出，故用驱动使能的反相信号。
+		.O(o_shared_pad)                        // 1 位，物理共享输出，释放期间由外设或偏置决定电平。
+	);
 endmodule
 ```
 

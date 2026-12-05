@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-function
 description: Use for declaring, calling or reviewing Verilog functions, including local declarations, return assignment, combinational depth and testbench helpers.
+metadata:
+  version: "1.0.0"
 ---
 
 # function 块

@@ -23,37 +23,72 @@ Trion 的 5 Kbit 原语本例配置 256×16，Titanium 的 10 Kbit 原语相同�
 
 当 write、read 均有效且访问不同地址，可每拍读一个字并写一个字。本例单钟、读写分拍；不同钟按 Trion 指南选择 READ_UNKNOWN，并由上层避免碰撞。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `o_read_data`。
+
 ```verilog
-module efx_ram10_example(
-    input wire clk,
-    input wire wr_en,
-    input wire [8:0] waddr,
-    input wire [15:0] wdata,
-    input wire rd_en,
-    input wire [8:0] raddr,
-    output wire [15:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EFX_RAM10
+// Module Name: efx_ram10_example
+// Description: Uses EFX_RAM10 for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EFX_RAM10.md
+// Dependencies: EFX_RAM10
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EFX_RAM10
+// 模块名称: efx_ram10_example
+// 模块说明: 将用户字存入 Efinix 嵌入式 RAM，供写入逻辑与读取逻辑分别寻址。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EFX_RAM10.md
+// 依赖文件: EFX_RAM10
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module efx_ram10_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // WCLK：写时钟，与读口同源
+
+	//------------------写端口------------------//
+	input wire i_wr_en,                         // 写入许可
+	input wire [8:0] i_waddr,                   // WADDR：9 位用户字地址，覆盖 512 项
+	input wire [15:0] i_wdata,                  // WDATA：16 位待写字
+
+	//------------------读端口------------------//
+	input wire i_rd_en,                         // RE：本次读操作使能
+	input wire [8:0] i_raddr,                   // RADDR：9 位读字地址
+
+	//----------------存储器访问----------------//
+	output wire [15:0] o_read_data              // RDATA：16 位读出字
 );
 
-    // Titanium：512×16，两个写使能位共同控制整字写入。
-    EFX_RAM10 #(
-        .READ_WIDTH(16),           // 参数，16 位读端口对应 512 个字。
-        .WRITE_WIDTH(16),          // 参数，16 位写端口与读端口同宽。
-        .OUTPUT_REG(1'b0),         // 参数，关闭额外读输出流水级。
-        .WRITE_MODE("READ_FIRST")  // 参数，同钟读写冲突时选择读旧值。
-    )u_ram(
-        .WCLK(clk),                // 1 位，写时钟，与读口同源。
-        .WCLKE(1'b1),              // 1 位，写端时钟使能固定有效。
-        .WADDREN(1'b1),            // 1 位，允许写地址寄存器采入新地址。
-        .WE({2{wr_en}}),           // 2 位，两条写使能均跟随整字请求，更新两个 lane。
-        .WADDR(waddr),             // 9 位，9 位用户字地址，覆盖 512 项。
-        .WDATA(wdata),             // 16 位，16 位待写字。
-        .RCLK(clk),                // 1 位，读请求采样时钟。
-        .RE(rd_en),                // 1 位，本次读操作使能。
-        .RADDREN(1'b1),            // 1 位，允许读端采样新地址。
-        .RADDR(raddr),             // 9 位，9 位读字地址。
-        .RST(1'b0),                // 1 位，本例不复位输出，固定低电平。
-        .RDATA(q)                  // 16 位，16 位读出字。
-    );
+	//--------------模块实例化区域--------------//
+	// Titanium：512×16，两个写使能位共同控制整字写入。
+	EFX_RAM10 #(
+		.READ_WIDTH(16),                        // 参数，16 位读端口对应 512 个字。
+		.WRITE_WIDTH(16),                       // 参数，16 位写端口与读端口同宽。
+		.OUTPUT_REG(1'b0),                      // 参数，关闭额外读输出流水级。
+		.WRITE_MODE("READ_FIRST")               // 参数，同钟读写冲突时选择读旧值。
+	)u_ram(
+		.WCLK(i_clk),                           // 1 位，写时钟，与读口同源。
+		.WCLKE(1'b1),                           // 1 位，写端时钟使能固定有效。
+		.WADDREN(1'b1),                         // 1 位，允许写地址寄存器采入新地址。
+		.WE({2{i_wr_en}}),                      // 2 位，两条写使能均跟随整字请求，更新两个 lane。
+		.WADDR(i_waddr),                        // 9 位，9 位用户字地址，覆盖 512 项。
+		.WDATA(i_wdata),                        // 16 位，16 位待写字。
+		.RCLK(i_clk),                           // 1 位，读请求采样时钟。
+		.RE(i_rd_en),                           // 1 位，本次读操作使能。
+		.RADDREN(1'b1),                         // 1 位，允许读端采样新地址。
+		.RADDR(i_raddr),                        // 9 位，9 位读字地址。
+		.RST(1'b0),                             // 1 位，本例不复位输出，固定低电平。
+		.RDATA(o_read_data)                     // 16 位，16 位读出字。
+	);
 endmodule
 ```
 

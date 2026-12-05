@@ -1,9 +1,11 @@
 ---
 name: readable-verilog-generate-block
-description: Use for Verilog generate loops, conditional elaboration, genvar indices and named hierarchy, including comments and nested member layout.
+description: Use when writing or reviewing Verilog generate-for, generate-if or generate-case constructs, their genvar indices, named hierarchy, comments and nested layout.
+metadata:
+  version: "3.6.0"
 ---
 
-# generate 块
+# Verilog `generate` 展开块
 
 先确认展开条件、索引范围、每个副本负责的实例或位段。用常量表达式控制 generate 的 `for`、`if` 和 `case`。`genvar` 只参与展开。给循环产生的作用域命名；既有层次路径保留原名。开头写作 `begin:标签`，下一行开始块内容，每层增加一级 Tab。
 
@@ -12,7 +14,7 @@ description: Use for Verilog generate loops, conditional elaboration, genvar ind
 ```verilog
 //-----------------生成索引-----------------//
 // 展开索引与向量位号一一对应。
-genvar gi;
+genvar gi;                                  // 每个生成副本对应一个输出位
 
 //-----------------生成区域-----------------//
 generate

@@ -11,20 +11,50 @@
 ## 完整例化
 
 ```verilog
-module gtp_clkbufgce_example(
-    output wire o_clk,
-    input wire i_clk,
-    input wire i_enable
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_CLKBUFGCE
+// Module Name: gtp_clkbufgce_example
+// Description: Uses GTP_CLKBUFGCE for clock management.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_CLKBUFGCE.md
+// Dependencies: GTP_CLKBUFGCE
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_CLKBUFGCE
+// 模块名称: gtp_clkbufgce_example
+// 模块说明: 在专用全局时钟缓冲上启停整条时钟分支。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_CLKBUFGCE.md
+// 依赖文件: GTP_CLKBUFGCE
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_clkbufgce_example
+(
+	//----------------时钟与复位----------------//
+	output wire o_clk,                          // CLKOUT：送到相应时钟网络
+	input wire i_clk,                           // CLKIN：来自可达时钟源
+
+	//-----------------时钟管理-----------------//
+	input wire i_enable                         // CE：在工具要求的时序窗口内切换
 );
 
-    GTP_CLKBUFGCE #(
-        .SIM_DEVICE("TITAN2"),            // 参数，采用本系列时钟使能同步行为。
-        .DEFAULT_VALUE(1'b0)              // 参数，门控后停在低电平。
-    )u_core(
-        .CLKOUT(o_clk),                   // 1 位，送到相应时钟网络。
-        .CLKIN(i_clk),                    // 1 位，来自可达时钟源。
-        .CE(i_enable)                     // 1 位，在工具要求的时序窗口内切换。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_CLKBUFGCE：在专用全局时钟缓冲上启停整条时钟分支。
+	GTP_CLKBUFGCE #(
+		.SIM_DEVICE("TITAN2"),                  // 参数，采用本系列时钟使能同步行为。
+		.DEFAULT_VALUE(1'b0)                    // 参数，门控后停在低电平。
+	)u_core(
+		.CLKOUT(o_clk),                         // 1 位，送到相应时钟网络。
+		.CLKIN(i_clk),                          // 1 位，来自可达时钟源。
+		.CE(i_enable)                           // 1 位，在工具要求的时序窗口内切换。
+	);
 endmodule
 ```
 

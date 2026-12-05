@@ -23,35 +23,72 @@ GW1N/GW2A 的 B-SRAM 示例取 BIT_WIDTH=8，为 2048×8、同一时钟访问。
 
 先选 RAM 模式再算物理地址。字 1 的 AD 为 14'h0008，若将字地址直接送 AD，地址 0 和 1 可能访问同一字。9 位组织使用 SPX9 对应模板。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module sp_example(
-    input wire clk,
-    input wire en,
-    input wire we,
-    input wire [10:0] word_addr,
-    input wire [7:0] wr_data,
-    output wire [7:0] rd_data
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: SP
+// Module Name: sp_example
+// Description: Uses SP for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: SP.md
+// Dependencies: SP
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: SP
+// 模块名称: sp_example
+// 模块说明: 用 Gowin 的单端口块 RAM 存放按字寻址的数据。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: SP.md
+// 依赖文件: SP
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module sp_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // CLK：上升沿进行同步存取
+
+	//----------------存储器访问----------------//
+	input wire i_enable,                        // CE：访问使能，为低时不接受新的读写
+	input wire i_write_enable,                  // WRE：为高写，为低读
+	input wire [10:0] i_word_addr,              // 按逻辑字寻址的地址
+	input wire [7:0] i_wr_data,                 // 写请求提交的数据
+	output wire [7:0] o_rd_data                 // 读通路返回的数据
 );
 
-    // 单个 8 位字对应 8 个物理位地址。
-    wire [31:0] q_bus;
-    SP #(
-        .BIT_WIDTH(8),             // 参数，每字 8 位，对应 2048 字。
-        .READ_MODE(1'b0),          // 参数，关闭额外输出寄存级。
-        .WRITE_MODE(2'b00),        // 参数，写周期不请求新的有效读结果。
-        .BLK_SEL(3'b000)           // 参数，设置本块有效片选编码为 000。
-    )u_words(
-        .CLK(clk),                 // 1 位，上升沿进行同步存取。
-        .CE(en),                   // 1 位，访问使能，为低时不接受新的读写。
-        .WRE(we),                  // 1 位，为高写，为低读。
-        .AD({word_addr, 3'b000}),  // 14 位，11 位字地址左移三位，匹配 8 位组织。
-        .DI({24'b0, wr_data}),     // 32 位，将 8 位用户数据接 32 位物理输入低位。
-        .DO(q_bus),                // 32 位，32 位物理输出，本例读取低 8 位。
-        .BLKSEL(3'b000),           // 3 位，固定 000，与本块配置的 BLK_SEL 匹配。
-        .OCE(1'b1),                // 1 位，输出寄存器使能恒高。
-        .RESET(1'b0)               // 1 位，读通路复位固定无效。
-    );
-    assign rd_data = q_bus[7:0];
+	//-----------------其他信号-----------------//
+	// 单个 8 位字对应 8 个物理位地址。
+	wire [31:0] q_bus;                          // 包含逻辑读出值的物理宽度总线
+
+	//--------------模块实例化区域--------------//
+	// SP：用 Gowin 的单端口块 RAM 存放按字寻址的数据。
+	SP #(
+		.BIT_WIDTH(8),                          // 参数，每字 8 位，对应 2048 字。
+		.READ_MODE(1'b0),                       // 参数，关闭额外输出寄存级。
+		.WRITE_MODE(2'b00),                     // 参数，写周期不请求新的有效读结果。
+		.BLK_SEL(3'b000)                        // 参数，设置本块有效片选编码为 000。
+	)u_words(
+		.CLK(i_clk),                            // 1 位，上升沿进行同步存取。
+		.CE(i_enable),                          // 1 位，访问使能，为低时不接受新的读写。
+		.WRE(i_write_enable),                   // 1 位，为高写，为低读。
+		.AD({i_word_addr, 3'b000}),             // 14 位，11 位字地址左移三位，匹配 8 位组织。
+		.DI({24'b0, i_wr_data}),                // 32 位，将 8 位用户数据接 32 位物理输入低位。
+		.DO(q_bus),                             // 32 位，32 位物理输出，本例读取低 8 位。
+		.BLKSEL(3'b000),                        // 3 位，固定 000，与本块配置的 BLK_SEL 匹配。
+		.OCE(1'b1),                             // 1 位，输出寄存器使能恒高。
+		.RESET(1'b0)                            // 1 位，读通路复位固定无效。
+	);
+
+	//---------------输出信号连线---------------//
+	// 从物理读总线截取逻辑数据字。
+	assign o_rd_data = q_bus[7:0];
 endmodule
 ```
 

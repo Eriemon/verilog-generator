@@ -22,27 +22,64 @@ EFX_FF 是单个寄存器原语。例为上升沿、使能高、同步清零高�
 
 对照库声明确认所选系列，例子使用 Trion 参数。若清零本身来自异步域，先处理其断言/释放约定，再把稳定控制送入此单元。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`d` 对应 `i_data`、`en` 对应 `i_enable`、`q` 对应 `o_data`。
+
 ```verilog
-module efx_ff_example(
-    input wire d,
-    input wire clk,
-    input wire en,
-    input wire reset,
-    output wire q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EFX_FF
+// Module Name: efx_ff_example
+// Description: Uses EFX_FF for register updates.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EFX_FF.md
+// Dependencies: EFX_FF
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EFX_FF
+// 模块名称: efx_ff_example
+// 模块说明: 将一位状态映射到带使能和置位/复位控制的 Trion 触发器。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EFX_FF.md
+// 依赖文件: EFX_FF
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module efx_ff_example
+(
+	//----------------寄存器数据----------------//
+	input wire i_data,                          // D：待采样的数据位
+
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // CLK：本配置为上升沿时钟
+
+	//----------------寄存器数据----------------//
+	input wire i_enable,                        // CE：高使能；无复位且低时保持旧值
+
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // SR：高有效同步清零，在有效沿优先处理
+
+	//----------------寄存器数据----------------//
+	output wire o_data                          // Q：寄存输出，在有效更新后保持
 );
 
-    // 同步清零在使能无效时也能清除 Q。
-    EFX_FF #(
-        .SR_SYNC(1'b1),          // 参数，1 选择时钟沿同步复位。
-        .SR_VALUE(1'b0),         // 参数，复位后 Q 取 0。
-        .SR_SYNC_PRIORITY(1'b1)  // 参数，1 令同步复位优先于使能。
-    )u_sample(
-        .D(d),                   // 1 位，待采样的数据位。
-        .Q(q),                   // 1 位，寄存输出，在有效更新后保持。
-        .CLK(clk),               // 1 位，本配置为上升沿时钟。
-        .CE(en),                 // 1 位，高使能；无复位且低时保持旧值。
-        .SR(reset)               // 1 位，高有效同步清零，在有效沿优先处理。
-    );
+	//--------------模块实例化区域--------------//
+	// 同步清零在使能无效时也能清除 Q。
+	EFX_FF #(
+		.SR_SYNC(1'b1),                         // 参数，1 选择时钟沿同步复位。
+		.SR_VALUE(1'b0),                        // 参数，复位后 Q 取 0。
+		.SR_SYNC_PRIORITY(1'b1)                 // 参数，1 令同步复位优先于使能。
+	)u_sample(
+		.D(i_data),                             // 1 位，待采样的数据位。
+		.Q(o_data),                             // 1 位，寄存输出，在有效更新后保持。
+		.CLK(i_clk),                            // 1 位，本配置为上升沿时钟。
+		.CE(i_enable),                          // 1 位，高使能；无复位且低时保持旧值。
+		.SR(i_reset)                            // 1 位，高有效同步清零，在有效沿优先处理。
+	);
 endmodule
 ```
 

@@ -25,18 +25,51 @@
 示例逻辑放在采样字已对齐的一侧。第一次有效采样前数据未定义；下游只在输出有效时消费。低于 2 位的参数配置不属于此示例。
 
 ```verilog
-module adc_sample_capture #(parameter integer C_SAMPLE_BITS = 14) (
-    input  wire                     i_adc_clk,
-    input  wire                     i_adc_valid,
-    input  wire [C_SAMPLE_BITS-1:0] i_adc_data,
-    output reg signed [C_SAMPLE_BITS-1:0] o_adc_sample,
-    output reg                      o_adc_sample_valid
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: adc
+// Module Name: adc_sample_capture
+// Description: Demonstrates ADC sample conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: adc.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: adc
+// 模块名称: adc_sample_capture
+// 模块说明: 将 ADC 偏移二进制转换为有符号样本并寄存有效标志。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: adc.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module adc_sample_capture #(
+	//----------------可覆盖参数----------------//
+	parameter integer C_SAMPLE_BITS = 14        // ADC 样本位宽，最高位用于编码转换
+)
+(
+	//----------------时钟与复位----------------//
+	input wire i_adc_clk,                       // 样本采集时钟
+
+	//--------------样本输入与读出--------------//
+	input wire i_adc_valid,                     // 当前 ADC 码字有效
+	input wire [C_SAMPLE_BITS-1:0] i_adc_data,  // 输入偏移二进制码字
+	output reg signed [C_SAMPLE_BITS-1:0] o_adc_sample, // 转换后的有符号样本
+	output reg o_adc_sample_valid               // 寄存后的样本有效位
 );
-    always @(posedge i_adc_clk) begin
-        o_adc_sample_valid <= i_adc_valid;
-        if (i_adc_valid)
-            o_adc_sample <= {~i_adc_data[C_SAMPLE_BITS-1], i_adc_data[C_SAMPLE_BITS-2:0]};
-    end
+
+	//-------------主要任务处理区域-------------//
+	// 上升沿传递有效位，样本有效时翻转编码最高位并寄存。
+	always@(posedge i_adc_clk)begin
+		o_adc_sample_valid <= i_adc_valid;
+		if(i_adc_valid)o_adc_sample <= {~i_adc_data[C_SAMPLE_BITS-1], i_adc_data[C_SAMPLE_BITS-2:0]};
+	end
 endmodule
 ```
 

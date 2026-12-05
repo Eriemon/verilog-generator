@@ -10,18 +10,52 @@
 
 将 Quartus 发送 IP 命名为 lvds_tx_1x8，选 1 lane、8:1、内部 PLL，按板级参考时钟设置输入频率。将生成 IP 与本模块一同编译。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module altlvds_tx_example(
-    input wire [7:0] tx_word,
-    input wire refclk,
-    output wire serial_out
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: ALTLVDS_TX
+// Module Name: altlvds_tx_example
+// Description: Uses lvds_tx_1x8 for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: ALTLVDS_TX.md
+// Dependencies: lvds_tx_1x8
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: ALTLVDS_TX
+// 模块名称: altlvds_tx_example
+// 模块说明: 将并行发送字按配置的串化比送上 LVDS lane。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: ALTLVDS_TX.md
+// 依赖文件: lvds_tx_1x8
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module altlvds_tx_example
+(
+	//-----------------串并转换-----------------//
+	input wire [7:0] i_tx_word,                 // tx_in：并行发送字，8 位 × 1 lane
+
+	//----------------时钟与复位----------------//
+	input wire i_refclk,                        // tx_inclock：IP 内置 PLL 的输入参考时钟
+
+	//-----------------串并转换-----------------//
+	output wire o_serial_out                    // tx_out：向物理 lane 发送串行数据
 );
 
-    lvds_tx_1x8 u_tx(
-        .tx_in(tx_word),  // 8 位，并行发送字，8 位 × 1 lane。
-        .tx_inclock(refclk),  // 1 位，IP 内置 PLL 的输入参考时钟。
-        .tx_out(serial_out)  // 1 位，向物理 lane 发送串行数据。
-    );
+	//--------------模块实例化区域--------------//
+	// lvds_tx_1x8：将并行发送字按配置的串化比送上 LVDS lane。
+	lvds_tx_1x8 u_tx(
+		.tx_in(i_tx_word),                      // 8 位，并行发送字，8 位 × 1 lane。
+		.tx_inclock(i_refclk),                  // 1 位，IP 内置 PLL 的输入参考时钟。
+		.tx_out(o_serial_out)                   // 1 位，向物理 lane 发送串行数据。
+	);
 endmodule
 ```
 

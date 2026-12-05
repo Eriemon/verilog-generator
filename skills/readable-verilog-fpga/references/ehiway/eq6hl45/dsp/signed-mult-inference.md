@@ -11,18 +11,47 @@ EQ6HL45 的器件表列有 56 个乘法器。 这是可综合的乘法推断示�
 ## 完整示例
 
 ```verilog
-module signed_mult_inference_example(
-    input wire i_clk,
-    input wire i_en,
-    input wire [9:0] i_a,
-    input wire [9:0] i_b,
-    output reg [19:0] o_product
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: signed-mult-inference
+// Module Name: signed_mult_inference_example
+// Description: Demonstrates arithmetic.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: signed-mult-inference.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: signed-mult-inference
+// 模块名称: signed_mult_inference_example
+// 模块说明: 用可综合的有符号乘法表达一次带使能的定点运算。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: signed-mult-inference.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module signed_mult_inference_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // 逻辑工作时钟
+
+	//-----------------算术运算-----------------//
+	input wire i_en,                            // 允许本拍更新输出乘积
+	input wire [9:0] i_a,                       // 第一个运算操作数
+	input wire [9:0] i_b,                       // 第二个运算操作数
+	output reg [19:0] o_product                 // 两个有符号输入的乘积
 );
 
-    // 使能时在上升沿保存 10 × 10 二补数乘积。
-    always @(posedge i_clk) begin
-        if (i_en) o_product <= $signed(i_a) * $signed(i_b);
-    end
+	//-------------主要任务处理区域-------------//
+	// 使能时在上升沿保存 10 × 10 二补数乘积。
+	always@(posedge i_clk)begin
+		if(i_en)o_product <= $signed(i_a) * $signed(i_b);
+	end
 endmodule
 ```
 

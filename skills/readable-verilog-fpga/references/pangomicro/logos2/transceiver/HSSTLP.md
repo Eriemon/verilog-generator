@@ -24,18 +24,47 @@
 
 用生成目录的 PLL、TX lane 和 RX lane 复位状态机处理 PMA/PCS 顺序。管理逻辑先看到参考时钟稳定与 PLL 就绪，再看 RX 状态与字同步。跨管理域观察各状态前须同步；训练完成后才计入业务数据。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module hsstlp_example(
-    input wire pll_ready_mgmt,
-    input wire rx_ready_mgmt,
-    input wire use_pcs_sync,
-    input wire pcs_synced_mgmt,
-    output wire rx_usable
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: HSSTLP
+// Module Name: hsstlp_example
+// Description: Demonstrates transceiver clock or status handling.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: HSSTLP.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: HSSTLP
+// 模块名称: hsstlp_example
+// 模块说明: 在 Logos2 HSSTLP 接收通路上判定链路是否已经可以交付数据。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: HSSTLP.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module hsstlp_example
+(
+	//----------------收发器接口----------------//
+	input wire i_pll_ready_mgmt,                // 管理域观察到的 PLL 状态
+	input wire i_rx_ready_mgmt,                 // 管理域观察到的接收就绪状态
+	input wire i_use_pcs_sync,                  // 选择按 PCS 同步状态判定
+	input wire i_pcs_synced_mgmt,               // 管理域观察到的 PCS 同步状态
+	output wire o_rx_usable                     // 接收链路可交付载荷
 );
 
-    // 管理层示意；*_mgmt 来自管理域同步器，use_pcs_sync 是本配置的静态选择。
-    assign rx_usable = pll_ready_mgmt && rx_ready_mgmt &&
-                     (!use_pcs_sync || pcs_synced_mgmt);
+	//---------------输出信号连线---------------//
+	// 管理层示意；*_mgmt 来自管理域同步器，i_use_pcs_sync 是本配置的静态选择。
+	assign o_rx_usable = i_pll_ready_mgmt && i_rx_ready_mgmt &&
+					 (!i_use_pcs_sync || i_pcs_synced_mgmt);
 endmodule
 ```
 

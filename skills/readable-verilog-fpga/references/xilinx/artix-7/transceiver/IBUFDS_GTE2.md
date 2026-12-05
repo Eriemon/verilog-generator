@@ -11,19 +11,47 @@
 ## 完整示例
 
 ```verilog
-module ibufds_gte2_example(
-    input wire i_ref_p,
-    input wire i_ref_n,
-    output wire o_gt_ref
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: IBUFDS_GTE2
+// Module Name: ibufds_gte2_example
+// Description: Uses IBUFDS_GTE2 for transceiver clock or status handling.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: IBUFDS_GTE2.md
+// Dependencies: IBUFDS_GTE2
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: IBUFDS_GTE2
+// 模块名称: ibufds_gte2_example
+// 模块说明: 将板上的差分参考时钟从专用管脚送到高速收发器的时钟资源。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: IBUFDS_GTE2.md
+// 依赖文件: IBUFDS_GTE2
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ibufds_gte2_example
+(
+	//----------------收发器接口----------------//
+	input wire i_ref_p,                         // I：专用 MGTREFCLK 差分对的正端
+	input wire i_ref_n,                         // IB：差分对负端
+	output wire o_gt_ref                        // O：连接所选 GT 通道或公共 PLL 的参考钟输入
 );
 
-    IBUFDS_GTE2 u_core(
-        .I(i_ref_p),                        // 1 位，专用 MGTREFCLK 差分对的正端。
-        .IB(i_ref_n),                       // 1 位，差分对负端。
-        .CEB(1'b0),                         // 1 位，低有效使能，保持参考钟工作。
-        .O(o_gt_ref),                       // 1 位，连接所选 GT 通道或公共 PLL 的参考钟输入。
-        .ODIV2()                            // 1 位，本例不将另一路输出送入 fabric。
-    );
+	//--------------模块实例化区域--------------//
+	// IBUFDS_GTE2：将板上的差分参考时钟从专用管脚送到高速收发器的时钟资源。
+	IBUFDS_GTE2 u_core(
+		.I(i_ref_p),                            // 1 位，专用 MGTREFCLK 差分对的正端。
+		.IB(i_ref_n),                           // 1 位，差分对负端。
+		.CEB(1'b0),                             // 1 位，低有效使能，保持参考钟工作。
+		.O(o_gt_ref),                           // 1 位，连接所选 GT 通道或公共 PLL 的参考钟输入。
+		.ODIV2()                                // 1 位，本例不将另一路输出送入 fabric。
+	);
 endmodule
 ```
 

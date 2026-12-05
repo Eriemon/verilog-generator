@@ -11,15 +11,43 @@
 ## 完整例化
 
 ```verilog
-module gtp_clkbufg_example(
-    output wire o_clk,
-    input wire i_clk
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_CLKBUFG
+// Module Name: gtp_clkbufg_example
+// Description: Uses GTP_CLKBUFG for clock management.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_CLKBUFG.md
+// Dependencies: GTP_CLKBUFG
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_CLKBUFG
+// 模块名称: gtp_clkbufg_example
+// 模块说明: 将一个时钟源送上全局时钟网络，供多个区域的时序逻辑共同采样。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_CLKBUFG.md
+// 依赖文件: GTP_CLKBUFG
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_clkbufg_example
+(
+	//----------------时钟与复位----------------//
+	output wire o_clk,                          // CLKOUT：送到相应时钟网络
+	input wire i_clk                            // CLKIN：来自可达时钟源
 );
 
-    GTP_CLKBUFG u_core(
-        .CLKOUT(o_clk),                   // 1 位，送到相应时钟网络。
-        .CLKIN(i_clk)                     // 1 位，来自可达时钟源。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_CLKBUFG：将一个时钟源送上全局时钟网络，供多个区域的时序逻辑共同采样。
+	GTP_CLKBUFG u_core(
+		.CLKOUT(o_clk),                         // 1 位，送到相应时钟网络。
+		.CLKIN(i_clk)                           // 1 位，来自可达时钟源。
+	);
 endmodule
 ```
 

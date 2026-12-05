@@ -11,3 +11,5 @@ symbols 从 Python AST 提取完整的类/方法/函数路径，从 Verilog 语�
 `compile_markdown` 从原 Markdown 的位置解析资源，将本地图片和 WaveJSON 按内容摘要复制到交付目录，改写引用，保留常规围栏代码。`publish` 汇集规格册、实现册和每份逐文件说明，在临时目录完成 DOC/PDF 转换与签名检查。以输入摘要发布版本目录；重复导出验证回执和产物内容，失败时不替换历史版本。
 
 出版缓存按输入文件、导出脚本与选择的后端计算摘要。
+
+Linux 出版调用 Bash 的 export_documents.sh，Auto 默认选 Writer。缓存摘要含 Shell 入口和 writer_layout.py；Windows 保持 Word 导出路径。成品均沿用现有 DOC 和 PDF 签名校验。

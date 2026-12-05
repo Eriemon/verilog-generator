@@ -10,22 +10,53 @@
 
 选低有效和三同步级。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module xpm_cdc_async_rst_example(
-    input wire board_rst_n,
-    input wire dst_clk,
-    output wire dst_rst_n
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: XPM_CDC_ASYNC_RST
+// Module Name: xpm_cdc_async_rst_example
+// Description: Uses xpm_cdc_async_rst for clock-domain crossing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: XPM_CDC_ASYNC_RST.md
+// Dependencies: xpm_cdc_async_rst
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: XPM_CDC_ASYNC_RST
+// 模块名称: xpm_cdc_async_rst_example
+// 模块说明: 让外部复位立即作用于目的域，并在该域时钟沿上有序释放。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: XPM_CDC_ASYNC_RST.md
+// 依赖文件: xpm_cdc_async_rst
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module xpm_cdc_async_rst_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_board_rst_n,                   // src_arst：低电平异步断言
+
+	//----------------目的时钟域----------------//
+	input wire i_dst_clk,                       // dest_clk：解除复位所需的时钟
+	output wire o_dst_rst_n                     // dest_arst：目的逻辑使用的低有效复位
 );
 
-    // 选低有效和三同步级。
-    xpm_cdc_async_rst #(
-        .DEST_SYNC_FF(3),     // 参数，目的域三级释放链。
-        .RST_ACTIVE_HIGH(0)   // 参数，src_arst、dest_arst 都是低有效。
-    )u_core(
-        .src_arst(board_rst_n),  // 1 位，低电平异步断言。
-        .dest_clk(dst_clk),      // 1 位，解除复位所需的时钟。
-        .dest_arst(dst_rst_n)    // 1 位，目的逻辑使用的低有效复位。
-    );
+	//--------------模块实例化区域--------------//
+	// 选低有效和三同步级。
+	xpm_cdc_async_rst #(
+		.DEST_SYNC_FF(3),                       // 参数，目的域三级释放链。
+		.RST_ACTIVE_HIGH(0)                     // 参数，src_arst、dest_arst 都是低有效。
+	)u_core(
+		.src_arst(i_board_rst_n),               // 1 位，低电平异步断言。
+		.dest_clk(i_dst_clk),                   // 1 位，解除复位所需的时钟。
+		.dest_arst(o_dst_rst_n)                 // 1 位，目的逻辑使用的低有效复位。
+	);
 endmodule
 ```
 

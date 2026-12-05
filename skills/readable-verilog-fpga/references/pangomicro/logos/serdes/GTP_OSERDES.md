@@ -10,28 +10,61 @@
 
 SERCLK 与 RCLK 的频率比为 2:1。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module gtp_oserdes_example(
-    input wire [3:0] tx_word,
-    input wire fast_clk,
-    input wire word_clk,
-    input wire reset,
-    output wire serial_out
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_OSERDES
+// Module Name: gtp_oserdes_example
+// Description: Uses GTP_OSERDES for serial/parallel conversion.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_OSERDES.md
+// Dependencies: GTP_OSERDES
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_OSERDES
+// 模块名称: gtp_oserdes_example
+// 模块说明: 在字时钟沿装入并行数据，再按高速时钟逐位送到输出管脚。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_OSERDES.md
+// 依赖文件: GTP_OSERDES
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_oserdes_example
+(
+	//-----------------串并转换-----------------//
+	input wire [3:0] i_tx_word,                 // 待串行化的发送字
+
+	//----------------时钟与复位----------------//
+	input wire i_fast_clk,                      // SERCLK：普通 4:1 模式用高速串化时钟
+	input wire i_word_clk,                      // RCLK：低速字时钟装入 tx_word
+	input wire i_reset,                         // RST：高有效本地复位
+
+	//-----------------串并转换-----------------//
+	output wire o_serial_out                    // DO：串行数据送输出缓冲
 );
 
-    // SERCLK 与 RCLK 的频率比为 2:1。
-    GTP_OSERDES #(
-        .OSERDES_MODE("OSER4")   // 参数，普通 4:1 DDR 发送，无存储接口训练。
-    )u_core(
-        .DI({4'b0, tx_word}),  // 8 位，输入低四位为并行字，高四位固定为零。
-        .TI(4'b0000),          // 4 位，单向数据引脚无需动态三态控制。
-        .RCLK(word_clk),       // 1 位，低速字时钟装入 tx_word。
-        .SERCLK(fast_clk),     // 1 位，普通 4:1 模式用高速串化时钟。
-        .OCLK(fast_clk),       // 1 位，本例连接同源高速钟；存储模式的专用相位应另配。
-        .RST(reset),           // 1 位，高有效本地复位。
-        .DO(serial_out),       // 1 位，串行数据送输出缓冲。
-        .TQ()                  // 1 位，本例不消费串行三态控制，输出留空。
-    );
+	//--------------模块实例化区域--------------//
+	// SERCLK 与 RCLK 的频率比为 2:1。
+	GTP_OSERDES #(
+		.OSERDES_MODE("OSER4")                  // 参数，普通 4:1 DDR 发送，无存储接口训练。
+	)u_core(
+		.DI({4'b0, i_tx_word}),                 // 8 位，输入低四位为并行字，高四位固定为零。
+		.TI(4'b0000),                           // 4 位，单向数据引脚无需动态三态控制。
+		.RCLK(i_word_clk),                      // 1 位，低速字时钟装入 tx_word。
+		.SERCLK(i_fast_clk),                    // 1 位，普通 4:1 模式用高速串化时钟。
+		.OCLK(i_fast_clk),                      // 1 位，本例连接同源高速钟；存储模式的专用相位应另配。
+		.RST(i_reset),                          // 1 位，高有效本地复位。
+		.DO(o_serial_out),                      // 1 位，串行数据送输出缓冲。
+		.TQ()                                   // 1 位，本例不消费串行三态控制，输出留空。
+	);
 endmodule
 ```
 

@@ -225,7 +225,12 @@ class FullWorkflow(unittest.TestCase):
             md = (root/"capture/capture_spec.md").read_text(encoding="utf-8")
             self.assertEqual(md.count("**读图与效果**"), 3)
             self.assertIn("冲突沿后 q=0", md)
-            self.assertIn('<div align="center">', md)
+            self.assertNotIn('<div', md)
+            self.assertNotIn('</div>', md)
+            for diagram in json.loads(example.read_bytes())["timing_diagrams"]:
+                label = diagram["id"]
+                self.assertIn(f"![{label}](waveforms/{label}.svg)", md.splitlines())
+                self.assertTrue((root / "capture" / "waveforms" / f"{label}.svg").is_file())
             self.assertIn("|:---:|", md)
             self.assertNotIn("| 采样点 |", md)
             self.assertNotIn('```wavedrom', md)

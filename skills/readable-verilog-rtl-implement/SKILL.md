@@ -1,11 +1,13 @@
 ---
-name: readable-verilog-generate
-description: Write a Verilog-2001 design module from a specification. Use synthesizable RTL for FPGA or ASIC targets and a behavioral DUT for a simulation-only target.
+name: readable-verilog-rtl-implement
+description: Implement a complete Verilog-2001 module from a confirmed specification, including its ports, datapath, control and cycle timing. Use synthesizable RTL for FPGA or ASIC targets and a behavioral DUT for a simulation-only target.
+metadata:
+  version: "3.6.0"
 ---
 
-# 生成 Verilog-2001 RTL
+# RTL 模块实现
 
-新模块默认由[总调度器](../readable-verilog-generator/SKILL.md)统筹。已收到 generate 分派或用户明确只要局部 RTL 时，从用户已明确确认的规格及接口开始。新功能缺少本版确认时，先交 spec 向用户展示并等待回复；收到“只要代码”时缩减交付物，仍要确认本次行为。
+新模块默认由[总调度器](../readable-verilog-generator/SKILL.md)统筹。已收到 rtl-implement 分派或用户明确只要局部 RTL 时，从用户已明确确认的规格及接口开始。新功能缺少本版确认时，先交 spec 向用户展示并等待回复；收到“只要代码”时缩减交付物，仍要确认本次行为。
 
 ## 定接口与名称
 
@@ -24,7 +26,7 @@ description: Write a Verilog-2001 design module from a specification. Use synthe
    | 内部信号 | 按职责选 `reg_`、`cnt_`、`flag_`、`enc_`、`dec_`、`state_`；已有输出代理用 `_o`。去掉标记仍能说明用途，如 `cnt_committed_transactions`。 |
 3. 按平台落地。FPGA 专用资源交[FPGA](../readable-verilog-fpga/SKILL.md)核对器件库；ASIC 用工艺宏或可推断逻辑；纯仿真按约定时标建模。绑定厂商 formal 时由[总线](../readable-verilog-bus/SKILL.md)用 `bus-ports --top <顶层> --instance <顶层.实例>` 核对实例参数覆写后的位宽。
 
-遇到生成循环或条件展开时读取[generate 块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
+遇到生成循环或条件展开时读取[`generate` 展开块](../readable-verilog-generate-block/SKILL.md)；声明或修改子程序时按种类读取[function](../readable-verilog-function/SKILL.md)或[task](../readable-verilog-task/SKILL.md)。
 
 ## 落实周期行为
 

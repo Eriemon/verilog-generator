@@ -10,23 +10,56 @@
 
 将两条物理采样线分别交给包装层。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module iddrx1f_example(
-    input wire serial_in,
-    input wire sample_clk,
-    input wire reset,
-    output wire rise_sample,
-    output wire fall_sample
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: IDDRX1F
+// Module Name: iddrx1f_example
+// Description: Uses IDDRX1F for double-data-rate I/O.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: IDDRX1F.md
+// Dependencies: IDDRX1F
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: IDDRX1F
+// 模块名称: iddrx1f_example
+// 模块说明: 在输入时钟的上升沿和下降沿各捕获一位，把两个位槽交给内部并行逻辑。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: IDDRX1F.md
+// 依赖文件: IDDRX1F
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module iddrx1f_example
+(
+	//---------------双沿数据接口---------------//
+	input wire i_serial_in,                     // D：1 位输入，来自 sysIO 输入缓冲
+
+	//----------------时钟与复位----------------//
+	input wire i_sample_clk,                    // SCLK：提供两种采样边沿的时钟
+	input wire i_reset,                         // RST：复位 DDR 输入单元
+
+	//---------------双沿数据接口---------------//
+	output wire o_rise_sample,                  // Q0：对应上升沿采样的并行输出
+	output wire o_fall_sample                   // Q1：对应下降沿采样的并行输出
 );
 
-    // 将两条物理采样线分别交给包装层。
-    IDDRX1F u_core(
-        .D(serial_in),      // 1 位，1 位输入，来自 sysIO 输入缓冲。
-        .SCLK(sample_clk),  // 1 位，提供两种采样边沿的时钟。
-        .RST(reset),        // 1 位，复位 DDR 输入单元。
-        .Q0(rise_sample),   // 1 位，对应上升沿采样的并行输出。
-        .Q1(fall_sample)    // 1 位，对应下降沿采样的并行输出。
-    );
+	//--------------模块实例化区域--------------//
+	// 将两条物理采样线分别交给包装层。
+	IDDRX1F u_core(
+		.D(i_serial_in),                        // 1 位，1 位输入，来自 sysIO 输入缓冲。
+		.SCLK(i_sample_clk),                    // 1 位，提供两种采样边沿的时钟。
+		.RST(i_reset),                          // 1 位，复位 DDR 输入单元。
+		.Q0(o_rise_sample),                     // 1 位，对应上升沿采样的并行输出。
+		.Q1(o_fall_sample)                      // 1 位，对应下降沿采样的并行输出。
+	);
 endmodule
 ```
 

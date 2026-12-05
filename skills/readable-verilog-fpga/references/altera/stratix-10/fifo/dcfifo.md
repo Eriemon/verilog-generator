@@ -23,36 +23,75 @@
 
 下例为等宽实例的主要绑定。若选 show-ahead=ON，非空时 q 已是队首，消费者采样队首的同一沿给 rdreq 以弹出；OFF 模式须按 IP 输出级数延后 data_valid。两种模式的 testbench 不能通用一个固定拍号。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`din` 对应 `i_write_data`、`q` 对应 `o_read_data`。
+
 ```verilog
-module dcfifo_example(
-    input wire reset,
-    input wire wclk,
-    input wire rclk,
-    input wire push,
-    input wire pop,
-    input wire [7:0] din,
-    output wire full,
-    output wire empty,
-    output wire [7:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: dcfifo
+// Module Name: dcfifo_example
+// Description: Uses dcfifo for FIFO transfers.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: dcfifo.md
+// Dependencies: dcfifo
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: dcfifo
+// 模块名称: dcfifo_example
+// 模块说明: 在互相独立的写时钟和读时钟之间缓存有序数据流。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: dcfifo.md
+// 依赖文件: dcfifo
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module dcfifo_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_reset,                         // aclr：高有效清 FIFO 控制状态，释放时按核配置同步
+
+	//------------------写端口------------------//
+	input wire i_wclk,                          // wrclk：写域上升沿接收数据
+
+	//------------------读端口------------------//
+	input wire i_rclk,                          // rdclk：独立读域时钟
+
+	//------------------写端口------------------//
+	input wire i_push,                          // 请求追加一个字
+
+	//------------------读端口------------------//
+	input wire i_pop,                           // 请求取出队首字
+
+	//-----------------队列事务-----------------//
+	input wire [7:0] i_write_data,              // data：待写的 8 位数据
+	output wire o_full,                         // wrfull：写域满标志，高时停止接收
+	output wire o_empty,                        // rdempty：读域空标志，高时禁止弹出
+	output wire [7:0] o_read_data               // q：8 位读数据，按配置的读延迟取样
 );
 
-    // 复位释放由所选 IP 同步选项和两域控制共同保证。
-    dcfifo #(
-        .lpm_numwords(16),      // 参数，FIFO 深度为 16 个字。
-        .lpm_width(8),          // 参数，写读同宽，每字 8 位。
-        .lpm_widthu(4),         // 参数，计数接口宽 4 位；满状态另查 wrfull。
-        .lpm_showahead("OFF")   // 参数，OFF 选普通读，先请求再取得数据。
-    )u_queue(
-        .aclr(reset),           // 1 位，高有效清 FIFO 控制状态，释放时按核配置同步。
-        .wrclk(wclk),           // 1 位，写域上升沿接收数据。
-        .wrreq(push && !full),  // 1 位，仅在写请求且队列未满时写入。
-        .data(din),             // 8 位，待写的 8 位数据。
-        .wrfull(full),          // 1 位，写域满标志，高时停止接收。
-        .rdclk(rclk),           // 1 位，独立读域时钟。
-        .rdreq(pop && !empty),  // 1 位，仅在读请求且非空时消费一个字。
-        .rdempty(empty),        // 1 位，读域空标志，高时禁止弹出。
-        .q(q)                   // 8 位，8 位读数据，按配置的读延迟取样。
-    );
+	//--------------模块实例化区域--------------//
+	// 复位释放由所选 IP 同步选项和两域控制共同保证。
+	dcfifo #(
+		.lpm_numwords(16),                      // 参数，FIFO 深度为 16 个字。
+		.lpm_width(8),                          // 参数，写读同宽，每字 8 位。
+		.lpm_widthu(4),                         // 参数，计数接口宽 4 位；满状态另查 wrfull。
+		.lpm_showahead("OFF")                   // 参数，OFF 选普通读，先请求再取得数据。
+	)u_queue(
+		.aclr(i_reset),                         // 1 位，高有效清 FIFO 控制状态，释放时按核配置同步。
+		.wrclk(i_wclk),                         // 1 位，写域上升沿接收数据。
+		.wrreq(i_push && !o_full),              // 1 位，仅在写请求且队列未满时写入。
+		.data(i_write_data),                    // 8 位，待写的 8 位数据。
+		.wrfull(o_full),                        // 1 位，写域满标志，高时停止接收。
+		.rdclk(i_rclk),                         // 1 位，独立读域时钟。
+		.rdreq(i_pop && !o_empty),              // 1 位，仅在读请求且非空时消费一个字。
+		.rdempty(o_empty),                      // 1 位，读域空标志，高时禁止弹出。
+		.q(o_read_data)                         // 8 位，8 位读数据，按配置的读延迟取样。
+	);
 endmodule
 ```
 

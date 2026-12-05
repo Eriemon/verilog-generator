@@ -22,23 +22,52 @@ iCE40 的 SB_IO 在一个单元内配置输入、输出及其寄存方式。本�
 
 在开漏应用中 D_OUT_0 固定为零；拉低请求直接作为 OUTPUT_ENABLE。若使用输入/输出寄存或双沿模式，时钟和 CLOCK_ENABLE 要与新的 PIN_TYPE 对应。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module sb_io_example(
-    input wire drive_low,
-    inout wire pad,
-    output wire sample_in
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: SB_IO
+// Module Name: sb_io_example
+// Description: Uses SB_IO for pin buffering.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: SB_IO.md
+// Dependencies: SB_IO
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: SB_IO
+// 模块名称: sb_io_example
+// 模块说明: 用 iCE40 I/O 单元控制焊盘驱动与回读。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: SB_IO.md
+// 依赖文件: SB_IO
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module sb_io_example
+(
+	//---------------管脚缓冲接口---------------//
+	input wire i_drive_low,                     // OUTPUT_ENABLE：高时驱动低电平，低时释放
+	inout wire io_pad,                          // PACKAGE_PIN：顶层双向物理管脚
+	output wire o_sample_in                     // D_IN_0：回读管脚实际电平，送给采样逻辑
 );
 
-    // iCE40 开漏管脚，板外上拉。
-    SB_IO #(
-        .PIN_TYPE(6'b101001),       // 参数，组合使能、简单输入和输出模式。
-        .PULLUP(1'b0)               // 参数，关闭内部上拉，本例使用板外上拉。
-    )u_pin(
-        .PACKAGE_PIN(pad),          // 1 位，顶层双向物理管脚。
-        .OUTPUT_ENABLE(drive_low),  // 1 位，高时驱动低电平，低时释放。
-        .D_OUT_0(1'b0),             // 1 位，固定为 0，实现开漏驱动。
-        .D_IN_0(sample_in)          // 1 位，回读管脚实际电平，送给采样逻辑。
-    );
+	//--------------模块实例化区域--------------//
+	// iCE40 开漏管脚，板外上拉。
+	SB_IO #(
+		.PIN_TYPE(6'b101001),                   // 参数，组合使能、简单输入和输出模式。
+		.PULLUP(1'b0)                           // 参数，关闭内部上拉，本例使用板外上拉。
+	)u_pin(
+		.PACKAGE_PIN(io_pad),                   // 1 位，顶层双向物理管脚。
+		.OUTPUT_ENABLE(i_drive_low),            // 1 位，高时驱动低电平，低时释放。
+		.D_OUT_0(1'b0),                         // 1 位，固定为 0，实现开漏驱动。
+		.D_IN_0(o_sample_in)                    // 1 位，回读管脚实际电平，送给采样逻辑。
+	);
 endmodule
 ```
 

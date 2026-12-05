@@ -23,3 +23,7 @@ generate-block、function、task 是三个仅含 Markdown 的专项，列入 REQ
 源码布局和安装时核对 review 随包提供 checks/procedural_paths.py，默认过程路径筛查与 review 共用已安装的 pyslang。
 
 安装布局核对检查 `checks/comments.py` 随 review 分发，以便默认命令和编码交接均能执行注释验收。
+
+Linux 调用 Bash 入口的 --check-dependencies，返回系统已存在的 Pandoc 与 Writer 或缺失项。Windows 仍探测 PowerShell 和选定的 Office 后端。
+
+REQUIRED 将完整模块实现登记为 rtl-implement，核对其 workflows 脚本；generate-block 作为 Verilog 展开块规范单独检查。

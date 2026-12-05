@@ -1,6 +1,6 @@
 [project]
 name = "readable-verilog-generator"
-version = "3.5.3"
+version = "3.6.0"
 description = "A governed Codex skill for readable Verilog-2001 RTL workflows."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,7 +35,7 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
 "verilog_generator.formatting" = "skills/readable-verilog-format/scripts/formatting"
 "verilog_generator.checks" = "skills/readable-verilog-review/scripts/checks"
 "verilog_generator.verification" = "skills/readable-verilog-verify/scripts/verification"
-"verilog_generator.workflows" = "skills/readable-verilog-generate/scripts/workflows"
+"verilog_generator.workflows" = "skills/readable-verilog-rtl-implement/scripts/workflows"
 "verilog_generator.specs" = "skills/readable-verilog-spec/scripts/specs"
 "verilog_generator.models" = "skills/readable-verilog-model/scripts/models"
 "verilog_generator.debugging" = "skills/readable-verilog-debug/scripts/debugging"

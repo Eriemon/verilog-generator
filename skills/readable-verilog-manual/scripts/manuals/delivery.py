@@ -209,11 +209,16 @@ def publish(root, spec_files, inventory):
             contents.append("- " + row["source"])
         manual.write_text("# 工程源码实现与复现手册\n\n## 源文件清单\n\n"+"\n".join(contents)+"\n\n"+"\n\n".join(chapters), encoding="utf-8")
         inputs = {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()}
-        script = Path(__file__).with_name("export_documents.ps1")
-        backend = os.environ.get("READABLE_VERILOG_DOC_BACKEND", "Word").lower()
+        linux = sys.platform.startswith("linux")
+        script = Path(__file__).with_name("export_documents.sh" if linux else "export_documents.ps1")
+        default_backend = "libreoffice" if linux else "word"
+        backend = os.environ.get("READABLE_VERILOG_DOC_BACKEND", default_backend).lower()
         if backend == "auto":
-            backend = "word"
-        digest = hashlib.sha256(json.dumps([inputs, fingerprint(script), backend],sort_keys=True).encode()).hexdigest()
+            backend = default_backend
+        renderer_inputs = [inputs, fingerprint(script), backend]
+        if linux:
+            renderer_inputs.append(fingerprint(script.with_name("writer_layout.py")))
+        digest = hashlib.sha256(json.dumps(renderer_inputs,sort_keys=True).encode()).hexdigest()
         dest = release/digest
         expected = set(inputs)
         for name in inputs:
@@ -227,13 +232,13 @@ def publish(root, spec_files, inventory):
                     or any(fingerprint(dest/p)!=h for p,h in manifest["files"].items())):
                 raise ValueError(f"已有发布文件与回执不一致: {dest}")
         else:
-            renderer = shutil.which("pwsh")
+            renderer = shutil.which("bash" if linux else "pwsh")
             if not renderer:
-                raise ValueError("文档导出需要 PowerShell 7，以及 Microsoft Word 或 LibreOffice Writer")
-            command = [renderer, "-NoProfile", "-NonInteractive", "-File", str(script)]
+                raise ValueError("Linux 文档导出需要 Bash" if linux else "文档导出需要 PowerShell 7，以及 Microsoft Word 或 LibreOffice Writer")
+            command = ([renderer, str(script), str(stage)] if linux else
+                       [renderer, "-NoProfile", "-NonInteractive", "-File", str(script), "-Directory", str(stage), "-Backend", backend])
             try:
-                conversion = subprocess.run([*command, "-Directory", str(stage), "-Backend", backend],
-                                            capture_output=True, timeout=600)
+                conversion = subprocess.run(command, capture_output=True, timeout=600)
             except subprocess.TimeoutExpired as error:
                 raise ValueError(f"{backend} 导出超时（600 秒）；请检查当前会话及后端进程") from error
             if conversion.returncode:

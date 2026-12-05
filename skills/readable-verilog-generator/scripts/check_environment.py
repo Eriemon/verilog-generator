@@ -21,7 +21,7 @@ REQUIRED = {
             "references/host-goal.md", "requirements.txt"),
     "readable-verilog-spec": ("scripts/specs/specification.py", "scripts/specs/parameter_names.py", "scripts/specs/templates/module-spec.json"),
     "readable-verilog-model": ("scripts/models/golden.py",),
-    "readable-verilog-generate": ("scripts/workflows/full.py", "scripts/workflows/specification.py"),
+    "readable-verilog-rtl-implement": ("scripts/workflows/full.py", "scripts/workflows/specification.py"),
     "readable-verilog-edit": ("scripts/edits/comments.py",),
     "readable-verilog-branch-simplify": (),
     "readable-verilog-pipeline": (),
@@ -50,18 +50,22 @@ REQUIRED = {
                              "references/profiles/sampling/adc-coding.svg",
                              *(f"references/profiles/{family}.md" for family in BUS_FAMILIES)),
     "readable-verilog-manual": ("scripts/manuals/delivery.py", "scripts/manuals/export_documents.ps1",
+                               "scripts/manuals/export_documents.sh", "scripts/manuals/writer_layout.py",
                                "references/source-manual.md"),
 }
 
 
 def check_document_export(skill):
     """验证文档转换依赖，不启动桌面 Office 或改动用户文件。"""
-    pwsh = shutil.which("pwsh")
-    if not pwsh:
-        return {"status": "unavailable", "detail": "PowerShell 7 (pwsh) was not found. Install it and add it to PATH."}
-    script = skill / "scripts/manuals/export_documents.ps1"
+    linux = sys.platform.startswith("linux")
+    shell = shutil.which("bash" if linux else "pwsh")
+    if not shell:
+        return {"status": "unavailable", "detail": "Bash was not found." if linux else "PowerShell 7 (pwsh) was not found."}
+    scripts = skill / "scripts/manuals"
+    command = ([shell, str(scripts / "export_documents.sh"), "--check-dependencies"] if linux else
+               [shell, "-NoProfile", "-NonInteractive", "-File", str(scripts / "export_documents.ps1"), "-CheckDependencies"])
     try:
-        probe = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", str(script), "-CheckDependencies"],
+        probe = subprocess.run(command,
                                capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     except (OSError, subprocess.TimeoutExpired) as error:
         return {"status": "unavailable", "detail": str(error)}
@@ -172,7 +176,8 @@ def main():
         "python": "Run the suite's scripts/setup_environment.py for the reported environment.",
         "icarus": "Check the suite interpreter and its private Icarus installation (iverilog, vvp and ivl backend).",
         "wavedrom": "Restore the WaveDrom CLI and make wavedrom available on PATH.",
-        "document_export": "Check PowerShell 7 and the selected Word or LibreOffice backend.",
+        "document_export": ("Check Bash, Python 3, Pandoc and LibreOffice Writer." if sys.platform.startswith("linux")
+                            else "Check PowerShell 7 and the selected Word or LibreOffice backend."),
     }
     for key, item in results.items():
         if not item["passed"]:

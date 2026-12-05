@@ -26,32 +26,34 @@ RGB 模式像素宽 `3*C_BPC*C_PPC`；下例默认 RGB888×1 为 24 位，RGB888
 
 ```verilog
 module hdmi_tmds_tx_top #(
-    parameter integer C_BPC = 8,
-    parameter integer C_PPC = 1
-) (
-    //---------------像素输入接口---------------//
-    // 像素源 → HDMI TX，均在像素域采样
-    input  wire                       i_hdmi_clk,
-    input  wire                       i_hdmi_vsync,
-    input  wire                       i_hdmi_hsync,
-    input  wire                       i_hdmi_vde,
-    input  wire [3*C_BPC*C_PPC-1:0]   i_hdmi_data,
+	//----------------可覆盖参数----------------//
+	parameter integer C_BPC = 8,                // 每个颜色分量的位宽
+	parameter integer C_PPC = 1                 // 每时钟并行传输的像素数
+)
+(
+	//---------------像素输入接口---------------//
+	// 像素源 → HDMI TX，均在像素域采样
+	input wire i_hdmi_clk,                      // 像素域采样时钟
+	input wire i_hdmi_vsync,                    // 垂直同步
+	input wire i_hdmi_hsync,                    // 水平同步
+	input wire i_hdmi_vde,                      // 有效像素区指示
+	input wire [3*C_BPC*C_PPC-1:0] i_hdmi_data, // 并行像素载荷
 
-    //---------------板级控制接口---------------//
-    // 板级控制；此例另有一颗由 FPGA 复位的外部器件
-    output wire                       o_hdmi_rstn,
-    input  wire                       i_hdmi_hpd,
+	//---------------板级控制接口---------------//
+	// 板级控制；此例另有一颗由 FPGA 复位的外部器件
+	output wire o_hdmi_rstn,                    // 外部器件低有效复位
+	input wire i_hdmi_hpd,                      // 接收端热插拔检测
 
-    //---------------HDMI DDC总线---------------//
-    inout  wire                       io_hdmi_ddc_scl,
-    inout  wire                       io_hdmi_ddc_sda,
+	//---------------HDMI DDC总线---------------//
+	inout wire io_hdmi_ddc_scl,                 // DDC 配置总线时钟
+	inout wire io_hdmi_ddc_sda,                 // DDC 双向数据
 
-    //---------------TMDS差分输出---------------//
-    // PHY → HDMI 连接器
-    output wire                       o_hdmi_clk_p,
-    output wire                       o_hdmi_clk_n,
-    output wire [2:0]                 o_hdmi_tx_p,
-    output wire [2:0]                 o_hdmi_tx_n
+	//---------------TMDS差分输出---------------//
+	// PHY → HDMI 连接器
+	output wire o_hdmi_clk_p,                   // TMDS 转发时钟正端
+	output wire o_hdmi_clk_n,                   // TMDS 转发时钟负端
+	output wire [2:0] o_hdmi_tx_p,              // TMDS 串行数据正端
+	output wire [2:0] o_hdmi_tx_n               // TMDS 串行数据负端
 );
 ```
 

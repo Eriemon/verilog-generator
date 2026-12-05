@@ -29,26 +29,58 @@ RGB 每像素三分量，本例 `C_BITS_PER_COMPONENT=8`（支持 8/10/12），`
 下面的一级流水示例给出完整模块接口。没有反压或输出时钟端口。若算法延迟为 L 级，则控制信息与数据一起通过相同的 L 级。含行缓存、裁剪、缩放或变帧率时须另定坐标映射和输出时序。跨时钟域时明确定义异步缓冲、满空策略和读端时序生成。
 
 ```verilog
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: video
+// Module Name: video_pixel_register
+// Description: Demonstrates video interface timing.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: video.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: video
+// 模块名称: video_pixel_register
+// 模块说明: 将像素载荷和同步标志对齐寄存，在消隐期间清零输出载荷。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: video.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
 module video_pixel_register #(
-    parameter integer C_BITS_PER_COMPONENT = 8,
-    parameter integer C_PIXELS_PER_CLK = 1
-) (
-    input  wire i_video_clk,
-    input  wire i_video_hsync,
-    input  wire i_video_vsync,
-    input  wire i_video_vde,
-    input  wire [3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK-1:0] i_video_data,
-    output reg  o_video_hsync,
-    output reg  o_video_vsync,
-    output reg  o_video_vde,
-    output reg  [3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK-1:0] o_video_data
+	//----------------可覆盖参数----------------//
+	parameter integer C_BITS_PER_COMPONENT = 8, // 每个像素分量的位宽
+	parameter integer C_PIXELS_PER_CLK = 1      // 每个时钟周期传输的并行像素数
+)
+(
+	//----------------时钟与复位----------------//
+	input wire i_video_clk,                     // 像素域采样时钟
+
+	//---------------视频数据接口---------------//
+	input wire i_video_hsync,                   // 水平同步
+	input wire i_video_vsync,                   // 垂直同步
+	input wire i_video_vde,                     // 有效像素区指示
+	input wire [3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK-1:0] i_video_data, // 并行像素载荷
+	output reg o_video_hsync,                   // 水平同步
+	output reg o_video_vsync,                   // 垂直同步
+	output reg o_video_vde,                     // 有效像素区指示
+	output reg [3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK-1:0] o_video_data // 并行像素载荷
 );
-    always @(posedge i_video_clk) begin
-        o_video_hsync <= i_video_hsync;
-        o_video_vsync <= i_video_vsync;
-        o_video_vde   <= i_video_vde;
-        o_video_data  <= i_video_vde ? i_video_data : {3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK{1'b0}};
-    end
+
+	//-------------主要任务处理区域-------------//
+	// 在像素时钟沿登记同步标志，消隐时将输出载荷清零。
+	always@(posedge i_video_clk)begin
+		o_video_hsync <= i_video_hsync;
+		o_video_vsync <= i_video_vsync;
+		o_video_vde   <= i_video_vde;
+		o_video_data  <= i_video_vde ? i_video_data : {3*C_BITS_PER_COMPONENT*C_PIXELS_PER_CLK{1'b0}};
+	end
 endmodule
 ```
 

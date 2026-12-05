@@ -23,50 +23,82 @@ PolarFire/PolarFire SoC 的 LSRAM 宏叫 RAM1K20；SmartFusion2/IGLOO2 使用 RA
 
 A 口按 1024 × 20 读写，关闭 ECC、旁路输出寄存器。每个写使能控制一个 10 位 lane。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`q` 对应 `o_read_data`。
+
 ```verilog
-module ram1k20_example(
-    input wire clk,
-    input wire en,
-    input wire [1:0] we,
-    input wire [9:0] addr,
-    input wire [19:0] din,
-    output wire [19:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: RAM1K20
+// Module Name: ram1k20_example
+// Description: Uses RAM1K20 for block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: RAM1K20.md
+// Dependencies: RAM1K20
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: RAM1K20
+// 模块名称: ram1k20_example
+// 模块说明: 将局部缓存映射到片内大容量 SRAM。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: RAM1K20.md
+// 依赖文件: RAM1K20
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module ram1k20_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // A_CLK：访问时钟
+
+	//----------------存储器访问----------------//
+	input wire i_enable,                        // A_REN：读使能
+	input wire [1:0] i_write_enable,            // A_WEN：分别使能低半字与高半字
+	input wire [9:0] i_addr,                    // 本次事务的访问地址
+	input wire [19:0] i_write_data,             // A_DIN：写入两个等宽 lane
+	output wire [19:0] o_read_data              // A_DOUT：读出两个 lane
 );
 
-    RAM1K20 u_mem(
-        .A_CLK(clk),                     // 1 位，访问时钟。
-        .A_ADDR({addr, 4'b0}),           // 14 位，十位字地址放在高位，低四位对齐。
-        .A_WIDTH(3'b100),                // 3 位，静态配置为 1024 字。
-        .A_BLK_EN({3{en}}),              // 3 位，三位全高选中该端口。
-        .A_DIN(din),                     // 20 位，写入两个等宽 lane。
-        .A_DOUT(q),                      // 20 位，读出两个 lane。
-        .A_WEN(we),                      // 2 位，分别使能低半字与高半字。
-        .A_WMODE(2'b00),                 // 2 位，写操作禁用写穿透。
-        .A_DOUT_EN(1'b1),                // 1 位，常开输出使能。
-        .A_DOUT_ARST_N(1'b1),            // 1 位，异步输出复位置无效。
-        .A_DOUT_SRST_N(1'b1),            // 1 位，同步输出复位置无效。
-        .A_BYPASS(1'b1),                 // 1 位，旁路输出寄存级。
-        .A_REN(en),                      // 1 位，读使能。
-        .B_CLK(clk),                     // 1 位，访问时钟。
-        .B_ADDR(14'b0),                  // 14 位，十位字地址放在高位，低四位对齐。
-        .B_WIDTH(3'b100),                // 3 位，静态配置为 1024 字。
-        .B_BLK_EN(3'b000),               // 3 位，三位全高选中该端口。
-        .B_DIN(20'b0),                   // 20 位，写入两个等宽 lane。
-        .B_DOUT(),                       // 20 位，B 口未使用。
-        .B_WEN(2'b00),                   // 2 位，分别使能低半字与高半字。
-        .B_WMODE(2'b00),                 // 2 位，写操作禁用写穿透。
-        .B_DOUT_EN(1'b1),                // 1 位，常开输出使能。
-        .B_DOUT_ARST_N(1'b1),            // 1 位，异步输出复位置无效。
-        .B_DOUT_SRST_N(1'b1),            // 1 位，同步输出复位置无效。
-        .B_BYPASS(1'b1),                 // 1 位，旁路输出寄存级。
-        .B_REN(1'b0),                    // 1 位，读使能。
-        .ECC_EN(1'b0),                   // 1 位，关闭 ECC。
-        .ECC_BYPASS(1'b1),               // 1 位，旁路纠错流水级。
-        .BUSY_FB(1'b1),                  // 1 位，屏蔽调试端访问。
-        .ACCESS_BUSY(),                  // 1 位，调试访问状态未使用。
-        .DB_DETECT(),                    // 1 位，ECC 关闭，忽略双错标志。
-        .SB_CORRECT()                    // 1 位，ECC 关闭，忽略单错标志。
-    );
+	//--------------模块实例化区域--------------//
+	// RAM1K20：将局部缓存映射到片内大容量 SRAM。
+	RAM1K20 u_mem(
+		.A_CLK(i_clk),                          // 1 位，访问时钟。
+		.A_ADDR({i_addr, 4'b0}),                // 14 位，十位字地址放在高位，低四位对齐。
+		.A_WIDTH(3'b100),                       // 3 位，静态配置为 1024 字。
+		.A_BLK_EN({3{i_enable}}),               // 3 位，三位全高选中该端口。
+		.A_DIN(i_write_data),                   // 20 位，写入两个等宽 lane。
+		.A_DOUT(o_read_data),                   // 20 位，读出两个 lane。
+		.A_WEN(i_write_enable),                 // 2 位，分别使能低半字与高半字。
+		.A_WMODE(2'b00),                        // 2 位，写操作禁用写穿透。
+		.A_DOUT_EN(1'b1),                       // 1 位，常开输出使能。
+		.A_DOUT_ARST_N(1'b1),                   // 1 位，异步输出复位置无效。
+		.A_DOUT_SRST_N(1'b1),                   // 1 位，同步输出复位置无效。
+		.A_BYPASS(1'b1),                        // 1 位，旁路输出寄存级。
+		.A_REN(i_enable),                       // 1 位，读使能。
+		.B_CLK(i_clk),                          // 1 位，访问时钟。
+		.B_ADDR(14'b0),                         // 14 位，十位字地址放在高位，低四位对齐。
+		.B_WIDTH(3'b100),                       // 3 位，静态配置为 1024 字。
+		.B_BLK_EN(3'b000),                      // 3 位，三位全高选中该端口。
+		.B_DIN(20'b0),                          // 20 位，写入两个等宽 lane。
+		.B_DOUT(),                              // 20 位，B 口未使用。
+		.B_WEN(2'b00),                          // 2 位，分别使能低半字与高半字。
+		.B_WMODE(2'b00),                        // 2 位，写操作禁用写穿透。
+		.B_DOUT_EN(1'b1),                       // 1 位，常开输出使能。
+		.B_DOUT_ARST_N(1'b1),                   // 1 位，异步输出复位置无效。
+		.B_DOUT_SRST_N(1'b1),                   // 1 位，同步输出复位置无效。
+		.B_BYPASS(1'b1),                        // 1 位，旁路输出寄存级。
+		.B_REN(1'b0),                           // 1 位，读使能。
+		.ECC_EN(1'b0),                          // 1 位，关闭 ECC。
+		.ECC_BYPASS(1'b1),                      // 1 位，旁路纠错流水级。
+		.BUSY_FB(1'b1),                         // 1 位，屏蔽调试端访问。
+		.ACCESS_BUSY(),                         // 1 位，调试访问状态未使用。
+		.DB_DETECT(),                           // 1 位，ECC 关闭，忽略双错标志。
+		.SB_CORRECT()                           // 1 位，ECC 关闭，忽略单错标志。
+	);
 endmodule
 ```
 

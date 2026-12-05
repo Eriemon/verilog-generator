@@ -11,9 +11,10 @@
 | `skills/readable-verilog-{branch-simplify,compare-optimize}/SKILL.md` | 两个可独立调用的优化入口，分别化简控制分支与比较表达式，并核对等价范围和映射收益 |
 | `skills/readable-verilog-pipeline/SKILL.md` | 组合路径与多分支选择器的分级打拍、控制对齐、按事务验证及同约束时序对照 |
 | `skills/readable-verilog-classify/SKILL.md` | 按功能组织寄存器、wire、assign 和 always，检查各过程注释与分隔。 |
-| `skills/readable-verilog-{workspace,spec,model,generate,edit,format,review,verify,debug,manual,bus,fpga,fsm,always}/SKILL.md` | 可独立调用的专项入口，分别管理工作区、讨论规格、建立模型、生成、修改、排版、审查、验证、定位故障、出版手册、设计总线接口、选用 FPGA 器件资源、设计状态机和检查 always 块 |
+| `skills/readable-verilog-{workspace,spec,model,rtl-implement,edit,format,review,verify,debug,manual,bus,fpga,fsm,always}/SKILL.md` | 可独立调用的专项入口，分别管理工作区、讨论规格、建立模型、实现 RTL、修改、排版、审查、验证、定位故障、出版手册、设计总线接口、选用 FPGA 器件资源、设计状态机和检查 always 块 |
+| `skills/readable-verilog-generate-block/SKILL.md` | Verilog `generate` 展开块的条件、索引、命名层次与块内布局 |
 | `skills/readable-verilog-generator/scripts/` | 环境初始化、共享 RTL 解析器、统一 CLI 与平台配置 |
-| `skills/readable-verilog-{workspace,spec,model,generate,edit,format,review,verify,debug,manual,bus}/scripts/` | 各技能自己的规格/完整流程、注释校验、排版、审查及仿真实现，源码包与安装副本使用相同相对路径 |
+| `skills/readable-verilog-{workspace,spec,model,rtl-implement,edit,format,review,verify,debug,manual,bus}/scripts/` | 各技能自己的规格/完整流程、注释校验、排版、审查及仿真实现，源码包与安装副本使用相同相对路径 |
 | `requirements.txt`、`tools/setup_environment.py` | 在 .venv 中配置 pyslang 与 Icarus。真实编译和仿真调用该环境里的工具 |
 | `tools/install_suite.py` | 验证回执，按技能原目录映射清单中的成员；每个专项代码只分发一份 |
 | `tests/<feature>/test_<behavior>.py` | 根据新规格独立编写的回归 |

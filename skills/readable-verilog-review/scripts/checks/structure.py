@@ -158,7 +158,7 @@ def signal_comments(module, manager, sources, edits):
             yield issue
 
 
-def module_findings(module, specialized):
+def process_comments(module, *, testbench=False):
     constructs = {"LoopGenerate": "generate", "IfGenerate": "generate", "CaseGenerate": "generate",
                   "FunctionDeclaration": "function", "TaskDeclaration": "task"}
     for node in nodes(module, constructs):
@@ -170,20 +170,6 @@ def module_findings(module, specialized):
         if not annotated:
             kind = constructs[node.kind.name]
             yield "review", f"{kind}.missing_comment", f"请在 {kind} 声明或展开条件前说明本块职责", token.location
-    constants = set()
-    for declaration in nodes(module, {"ParameterDeclaration", "LocalParameterDeclaration"}):
-        header_parameter = (declaration.parent.kind.name == "ParameterPortList" and
-                            declaration.keyword.valueText != "localparam")
-        for item in declaration.declarators:
-            if not isinstance(item, syntax.SyntaxNode):
-                continue
-            name = item.name.valueText
-            constants.add(name)
-            if header_parameter and not re.fullmatch(r"C_[A-Z0-9][A-Z0-9_]*", name):
-                yield "review", "parameter.prefix", f"模块头参数 {name} 应采用 C_<大写功能名>", item.name.location
-            elif not header_parameter and name.startswith("C_"):
-                yield "review", "parameter.prefix", f"内部参数 {name} 应去掉 C_ 前缀，并同步核对引用", item.name.location
-    graph, work, locations = {}, {}, {}
     previous_assign = None
     for assign in nodes(module, {"ContinuousAssign"}):
         token = assign.getFirstToken()
@@ -198,6 +184,30 @@ def module_findings(module, specialized):
         if boundary and not has_process_comment(token, line_only=True):
             yield "review", "assign.missing_comment", "请在连续赋值组首条 assign 正上方用 // 说明共同职责", token.location
         previous_assign = assign
+    kinds = {"AlwaysBlock", "InitialBlock"} if testbench else {"AlwaysBlock"}
+    for process in nodes(module, kinds):
+        if not (has_process_comment(process.getFirstToken()) or
+                (process.attributes and has_process_comment(process.keyword))):
+            kind = process.keyword.valueText
+            yield "warning", f"{kind}.missing_comment", f"请在此 {kind} 正上方说明本块的用途及触发条件", process.keyword.location
+
+
+def module_findings(module, specialized):
+    constants = set()
+    for declaration in nodes(module, {"ParameterDeclaration", "LocalParameterDeclaration"}):
+        header_parameter = (declaration.parent.kind.name == "ParameterPortList" and
+                            declaration.keyword.valueText != "localparam")
+        for item in declaration.declarators:
+            if not isinstance(item, syntax.SyntaxNode):
+                continue
+            name = item.name.valueText
+            constants.add(name)
+            if header_parameter and not re.fullmatch(r"C_[A-Z0-9][A-Z0-9_]*", name):
+                yield "review", "parameter.prefix", f"模块头参数 {name} 应采用 C_<大写功能名>", item.name.location
+            elif not header_parameter and name.startswith("C_"):
+                yield "review", "parameter.prefix", f"内部参数 {name} 应去掉 C_ 前缀，并同步核对引用", item.name.location
+    graph, work, locations = {}, {}, {}
+    for assign in nodes(module, {"ContinuousAssign"}):
         for expr in assign.assignments:
             if not isinstance(expr, syntax.SyntaxNode) or expr.left.kind.name != "IdentifierName":
                 continue
@@ -230,10 +240,6 @@ def module_findings(module, specialized):
     processes = nodes(module, {"AlwaysBlock"})
     yield from fsm_findings(processes, constants, specialized)
     for process in processes:
-        if not (has_process_comment(process.getFirstToken()) or
-                (process.attributes and has_process_comment(process.keyword))):
-            yield ("warning", "always.missing_comment", "请在此 always 正上方单独说明本块的用途及关键更新条件",
-                   process.keyword.location)
         timing = process.statement
         if timing.kind.name != "TimingControlStatement":
             continue

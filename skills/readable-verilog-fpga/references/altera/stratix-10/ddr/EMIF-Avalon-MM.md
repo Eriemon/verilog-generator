@@ -23,21 +23,54 @@
 
 将请求寄存到一项保持槽，ready=0 时保持地址、burstcount、byteenable、writedata 和请求类型。根据实际允许的在途数配置返回缓冲。不要把写命令被接受解释为 DRAM 写操作已经物理完成。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。
+
 ```verilog
-module emif_avalon_mm_example(
-    input wire amm_write_0,
-    input wire amm_read_0,
-    input wire amm_ready_0,
-    input wire amm_readdatavalid_0,
-    output wire wr_accept,
-    output wire rd_accept,
-    output wire rd_return
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: EMIF-Avalon-MM
+// Module Name: emif_avalon_mm_example
+// Description: Demonstrates memory-controller transactions.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: EMIF-Avalon-MM.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: EMIF-Avalon-MM
+// 模块名称: emif_avalon_mm_example
+// 模块说明: 在 EMIF 的 Avalon-MM 用户口区分写请求被接受、读请求被接受和读数据返回三个时刻。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: EMIF-Avalon-MM.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module emif_avalon_mm_example
+(
+	//--------------存储控制器接口--------------//
+	input wire i_amm_write_0,                   // 应用侧发起写事务
+	input wire i_amm_read_0,                    // 应用侧发起读事务
+	input wire i_amm_ready_0,                   // 存储控制器可接受事务
+	input wire i_amm_readdatavalid_0,           // 当前返回读数据有效
+
+	//------------------写端口------------------//
+	output wire o_wr_accept,                    // 本拍接受写请求
+
+	//------------------读端口------------------//
+	output wire o_rd_accept,                    // 本拍接受读请求
+	output wire o_rd_return                     // 控制器返回读数据
 );
 
-    // 在 EMIF 用户时钟沿使用这三个事件更新单事务状态。
-    assign wr_accept = amm_write_0 && amm_ready_0;
-    assign rd_accept = amm_read_0  && amm_ready_0;
-    assign rd_return = amm_readdatavalid_0;
+	//---------------输出信号连线---------------//
+	// 在 EMIF 用户时钟沿使用这三个事件更新单事务状态。
+	assign o_wr_accept = i_amm_write_0 && i_amm_ready_0;
+	assign o_rd_accept = i_amm_read_0  && i_amm_ready_0;
+	assign o_rd_return = i_amm_readdatavalid_0;
 endmodule
 ```
 

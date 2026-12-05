@@ -11,3 +11,5 @@ review 对每个模块检验实际端口声明，并在硬件路径筛查完成�
 `review` 的 `structural_passed` 记录展开和结构结果，`comments_passed` 记录本批源文件的注释结果。展开失败时注释结果为 null。两项通过才返回 passed。独立命令默认验收显式传入的文件；dispatch 经 comment_files 指定自维护 RTL，其他源文件参与展开。
 
 开启 fix_alignment 时，在显式可写的自维护源内合并已识别的字节编辑，只调整已有标题和尾注。写回发生后从磁盘重建语法树，返回最终报告及 aligned_files 的文件名和 SHA-256。检查模式只报告差异。
+
+testbench_comments_only 复用同一解析器和注释规则，通过源清单、include 路径和自维护文件范围定位 TB；检查语法树上的声明与过程，略过硬件数据流分析。对齐修改后以同种模式重新读取源文件。

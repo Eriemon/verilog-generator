@@ -286,6 +286,8 @@ try {
             foreach ($picture in $pictures.GetEnumerator()) {
                 $range = $doc.Content.Duplicate
                 if (-not $range.Find.Execute($picture.Key)) { throw "Word 未定位图片位置：$($picture.Value)" }
+                $range.Text = ''
+                $range.Collapse(1) # wdCollapseStart: insert at the removed marker.
                 $null = $doc.InlineShapes.AddPicture($picture.Value, $false, $true, $range)
             }
             $doc.ActiveWindow.View.Type = 3 # wdPrintView

@@ -1,6 +1,8 @@
 ---
 name: readable-verilog-bus
 description: Define physical and logical interface contracts for RTL and check configured vendor IP ports against generated declarations. Use for protocol selection, signal roles and widths, transfer timing, and bridge boundaries.
+metadata:
+  version: "3.6.0"
 ---
 
 # 总线与外设接口
@@ -22,7 +24,7 @@ description: Define physical and logical interface contracts for RTL and check c
 ## 按场景协作
 
 - **跨协议或物理层。** 分别记录两侧的逻辑端点、物理连接、时钟、数据边界与流控。对无法停顿的源明确缓冲容量和溢出行为。按实际协议查下方索引。
-- **交接**：端点和握手明确后交[规格](../readable-verilog-spec/SKILL.md)画正常、停顿/竞争、异常恢复场景；[模型](../readable-verilog-model/SKILL.md)按接受拍记账，[生成](../readable-verilog-generate/SKILL.md)或[编辑](../readable-verilog-edit/SKILL.md)据此实现缓冲、CDC 与通道分组。[验证](../readable-verilog-verify/SKILL.md)独立驱动对端，首次协议违规交[故障定位](../readable-verilog-debug/SKILL.md)，最终接线与验收证据交[手册](../readable-verilog-manual/SKILL.md)。[接口桥接示例](references/bridge.md)
+- **交接**：端点和握手明确后交[规格](../readable-verilog-spec/SKILL.md)画正常、停顿/竞争、异常恢复场景；[模型](../readable-verilog-model/SKILL.md)按接受拍记账，[RTL 实现](../readable-verilog-rtl-implement/SKILL.md)或[编辑](../readable-verilog-edit/SKILL.md)据此实现缓冲、CDC 与通道分组。[验证](../readable-verilog-verify/SKILL.md)独立驱动对端，首次协议违规交[故障定位](../readable-verilog-debug/SKILL.md)，最终接线与验收证据交[手册](../readable-verilog-manual/SKILL.md)。[接口桥接示例](references/bridge.md)
 
 ## 接口族索引
 

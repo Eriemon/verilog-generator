@@ -23,26 +23,61 @@
 
 EQ6HL45 支持 1/2/4/8/9/16/18/32/36 位组织。本例只用 16 位；实现后需看 BRAM 使用报告。如果 EDA 推断为寄存器阵列，使用 UG208 对应版本的 RAM IP 生成同规格包装，用同一计分板比较推断版与 IP 版。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`en` 对应 `i_enable`、`we` 对应 `i_write_enable`、`q` 对应 `o_read_data`。
+
 ```verilog
-module bram_read_first_example(
-    input wire clk,
-    input wire en,
-    input wire [1:0] we,
-    input wire [8:0] addr,
-    input wire [15:0] data,
-    output reg [15:0] q
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: BRAM-read-first
+// Module Name: bram_read_first_example
+// Description: Demonstrates block RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: BRAM-read-first.md
+// Dependencies: None
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: BRAM-read-first
+// 模块名称: bram_read_first_example
+// 模块说明: 用可综合 RTL 描述按字节写入、按地址同步读出的缓存。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: BRAM-read-first.md
+// 依赖文件: 无
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module bram_read_first_example
+(
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // 逻辑工作时钟
+
+	//----------------存储器访问----------------//
+	input wire i_enable,                        // 允许本次存储访问
+	input wire [1:0] i_write_enable,            // 更新所选地址的写选通
+	input wire [8:0] i_addr,                    // 本次事务的访问地址
+	input wire [15:0] i_data,                   // 当前事务的数据字
+	output reg [15:0] o_read_data               // 存储器读出数据
 );
 
-    // 单时钟；非阻塞读先观察该字的旧值，再提交各字节写入。
-    reg [15:0] mem [0:511];
-    always @(posedge clk) begin
-        if (en && we[0]) mem[addr][7:0] <= data[7:0];
-        if (en && we[1]) mem[addr][15:8] <= data[15:8];
-    end
-    // 下游用 valid 或读使能区分第一次有效读取。
-    always @(posedge clk) begin
-        if (en) q <= mem[addr];
-    end
+	//----------------寄存器信号----------------//
+	// 单时钟；非阻塞读先观察该字的旧值，再提交各字节写入。
+	reg [15:0] mem_words [0:511];               // 按字地址索引的数据阵列
+
+	//-------------主要任务处理区域-------------//
+	// 使能沿按写选通逐字节更新所选地址。
+	always@(posedge i_clk)begin
+		if(i_enable && i_write_enable[0])mem_words[i_addr][7:0] <= i_data[7:0];
+		if(i_enable && i_write_enable[1])mem_words[i_addr][15:8] <= i_data[15:8];
+	end
+
+	// 下游用 valid 或读使能区分第一次有效读取。
+	always@(posedge i_clk)begin
+		if(i_enable)o_read_data <= mem_words[i_addr];
+	end
 endmodule
 ```
 

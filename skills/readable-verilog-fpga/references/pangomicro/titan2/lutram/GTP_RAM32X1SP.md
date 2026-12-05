@@ -11,23 +11,55 @@
 ## 完整例化
 
 ```verilog
-module gtp_ram32x1sp_example(
-    output wire o_data,
-    input wire i_data,
-    input wire [4:0] i_addr,
-    input wire i_clk,
-    input wire i_write
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: GTP_RAM32X1SP
+// Module Name: gtp_ram32x1sp_example
+// Description: Uses GTP_RAM32X1SP for distributed RAM access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: GTP_RAM32X1SP.md
+// Dependencies: GTP_RAM32X1SP
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: GTP_RAM32X1SP
+// 模块名称: gtp_ram32x1sp_example
+// 模块说明: 用 CLM 分布式 RAM 保存 32 个 1 位条目，适合可在运行时更新的标志表或小型状态表。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: GTP_RAM32X1SP.md
+// 依赖文件: GTP_RAM32X1SP
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module gtp_ram32x1sp_example
+(
+	//----------------存储器访问----------------//
+	output wire o_data,                         // DO：当前读地址的组合输出
+	input wire i_data,                          // DI：写沿前稳定的载荷
+	input wire [4:0] i_addr,                    // ADDR：读写共用字地址
+
+	//----------------时钟与复位----------------//
+	input wire i_clk,                           // WCLK：上升沿提交写操作
+
+	//----------------存储器访问----------------//
+	input wire i_write                          // WE：高时允许本次写
 );
 
-    GTP_RAM32X1SP #(
-        .INIT(32'b0)                      // 参数，初始化第 0 个数据位平面的全部字。
-    )u_core(
-        .DO(o_data),                      // 1 位，当前读地址的组合输出。
-        .DI(i_data),                      // 1 位，写沿前稳定的载荷。
-        .ADDR(i_addr),                    // 5 位，读写共用字地址。
-        .WCLK(i_clk),                     // 1 位，上升沿提交写操作。
-        .WE(i_write)                      // 1 位，高时允许本次写。
-    );
+	//--------------模块实例化区域--------------//
+	// GTP_RAM32X1SP：用 CLM 分布式 RAM 保存 32 个 1 位条目，适合可在运行时更新的标志表或小型状态表。
+	GTP_RAM32X1SP #(
+		.INIT(32'b0)                            // 参数，初始化第 0 个数据位平面的全部字。
+	)u_core(
+		.DO(o_data),                            // 1 位，当前读地址的组合输出。
+		.DI(i_data),                            // 1 位，写沿前稳定的载荷。
+		.ADDR(i_addr),                          // 5 位，读写共用字地址。
+		.WCLK(i_clk),                           // 1 位，上升沿提交写操作。
+		.WE(i_write)                            // 1 位，高时允许本次写。
+	);
 endmodule
 ```
 

@@ -12,6 +12,19 @@ from verilog_generator.verification.simulate import verify
 
 @unittest.skipUnless((Path(sys.prefix) / "tools/iverilog").is_dir(), "需要套件虚拟环境的 Icarus Verilog")
 class ToolResults(unittest.TestCase):
+    def test_documented_self_check_returns_nonzero_on_unknown_output(self):
+        entry = Path(__file__).resolve().parents[2] / "skills/readable-verilog-verify/SKILL.md"
+        example, = re.findall(r"^```verilog\n(.*?)^```", entry.read_text(encoding="utf8"), re.M | re.S)
+        with tempfile.TemporaryDirectory() as work:
+            tb = Path(work, "witness.v")
+            for matches in (True, False):
+                drive = "always @(posedge clk) if(en) q<=d;" if matches else ""
+                tb.write_text("module witness; reg clk=0,en; reg [7:0] d,q; always #5 clk=~clk;\n"
+                              + drive + "\n" + example + "endmodule\n", encoding="utf8")
+                result = verify([tb], "witness", [], True, 20, "PASS", "FAIL")
+                self.assertEqual(result["self_check"], {"pass_seen": matches, "fail_seen": not matches})
+                self.assertEqual(result["stages"][-1]["returncode"], 0 if matches else 1)
+
     def test_classification_and_block_skill_examples_run_together(self):
         skills = Path(__file__).resolve().parents[2] / "skills"
         def examples(name):

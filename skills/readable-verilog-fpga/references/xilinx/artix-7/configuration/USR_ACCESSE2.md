@@ -11,17 +11,49 @@
 ## 完整示例
 
 ```verilog
-module usr_accesse2_example(
-    output wire [31:0] o_word,
-    output wire o_cfg_clk,
-    output wire o_valid
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: USR_ACCESSE2
+// Module Name: usr_accesse2_example
+// Description: Uses USR_ACCESSE2 for device configuration access.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: USR_ACCESSE2.md
+// Dependencies: USR_ACCESSE2
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: USR_ACCESSE2
+// 模块名称: usr_accesse2_example
+// 模块说明: 在用户逻辑中读取随比特流写入的 32 位构建标识。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: USR_ACCESSE2.md
+// 依赖文件: USR_ACCESSE2
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module usr_accesse2_example
+(
+	//-----------------配置访问-----------------//
+	output wire [31:0] o_word,                  // DATA：来自当前比特流 USR_ACCESS 字段的值
+
+	//----------------时钟与复位----------------//
+	output wire o_cfg_clk,                      // CFGCLK：配置逻辑时钟
+
+	//-----------------配置访问-----------------//
+	output wire o_valid                         // DATAVALID：USR_ACCESS 寄存器更新指示
 );
 
-    USR_ACCESSE2 u_core(
-        .CFGCLK(o_cfg_clk),                 // 1 位，配置逻辑时钟。
-        .DATA(o_word),                      // 32 位，来自当前比特流 USR_ACCESS 字段的值。
-        .DATAVALID(o_valid)                 // 1 位，USR_ACCESS 寄存器更新指示。
-    );
+	//--------------模块实例化区域--------------//
+	// USR_ACCESSE2：在用户逻辑中读取随比特流写入的 32 位构建标识。
+	USR_ACCESSE2 u_core(
+		.CFGCLK(o_cfg_clk),                     // 1 位，配置逻辑时钟。
+		.DATA(o_word),                          // 32 位，来自当前比特流 USR_ACCESS 字段的值。
+		.DATAVALID(o_valid)                     // 1 位，USR_ACCESS 寄存器更新指示。
+	);
 endmodule
 ```
 

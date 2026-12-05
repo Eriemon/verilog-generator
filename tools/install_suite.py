@@ -1,9 +1,11 @@
 """打包并在一个平台目录内安装套件中的技能。"""
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -56,9 +58,9 @@ def payload_files(source, groups):
         payload.update(files_below(source / directory))
     public = ("README.md", "README-EN.md", "LICENSE", "VERSION", "CITATION.cff", "CONTRIBUTING.md",
               "SECURITY.md", "pyproject.toml", "install.sh", "install.ps1", "install.bat",
-              "installer.manifest.env", "tools/install_suite.py", "tools/setup_environment.py",
+              "installer.manifest.env", "tools/install_suite.py", "tools/setup_environment.py", "tools/skill_versions.py",
               "requirements.txt", "assets/readme-workflow.png",
-              "docs/tools/install_suite.md", "docs/tools/setup_environment.md",
+              "docs/tools/install_suite.md", "docs/tools/setup_environment.md", "docs/tools/skill_versions.md",
               "docs/plugins/deepseek-harness/index.md")
     payload.update(source / name for name in public)
     return payload
@@ -118,6 +120,106 @@ def package(source, destination, wheelhouse=None):
     return {"package": str(destination), "version": version, "files": len(hashes)}
 
 
+def rtl_upgrade_source(destination, target, source, replace):
+    """Identify the one supported former directory before staging an upgrade."""
+    old = destination.with_name("readable-verilog-generate")
+    if not os.path.lexists(old):
+        return destination
+    if (not old.is_dir() or old.is_symlink() or getattr(old.stat(), "st_file_attributes", 0) & 0x400
+            or old.resolve().parent != destination.parent.resolve()
+            or source.resolve().is_relative_to(old.resolve()) or old.resolve().is_relative_to(source.resolve())):
+        raise ValueError(f"Unsafe legacy skill directory: {old}")
+    entry = old / "SKILL.md"
+    if not entry.is_file() or entry.resolve().parent != old.resolve():
+        raise ValueError(f"Cannot identify legacy skill: check {entry}")
+    header = re.match(r"\A---[ \t]*\n(.*?)^---[ \t]*(?:\n|\Z)", entry.read_text(encoding="utf-8-sig"), re.S | re.M)
+    names = re.findall(r"^name:[ \t]*([^\n]*)$", header[1], re.M) if header else []
+    name = re.split(r"[ \t]+#", names[0], maxsplit=1)[0].strip() if len(names) == 1 else ""
+    if len(name) >= 2 and name[0] in {"'", '"'} and name[-1] == name[0]:
+        name = name[1:-1]
+    if old.resolve() == target.resolve():
+        # A custom installation may legitimately use this directory for the dispatcher.
+        if name == TOTAL:
+            return destination
+        raise ValueError(f"Dispatcher and legacy skill would share the same directory: {old}")
+    if os.path.lexists(destination):
+        raise ValueError(f"Both legacy and current skill directories exist: {old} and {destination}")
+    if not replace:
+        raise ValueError(f"Legacy skill exists at {old}; use the upgrade option to migrate it.")
+    record = old / INSTALL_RECORD
+    if os.path.lexists(record):
+        if not record.is_file() or record.resolve().parent != old.resolve():
+            raise ValueError(f"Invalid legacy installation record: {record}")
+        try:
+            files = json.loads(record.read_text(encoding="utf-8"))["files"]
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Invalid legacy installation record: {record}") from error
+        if (name not in {old.name, destination.name} or not isinstance(files, dict)
+                or not {"SKILL.md", "scripts/workflows/full.py"} <= files.keys()):
+            raise ValueError(f"Installation record does not identify the RTL implementation skill: {record}")
+    else:
+        workflow = old / "scripts/workflows/full.py"
+        if name != old.name or not workflow.is_file() or workflow.resolve().parent != old.resolve() / "scripts/workflows":
+            raise ValueError(f"Cannot identify legacy skill: check the name in {entry} and the workflow at {workflow}")
+    return old
+
+
+def update_locked_skill(dest, staged, backup, obsolete, undo):
+    """Replace only managed files in a stationary skill; journal every live change."""
+    if dest.resolve() != dest.parent.resolve() / dest.name or getattr(dest.stat(), "st_file_attributes", 0) & 0x400:
+        raise ValueError(f"Refusing in-place update through a link: {dest}")
+    managed = json.loads((staged / INSTALL_RECORD).read_bytes())["files"]
+    # Publish the receipt last, after all its payload files have been reconciled.
+    managed[INSTALL_RECORD] = digest(staged / INSTALL_RECORD)
+    retired_parents = {parent for rel in obsolete for parent in Path(rel).parents}
+    for rel in [*obsolete, *managed]:
+        path = dest / rel
+        if Path(rel).anchor or ".." in Path(rel).parts or path.resolve() != dest.resolve() / rel:
+            raise ValueError(f"Invalid managed path in in-place update: {path}")
+        saved = backup / rel
+        try:
+            if rel not in managed:
+                if path.is_file():
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    path.replace(saved)
+                    undo.callback(saved.replace, path)
+                continue
+            if path.is_file() and digest(path) == managed[rel]:
+                continue
+            if path.is_dir():
+                # A managed subtree can become a single file. Remove only its
+                # formerly managed ancestry; rmdir refuses any new user content.
+                for parent in sorted((p for p in retired_parents if p.is_relative_to(rel)),
+                                     key=lambda p: len(p.parts), reverse=True):
+                    directory = dest / parent
+                    directory.rmdir()
+                    undo.callback(directory.mkdir)
+                if path.exists():
+                    raise FileExistsError(f"Directory occupies new managed file path: {path}")
+            missing = []
+            parent = path.parent
+            while not parent.exists():
+                missing.append(parent)
+                parent = parent.parent
+            for directory in reversed(missing):
+                directory.mkdir()
+                undo.callback(directory.rmdir)
+            existed = path.is_file()
+            if existed:
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                # The backup must remain removable even if the live file has a
+                # Windows handle that denies delete sharing (including other hard links).
+                shutil.copy2(path, saved)
+            (staged / rel).replace(path)
+            if existed:
+                undo.callback(saved.replace, path)
+            else:
+                undo.callback(path.unlink)
+        except PermissionError as error:
+            raise PermissionError(f"Cannot update installed file {path}: {error}. "
+                                  "Close the application using this path or check its write permissions, then retry.") from error
+
+
 def install(source, target, dry_run, replace):
     receipt = json.loads((source / RECEIPT).read_text(encoding="utf-8"))
     expected = receipt["files"]
@@ -138,6 +240,8 @@ def install(source, target, dry_run, replace):
             groups[TOTAL][Path("wheelhouse", wheel.name)] = wheel
     root = target.parent
     destinations = {name: target if name == TOTAL else root / name for name in groups}
+    installed_from = destinations.copy()
+    rtl = "readable-verilog-rtl-implement"
     lock = root / ".readable-verilog-install.lock"
     resolved = {dest.resolve() for dest in destinations.values()}
     if len(resolved) != len(groups) or root.resolve() in resolved or lock.resolve() in resolved:
@@ -151,15 +255,25 @@ def install(source, target, dry_run, replace):
     report = {"version": receipt["version"], "skills": list(groups), "root": str(root),
               "target": str(target), "dry_run": dry_run}
     if dry_run:
+        previous = rtl_upgrade_source(destinations[rtl], target, source, replace)
+        if previous != destinations[rtl]:
+            report["migration"] = {"from": str(previous), "to": str(destinations[rtl])}
         return report
     root.mkdir(parents=True, exist_ok=True)
     lock.mkdir()
     work = Path(tempfile.mkdtemp(prefix=".readable-verilog-stage-", dir=root))
     saved, published, environments = [], [], []
+    obsolete = {}
+    file_undo = ExitStack()
     recovered = False
     try:
+        previous = rtl_upgrade_source(destinations[rtl], target, source, replace)
+        if previous != destinations[rtl]:
+            installed_from[rtl] = previous
+            report["migration"] = {"from": str(previous), "to": str(destinations[rtl])}
         for name, entries in groups.items():
-            dest, staged = destinations[name], work / name
+            dest, staged = installed_from[name], work / name
+            obsolete[name] = []
             if dest.exists():
                 list(files_below(dest, preserve_environment=True))
                 shutil.copytree(dest, staged, ignore=lambda parent, names:
@@ -167,12 +281,14 @@ def install(source, target, dry_run, replace):
                 old_record = staged / INSTALL_RECORD
                 if old_record.exists():
                     previous = json.loads(old_record.read_text(encoding="utf-8"))
+                    incoming = {p.as_posix() for p in entries}
                     for rel in previous["files"]:
                         item = staged / rel
-                        if Path(rel).is_absolute() or ".." in Path(rel).parts:
+                        if Path(rel).anchor or ".." in Path(rel).parts:
                             raise ValueError("Previous installation record contains a path outside the target.")
-                        if rel not in {p.as_posix() for p in entries} and item.is_file():
+                        if rel not in incoming and rel != INSTALL_RECORD and item.is_file():
                             item.unlink()
+                            obsolete[name].append(rel)
                             directory = item.parent
                             while directory != staged and not any(directory.iterdir()):
                                 directory.rmdir()
@@ -190,8 +306,18 @@ def install(source, target, dry_run, replace):
             (staged / INSTALL_RECORD).write_text(json.dumps({"version": report["version"], "files": installed}), encoding="utf-8")
         for name in groups:
             dest = destinations[name]
-            if dest.exists():
-                dest.rename(work / (name + ".previous"))
+            prior = installed_from[name]
+            if prior.exists():
+                try:
+                    prior.rename(work / (name + ".previous"))
+                except PermissionError as error:
+                    if (os.name != "nt" or getattr(error, "winerror", None) not in (5, 32, 33)
+                            or not replace or prior != dest):
+                        raise
+                    update_locked_skill(dest, work / name, work / (name + ".files"),
+                                        obsolete[name], file_undo)
+                    report.setdefault("updated_in_place", []).append(name)
+                    continue
                 saved.append(name)
                 old_env = work / (name + ".previous") / ".venv"
                 if old_env.exists():
@@ -199,14 +325,18 @@ def install(source, target, dry_run, replace):
                     environments.append(name)
             (work / name).rename(dest)
             published.append(name)
+        file_undo.pop_all()
         recovered = True
     except BaseException:
-        for name in reversed(published):
-            destinations[name].rename(work / name)
-        for name in reversed(environments):
-            (work / name / ".venv").rename(work / (name + ".previous") / ".venv")
-        for name in reversed(saved):
-            (work / (name + ".previous")).rename(destinations[name])
+        try:
+            file_undo.close()
+        finally:
+            for name in reversed(published):
+                destinations[name].rename(work / name)
+            for name in reversed(environments):
+                (work / name / ".venv").rename(work / (name + ".previous") / ".venv")
+            for name in reversed(saved):
+                (work / (name + ".previous")).rename(installed_from[name])
         recovered = True
         raise
     finally:
@@ -234,6 +364,9 @@ def main():
     try:
         source = (args.source or args.bundle_root).resolve()
         if args.write_source_receipt:
+            if (source / ".git").exists():
+                sync_versions = runpy.run_path(str(Path(__file__).with_name("skill_versions.py")))["sync_versions"]
+                sync_versions(source, write=True)
             path = source / RECEIPT
             path.write_text(json.dumps(source_receipt(source, members(source)), indent=2) + "\n", encoding="utf-8")
             report = {"source_receipt": str(path)}
@@ -328,7 +461,7 @@ def main():
             print(f"> INFO: [Install] Shared environment check passed: {environment}")
             return 0
         return int(status == "incomplete")
-    except (OSError, ValueError, KeyError, IndexError) as error:
+    except (OSError, ValueError, KeyError, IndexError, subprocess.CalledProcessError) as error:
         print(json.dumps({"error": str(error)}) if args.json else f"> ERR: [Install] {error}", file=sys.stderr)
         return 2
 

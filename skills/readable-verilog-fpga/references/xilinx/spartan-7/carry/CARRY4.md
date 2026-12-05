@@ -10,24 +10,53 @@
 
 CO 的最高位可送下一段 CI，O 为低位和。
 
+对照图表时，示例包装层用 `i_`、`o_`、`io_` 标明端口方向。其中`a` 对应 `i_operand_a`、`b` 对应 `i_operand_b`。
+
 ```verilog
-module carry4_example(
-    input wire cin,
-    input wire [3:0] a,
-    input wire [3:0] b,
-    output wire [3:0] sum_bits,
-    output wire [3:0] carry_bits
+// Company: Not specified
+// Engineer: Not recorded
+// Create Date: Not recorded
+// Design Name: CARRY4
+// Module Name: carry4_example
+// Description: Uses CARRY4 for carry propagation.
+// Simulations: See the stimulus and expected behavior in this guide.
+// Referrences: CARRY4.md
+// Dependencies: CARRY4
+// Version: v3.6.0
+// Revision Date: 2026-12-05
+// History: v3.6.0: Document the interface and logic of the example.
+// 版权归属: 未指定
+// 开发人员: 未登记
+// 创建日期: 未登记
+// 设计名称: CARRY4
+// 模块名称: carry4_example
+// 模块说明: 用专用进位链实现多位加法、减法或比较中的逐位进位传播。
+// 仿真工程: 见本页示例行为与验收说明。
+// 参考资料: CARRY4.md
+// 依赖文件: CARRY4
+// 当前版本: v3.6.0
+// 修订日期: 2026-12-05
+// 修订历史: v3.6.0：标注示例接口与逻辑职责。
+module carry4_example
+(
+	//-----------------进位运算-----------------//
+	input wire i_cin,                           // CI：来自前一级的进位；最低段可接常量 0
+	input wire [3:0] i_operand_a,               // DI：传播无效时的进位源
+	input wire [3:0] i_operand_b,               // 第二个运算操作数
+	output wire [3:0] o_sum_bits,               // O：逐位和，宽度与操作数相同
+	output wire [3:0] o_carry_bits              // CO：每一位的进位，最高位为该段溢出
 );
 
-    // CO 的最高位可送下一段 CI，O 为低位和。
-    CARRY4 u_core(
-        .CI(cin),         // 1 位，来自前一级的进位；最低段可接常量 0。
-        .CYINIT(1'b0),    // 1 位，初始进位由 CI 提供，另一路初始输入固定为零。
-        .S(a ^ b),        // 4 位，逐位传播选择。
-        .DI(a),           // 4 位，传播无效时的进位源。
-        .O(sum_bits),     // 4 位，逐位和，宽度与操作数相同。
-        .CO(carry_bits)   // 4 位，每一位的进位，最高位为该段溢出。
-    );
+	//--------------模块实例化区域--------------//
+	// CO 的最高位可送下一段 CI，O 为低位和。
+	CARRY4 u_core(
+		.CI(i_cin),                             // 1 位，来自前一级的进位；最低段可接常量 0。
+		.CYINIT(1'b0),                          // 1 位，初始进位由 CI 提供，另一路初始输入固定为零。
+		.S(i_operand_a ^ i_operand_b),          // 4 位，逐位传播选择。
+		.DI(i_operand_a),                       // 4 位，传播无效时的进位源。
+		.O(o_sum_bits),                         // 4 位，逐位和，宽度与操作数相同。
+		.CO(o_carry_bits)                       // 4 位，每一位的进位，最高位为该段溢出。
+	);
 endmodule
 ```
 
