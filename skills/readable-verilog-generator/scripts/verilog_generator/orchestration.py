@@ -78,7 +78,7 @@ WORKSPACE_ENTRY = "../readable-verilog-workspace/SKILL.md"
 def workspace_handoff(action, lead_entry):
     """Bind the workspace skill before known writes, or when a read-only action turns into a file operation."""
     if action["kind"] in {"prepare_spec", "edit_spec", "revise", "render_waveform", "organize_workspace",
-                          "write_model", "repair_model", "write_rtl", "repair_interface", "document_always", "write_testbench", "repair_trace",
+                          "write_model", "repair_model", "write_rtl", "repair_interface", "repair_comb_path", "document_always", "document_blocks", "write_testbench", "repair_trace",
                           "write_manuals", "export_manuals"}:
         entries = action.setdefault("required_entries", [lead_entry])
         if WORKSPACE_ENTRY not in entries:
@@ -189,14 +189,27 @@ def _stage_action(result, task):
                                  '四态值写成 JSON 字符串 "x" 或 "z"。填入 TB 文件与顶层，执行 resume_argv_template 完成对拍。')
     if status == "repair_trace":
         action["instruction"] = f"修复 testbench 的轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
+    if status == "write_rtl":
+        action["instruction"] += " 每个模块随代码填写英中头，按接口与内部职责划区；写全端口尾注、声明和 assign 组说明及各过程用途。交回源码前逐项对照实际行为。"
     if status == "document_always":
         action["instruction"] = "按 missing_comments 的源码位置，为每个 always 添加贴近本块的用途与更新条件说明，并按职责分组后续跑。"
+    if status == "document_blocks":
+        action["instruction"] = "按 missing_comments 的文件、行号和规则修正模块头、区域归属、端口尾注或代码职责说明。对照实际 RTL 填写后续跑。"
+    if status == "repair_comb_path":
+        action["paths"] = result["paths"]
+        action["instruction"] = "按 paths 的源位置核对组合依赖和寄存边界；优先在既定接口与周期内重构。需改变延迟、吞吐或握手时先退回 spec 确认，再修改并对拍。"
     for row in result["active_skills"]:
         if (row["skill"] == "readable-verilog-compact" or
                 (row["skill"] == "readable-verilog-classify" and result["next_skill"] in {"readable-verilog-generate", "readable-verilog-edit"})):
             action.setdefault("required_entries", [result["active_skills"][0]["entry"]]).append(row["entry"])
+        if row["skill"] == "readable-verilog-pipeline" and status in {"write_rtl", "repair_comb_path"}:
+            action.setdefault("required_entries", [result["active_skills"][0]["entry"]]).append(row["entry"])
+            if status == "write_rtl":
+                action["instruction"] += " 动笔前按寄存边界列出关键路径：循环是独立复制还是逐项依赖，动态索引、函数内算术和选择器如何串接。按约定延迟和吞吐决定并行、分拍或资源复用，再写 RTL。"
     if status == "inspect_format" and result.get("region_findings"):
-        action["instruction"] = "按 files 预览排版差异，再看 region_findings 的文件、行号和区域；核对依赖后只调整涉及的标题或声明组，再续跑。"
+        action["instruction"] = "按 files 预览排版差异，再按 region_findings 核对相关声明组的位置和归属。"
+    if result.get("always_advice"):
+        action["instruction"] += " 按 always_advice 中的目标和采样关系决定是否拆块；需要时直接修改自维护 RTL，再用原激励对拍。"
     if result.get("path"):
         action["path"] = result["path"]
     if root:
@@ -233,13 +246,13 @@ def attach_plan(result, task, observation):
         ("workspace", "工作区目录与源文件归属明确"),
         ("spec", "用户已确认与本次交付相关的行为、接口、验收示例及设计约定"),
         ("model", "独立模型通过场景并产生同版 golden"),
-        ("generate", "交付目标涉及的 RTL 已编写或由 edit 修复"),
+        ("generate", "RTL 已实现或修复，模块头、区域与职责说明已随代码核对"),
         ("format", "排版差异已处理或已说明保留原因"),
-        ("review", "最终源码通过静态审查及接口核对"),
+        ("review", "寄存器输入的跨连线组合路径与接口已核对，已有注释对齐完成，模块头、区域和代码说明齐备"),
         ("verify", "实际 TB 逐拍对齐 golden，生成验证记录"),
     ]
     if not task["design_only"]:
-        stages.append(("manual", "已出版正式规格书（spec）和基于最终源码的代码设计手册（manual），两册均有 MD、DOC、PDF，交付回执为 reports/delivery.json"))
+        stages.append(("manual", "两册时序说明已核对，正式 DOC/PDF 已导出，交付回执为 reports/delivery.json"))
     terminal = "design_verified" if task["design_only"] else "complete"
     finished = result["passed"] and result["status"] == terminal
     # A debug or edit handoff changes the owner without advancing the design phase.
@@ -255,4 +268,41 @@ def attach_plan(result, task, observation):
                       "current_order": next((i for i, (stage, _) in enumerate(stages, 1) if stage == current), None),
                       "current_stage": current, "current_skill": result["next_skill"], "terminal_status": terminal}
     result["host_goal"] = host_handoff(task["objective"], observation, finished)
+    attach_progress(result)
     return result
+
+
+def attach_progress(result):
+    """Render the same route for CLI and the DSH native todo projection."""
+    plan = result["plan"]
+    route = result["task_type"]
+    titles = {"workspace": "整理工作区与源清单", "spec": "核对与确认规格", "model": "建立模型并冻结 golden",
+              "generate": "实现或修复 RTL", "format": "排版与分组", "review": "静态审查",
+              "verify": "编译与验证", "manual": "出版规格书与实现手册", "edit": "修改 RTL", "debug": "定位故障"}
+    names = [s["skill"].removeprefix("readable-verilog-") for s in plan["stages"]]
+    finished = result["passed"] and result["status"] in {"complete", "design_verified"}
+    waiting = result["status"] in {"resolve_goal_conflict", "await_user_resume"}
+    current = plan.get("current_order")
+    if route != "design":
+        # The host executes next_action.steps. Only source selection is completed by dispatch.
+        titles.update(workspace="定位已有 RTL 源清单", spec="核对源码现状与故障期望", review="记录原版行为与优化基线")
+        names.insert(0, "workspace")
+        current = 0 if result["status"] == "select_existing_sources" else 1
+    first = 1 if route == "design" else 0
+    todos = []
+    for order, name in enumerate(names, first):
+        status = "pending"
+        if finished or (not waiting and current is not None and order < current):
+            status = "completed"
+        elif not waiting and order == current:
+            status = "in_progress"
+        todos.append({"content": f"RTL {order}. {titles[name]} ({name})", "status": status})
+    result["stage_progress"] = {"route": route, "current_order": None if waiting else current,
+                                "current_stage": None if waiting or finished or current is None else names[current-first]}
+    if result["task"].get("dsh_session") and not waiting:
+        action = result["next_action"]
+        action["stage_update"] = {"tool": "todo_write", "arguments": {"todos": todos}}
+        panel = "首次、阶段变化或新一轮面板清空时，同轮执行 stage_update；保留其他待办和宿主已完成的步骤。"
+        action["instruction"] = panel + action.get("instruction", "")
+    else:
+        result["stage_progress"]["todos"] = todos

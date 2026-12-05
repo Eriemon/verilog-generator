@@ -1,5 +1,7 @@
 # 总技能调度实现
 
+`dispatch` 从结构审查结果选取当前设计维护的 RTL 文件中的 `parameter.prefix`，以 `repair_interface` 返回首个违规名字、文件、行号和完整 `parameter_findings`。编辑阶段同步修改声明与相应引用后，用同一源清单续跑；第三方库中的参数命名不会触发此步骤。
+
 assign_skills 在已有 FPGA 目标信息的协作阶段解析型号；fpga_reference 指向厂商下的系列 README 或给出候选。资源正文存放在该系列的分类文件夹。纯仿真、ASIC 及正式送审动作沿用各自路径。
 
 `await_confirmation` 表示本版规格已通过校验并生成正文。此时 assign_skills 只分派正文展示，dispatch 跳过本阶段用不到的协议目录查询。起草及返修继续使用适用的总线、模型和过程块协作技能。
@@ -75,3 +77,15 @@ task.json 的 inputs 记录最近一次显式调用的有序源码、TB、顶层
 assign_skills 统一生成当前主责与协作行，包括相对 entry 路径，协作项带 when、task 和 handoff_to。无可读接口的初稿跳过模型协作；到展示规格前再核对场景。规格、模型、生成、编辑、排版、验证、故障定位和手册阶段带有 FSM 与 always 条件协作行。仅在当前设计涉及相应结构时执行，交回当前主责。已选协议和 FPGA 平台按阶段添加专项分工。自动静态 review 在 format 写回后运行。
 
 `approve_revision` 通过 默认选否的本机用户窗口（Windows 原生或 Tk）绑定当前摘要，缺少真实交互即停止。`acceptance_examples` 保存原始 model_cases、输入默认值及模块自己的示例；修改后在该 revision 的审阅目录提供 model-cases.diff。批准后才替换 approved-model-cases.json，拒绝保留旧快照。`require_model_approval` 为独立模型和工作流 CLI 检查已确认摘要及批准来源。旧 CLI 仅保存摘要的记录重新送审。等待用户期间再次校验规格和 Markdown，防止批准过期版本。
+
+BLOCK_SKILLS 为生成块、函数和任务提供按构造选择的协作项。assign_skills 和已有设计的修改流程共用这组条件。审查仅对本工程维护的 RTL 汇总缺失说明的位置：只有 always 缺说明时仍返回 document_always；涉及 assign 组或其他构造时返回 document_blocks，并携带逐行规则。
+
+assign_skills 在新写硬件 RTL 与 repair_comb_path 时提供 pipeline 同轮协作。静态审查只有过程路径阻断项时交回 edit，保留 paths 的文件、行号与依赖证据。其他结构错误仍优先诊断。缓存硬件验证结果须有 procedural_paths_checked，旧回执重新审查。
+
+展开成功后，即使保留版式仍按实际源文件检查端口尾注。缺注释和对齐错误归入 document_blocks。复用回执须带新端口检查标记及硬件连续驱动检查标记。
+
+design、debug、optimize 的 last-run.json 同时记录 stage_progress；已有 RTL 的交接也绑定本次 dsh_session，便于进度只进入所属会话。
+
+结构诊断先分流。自维护 RTL 的头注、区域或职责说明不合格时，按 missing_comments 返回文件、规则和行号。已有验证回执须证明 review.comments_passed 为 true 才复用。
+
+编码交回源码时执行 review。已有标题和尾注自动对齐，缺内容直接交 edit。调度器将写回的哈希用于后续对拍与缓存核验。always_advice 保留多目标写入的行号及名称，在简要回执中也可见。

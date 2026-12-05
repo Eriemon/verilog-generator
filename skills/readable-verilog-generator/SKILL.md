@@ -9,7 +9,7 @@ description: Route RTL requests before starting work. Use for new designs, debug
 
 新设计首次 dispatch 即可带上本批具体规格问题。若返回 `select_spec_questions`，直接提交选题；需求已给全时运行 `argv_if_scope_known`。待答阶段只展示问题。答复后的 `resume_after_work` 负责校验、绘图和送审。
 
-先核对 `task_type` 与用户目标。每次调度读取完整的 `--brief` JSON，按 `status` 和 `next_action` 执行当前动作。新设计的 `current_stage` 与 `stage_done_when` 标明阶段和完成条件。复用返回的路径和命令；需要解释具体错误时，再从 `report_path` 取对应字段。正常设计读取工程输入和本阶段的技能入口。只有可复现的工具错误与公开用法矛盾、任务确实需要诊断套件时，才查看对应实现文件。
+先核对 `task_type` 与用户目标。每次调度读取完整的 `--brief` JSON，按 `status` 和 `next_action` 执行当前动作。新设计的 `current_stage` 与 `stage_done_when` 标明阶段和完成条件。复用返回的路径和命令；需要解释具体错误时，再从 `report_path` 取对应字段。DSH 首次进入、阶段变化或新一轮面板清空时，按 `next_action.stage_update.arguments.todos` 同轮调用原生 `todo_write`，保留其他待办；已有 RTL 路线按实际完成的步骤更新进度。正常设计读取工程输入和本阶段的技能入口。只有可复现的工具错误与公开用法矛盾、任务确实需要诊断套件时，才查看对应实现文件。
 
 正式规格确认时，把 `next_action.spec_files` 的 Markdown 原文件逐个发到当前对话。支持附件时可直接附上，否则使用 `question` 中的文件链接。多模块逐一列出。等用户能打开当前讨论稿，再发起确认；DSH 的确认卡同时展示该版完整 Markdown。最终出版的 `spec/spec.md` 属于后续交付阶段。
 
@@ -43,11 +43,11 @@ debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_act
 | 1. 工作区与源清单 | [readable-verilog-workspace](../readable-verilog-workspace/SKILL.md) | 建目录并确定 RTL、IP、TB 的实际清单。后续任何阶段在工作目录创建或移动文件前，同轮装载 workspace 核对路径；新建仿真、综合和实现工程放在 `prj/`。 |
 | 2. 确认规格 | [readable-verilog-spec](../readable-verilog-spec/SKILL.md) | 确定协议时由 [bus](../readable-verilog-bus/SKILL.md) 给端点、位宽和握手；涉及 FPGA 原语时由 [fpga](../readable-verilog-fpga/SKILL.md) 给器件约束。已有逐拍示例时 model 只读检查可判定性，spec 汇总后请用户确认。 |
 | 3. 冻结 golden | [readable-verilog-model](../readable-verilog-model/SKILL.md) | 用确认版 spec 运行独立模型。遇到两种合理结果时，把输入、拍号和冲突输出退给 spec；重新确认后再冻结 golden。 |
-| 4. 实现或修复 RTL | [readable-verilog-generate](../readable-verilog-generate/SKILL.md) / [readable-verilog-edit](../readable-verilog-edit/SKILL.md) | generate 和 edit 动笔前同轮装载[代码压缩](../readable-verilog-compact/SKILL.md)。接口与 golden 已定后，generate 按[状态机](../readable-verilog-fsm/SKILL.md)和[always 块](../readable-verilog-always/SKILL.md)落实转移、寄存和输出时序，同时 verify 按 spec 准备独立 TB。修复时 edit 改 RTL，verify 保留原失败激励；两者不同时改同一文件。 |
-| 5. 排版 | [readable-verilog-format](../readable-verilog-format/SKILL.md) | format 出 diff；区域归属有疑义时 review 可同时只读分析。确认写回后交第 6 步。 |
-| 6. 静态审查 | [readable-verilog-review](../readable-verilog-review/SKILL.md) | 对最终源清单审查驱动、位宽与层次连接，按两个专项核对状态恢复和每块的写入目标，并核对确认版接口；通过后交 verify。 |
-| 7. 编译与对拍 | [readable-verilog-verify](../readable-verilog-verify/SKILL.md) | 撰写 Verilog TB 时同轮装载代码压缩技能。model 提供同版 golden 与采样约定，verify 独立驱动对端并比较真实轨迹，交付验证报告。 |
-| 8. 出版两册 | [readable-verilog-manual](../readable-verilog-manual/SKILL.md) | 验证通过后，spec 提供确认版条款和波形，verify 提供报告，workspace 对齐最终源清单；manual 出版两册并交回执。 |
+| 4. 实现或修复 RTL | [readable-verilog-generate](../readable-verilog-generate/SKILL.md) / [readable-verilog-edit](../readable-verilog-edit/SKILL.md) | generate 和 edit 动笔前同轮装载[代码压缩](../readable-verilog-compact/SKILL.md)。涉及展开、函数或任务时，同批装载对应的 [generate 块](../readable-verilog-generate-block/SKILL.md)、[function](../readable-verilog-function/SKILL.md) 或 [task](../readable-verilog-task/SKILL.md)。接口与 golden 已定后，generate 按[状态机](../readable-verilog-fsm/SKILL.md)和[always 块](../readable-verilog-always/SKILL.md)落实转移、寄存和输出时序，同时 verify 按 spec 准备独立 TB。随代码写实英中模块头、区域标题、端口尾注和各组、各块的职责说明。修复时 edit 改 RTL，verify 保留原失败激励；两者不同时改同一文件。 |
+| 5. 排版 | [readable-verilog-format](../readable-verilog-format/SKILL.md) | format 出 diff。遇到 [generate 块](../readable-verilog-generate-block/SKILL.md) 保持 `begin:标签` 同行，[function](../readable-verilog-function/SKILL.md) 和 [task](../readable-verilog-task/SKILL.md) 保持声明头完整。区域归属有疑义时 review 可同时只读分析。确认写回后交第 6 步。 |
+| 6. 静态审查 | [readable-verilog-review](../readable-verilog-review/SKILL.md) | 对最终源清单审查驱动、位宽与层次连接，按两个专项核对状态恢复和每块的写入目标，并核对确认版接口；按实际构造用 [generate 块](../readable-verilog-generate-block/SKILL.md) 核对副本驱动、[function](../readable-verilog-function/SKILL.md) 核对返回覆盖、[task](../readable-verilog-task/SKILL.md) 核对写回时刻。硬件长路径从寄存器输入跨 `wire/assign` 追踪；自动对齐已有区域标题与信号尾注，含 `--keep-layout`。缺头、区域或用途说明退回 edit。时序块写多个寄存器时，按 [always](../readable-verilog-always/SKILL.md) 建议决定是否拆分。通过后交 verify。 |
+| 7. 编译与对拍 | [readable-verilog-verify](../readable-verilog-verify/SKILL.md) | 撰写 Verilog TB 时同轮装载代码压缩技能。涉及 [generate 块](../readable-verilog-generate-block/SKILL.md)、[function](../readable-verilog-function/SKILL.md) 或 [task](../readable-verilog-task/SKILL.md) 时，同轮核对展开实例、返回值或等待与写回时刻。model 提供同版 golden 与采样约定，verify 独立驱动对端并比较真实轨迹，交付验证报告。 |
+| 8. 出版两册 | [readable-verilog-manual](../readable-verilog-manual/SKILL.md) | 验证通过后，spec 提供确认版条款和波形，verify 提供报告，workspace 对齐最终源清单；manual 出版两册并交回执。关键时序对照最终 RTL 与实测轨迹，默认用 Word 导出内嵌波形、保留表格边框的 DOC 和 PDF。Word 不可用时报告原因。 |
 | 退回分支（任一阶段失败） | [readable-verilog-debug](../readable-verilog-debug/SKILL.md) | 首次分歧或工具错误出现时，verify 提供失败拍/日志，review 反查驱动与父实例；debug 判定责任，转 edit、verify、model 或 spec 后复验。 |
 
 **同阶段装载。** 先读 `next_action`。有 `required_entries` 时，动笔前必须将其中所有入口装载到本轮上下文；相对路径从总技能目录解析。本轮只读工作转为创建或移动文件时，先装载 `required_if_creating_or_moving_files` 指定的入口，再执行文件操作。按当前规格、源码或诊断判断 `active_skills[].when`，同轮读取主责和本步确实用到的协作入口。已读且未变的正文直接复用。按 `task` 写当前产物；后续阶段到达时再加载。
@@ -62,18 +62,18 @@ debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_act
 
 **DSH 的两次答复各有用途。** 范围问答显示 `tool: verilog_confirm_spec` 时，直接调用该工具收集规格问题的答复；用返回的 `next_action` 起草并续跑。通用提问工具不能为该批问题出具回执。正式审阅仍先发送当前 Markdown，再通过同一工具请求批准该版本。只在调度到 model/verify 后准备逐拍模型或 TB。
 
-**代码分类。** 生成和编辑 RTL 前，同轮装载[代码分类](../readable-verilog-classify/SKILL.md)。排版和人工审查涉及分组时复用该技能。新设计出现 `document_always` 时，按 `missing_comments` 的路径和行号为自维护 RTL 的每个缺注释块补上用途，复核功能分组后续跑。
+**代码分类。** 生成和编辑 RTL 前，同轮装载[代码分类](../readable-verilog-classify/SKILL.md)。排版和人工审查涉及分组时复用该技能。新设计出现 `document_always` 时，按 `missing_comments` 的路径和行号为自维护 RTL 的每个缺注释块补上用途，复核功能分组后续跑。出现 `document_blocks` 时按同一清单修正模块头、区域、端口尾注、声明与赋值组或块说明。
 
 **流水化子技能的装载时机。** 宿主按下表在对应阶段同轮读取[组合长路径流水化](../readable-verilog-pipeline/SKILL.md)。新设计从 `active_skills` 取条件和入口；已有 RTL 优化从 `next_action.steps[].support` 取当前步骤的条件和入口。
 
 | 路线与主责 | 何时装载、做什么 |
 |---|---|
-| 新设计 · generate（`write_rtl`） | 已确认的规格要求切分组合长路径或将选择器流水化时，写 RTL 前装载；按允许的拍数布置各级寄存器，对齐数据、有效位与控制信号。 |
+| 新设计 · generate（`write_rtl`） | 编写可综合 RTL 前按 `required_entries` 同轮装载，先核对寄存边界、动态选路与循环依赖；按允许的拍数布置各级寄存器，对齐数据、有效位与控制信号。 |
 | 已有 RTL 优化 · review | 评估长链是否需要打拍时装载；定位路径起止点，核对原版延迟、吞吐、停顿协议和时序基线。 |
 | 已有 RTL 优化 · edit | 实施打拍时装载；切分算术链、循环依赖或分支选择器，保留优先级、反馈关系及事务顺序。 |
 | 已有 RTL 优化 · verify | 验证流水化候选时装载；按批准的拍差或握手事务对照原版，并用同一约束复测关键路径。 |
 
-若切分会超出已确认的输出延迟，先交 spec 确认，再进入实现。仅化简控制分支或比较表达式的任务分别使用[分支化简](../readable-verilog-branch-simplify/SKILL.md)或[比较判断优化](../readable-verilog-compare-optimize/SKILL.md)。
+若切分会超出已确认的输出延迟，先交 spec 确认，再进入实现。默认审查返回 `repair_comb_path` 时，edit 与流水化专项同轮按 `paths` 修订。仅化简控制分支或比较表达式的任务分别使用[分支化简](../readable-verilog-branch-simplify/SKILL.md)或[比较判断优化](../readable-verilog-compare-optimize/SKILL.md)。
 
 1. **定位环境。** 复用已知解释器。DSH 首次调用 `verilog_runtime`，以返回的 workspace 为工作目录。若有 first_dispatch，填写任务类型和目标，按需追加已有 RTL 源清单后执行；否则运行 runtime_lookup，成功时使用实际解释器，缺少环境时按 setup 提示配置。遇到访问拒绝先处理所报路径的权限。独立安装用总技能的 `scripts/setup_environment.py --check`。[运行时说明](references/runtime.md)
 2. **登记目标。** 宿主提供 `get_goal` 时核对会话目标；没有原生 Goal 工具时直接用 dispatch 记录工程目标。用户要求联动且宿主允许时创建或复用同一 Goal；冲突或暂停交用户裁决。[宿主调用约定](references/host-goal.md)

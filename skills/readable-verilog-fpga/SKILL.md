@@ -46,19 +46,14 @@ description: Select FPGA device resources for a specified part or family. Use wh
 存储分别查块 RAM（`ram` / `BRAM`）、分布式 RAM（`lutram`）、逻辑 ROM、UltraPlus 的 `spram`、UltraScale+ 的 `uram` 和 PolarFire 的 `microsram`。外部 DDR 控制器查 `ddr`，双沿 I/O 查 `ddio`，引脚延迟查 `iodelay`。源同步串并转换查 `serdes`，带 CDR 的硬收发器或 GT 专用参考钟查 `transceiver`。按系列还可查 `dsp`、`carry`、`srl`、`register`、`analog`、`oscillator`、`configuration`、`deviceid`。Vivado 系列的 `xpm` 汇总已收录的 XPM 宏。返回 `resource_not_catalogued` 时，应按该器件手册核实硬件能力。
 
 ```sh
-python -m verilog_generator fpga --vendor pangomicro --part PG2L100H --resource fifo
+python -m verilog_generator fpga --vendor <厂商标识> --part <料号> --resource <资源类别>
 ```
 
 省略参数列厂商，仅给厂商列系列；可用 `--family` 选择系列，或直接传 `--part` 匹配已收录的料号前缀。系列与料号同时提供时必须相容。返回候选或未匹配时，按工程 part 和厂商手册补足；型号前缀只用于导航，器件密度、速度级、bank、封装和已生成 IP 仍决定可用资源。
 
 ## 原语怎么用
 
-- [Logos 的 GTP_FIFO18K](references/pangomicro/logos/fifo/GTP_FIFO18K.md) 演示普通双时钟 FIFO，显式绑定包控制脚；[Logos 接收解串](references/pangomicro/logos/serdes/GTP_ISERDES.md)与[发送串化](references/pangomicro/logos/serdes/GTP_OSERDES.md)按同一字钟和位序验收。
-- [Artix-7 LUT6_2](references/xilinx/artix-7/lut/LUT6_2.md) 展开双输出共享 INIT 的关系；[XPM_CDC_HANDSHAKE](references/xilinx/artix-7/cdc/XPM_CDC_HANDSHAKE.md) 说明多位控制字的四相交付。[资源覆盖与证据边界](references/resource-coverage.md)列出仍须按本机库确认的类别。
-
-- [Xilinx → Artix-7 → BRAM → RAMB18E1](references/xilinx/artix-7/bram/RAMB18E1.md) 给出 1024×18 的实例、逐端口的地址与字节使能说明及读旧值波形。
-- [Pango → Logos2 → FIFO → GTP_FIFO18K_E1](references/pangomicro/logos2/fifo/GTP_FIFO18K_E1.md) 给出空满参数和使能接法，按不同比率的两个时钟写 A5、3C 后独立读回。
-- [Hercules → HME-H7 → FIFO](references/hercules/hme-h7/fifo/HME_FIFO.md) 核对配置器实际生成的复位、空满和读确认端口；[EHiway → EQ6HL45 → BRAM](references/ehiway/eq6hl45/bram/BRAM-read-first.md) 给出可仿真的读旧值与字节写入实现。
+从当前系列的资源页查端口、参数和采样条件。[资源覆盖与证据边界](references/resource-coverage.md)说明各类资源的核对依据。
 
 每个资源详页直接给出从 `module` 到 `endmodule` 的完整示例。原语示例声明全部用户信号，展开地址与 lane 适配，连接当前模式所需的时钟、复位和静态输入。每个具名参数独占一行并解释取值。每个具名端口独占一行并注明原语端口的实际位宽、用途及常量或悬空的理由。配置器 IP 标明生成实体名和所选配置；用户侧协议示例标明接口边界。
 

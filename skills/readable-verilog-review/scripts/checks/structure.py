@@ -3,7 +3,7 @@ from graphlib import CycleError, TopologicalSorter
 import re
 
 from pyslang import ast, syntax
-from verilog_generator.formatting.regions import BANNER
+from verilog_generator.formatting.regions import BANNER, banner, display_width, member_regions
 
 
 def nodes(root, kinds):
@@ -44,25 +44,160 @@ def coverage(stmt):
     return set(), set()
 
 
-def has_process_comment(token):
-    """Only an immediately preceding standalone comment belongs to this process."""
+def has_purpose(body):
+    text = body.strip().rstrip(".。").strip().casefold()
+    return (any(c.isalnum() for c in text)
+            and text not in {"todo", "tbd", "fixme", "待补充", "待填写", "待确认"}
+            and not re.match(r"(synopsys|synthesis|verilator|pragma)\b", text))
+
+
+def has_process_comment(token, *, line_only=False):
+    """A purpose comment must occupy its own line directly above its owner."""
     trivia = [t for t in token.trivia if t.kind.name != "Whitespace"]
     if len(trivia) < 3 or trivia[-1].kind.name != "EndOfLine" or trivia[-3].kind.name != "EndOfLine":
         return False
     comment = trivia[-2]
-    if comment.kind.name not in {"LineComment", "BlockComment"}:
+    if comment.kind.name != "LineComment" and (line_only or comment.kind.name != "BlockComment"):
         return False
     raw = comment.getRawText().strip()
     body = raw[2:-2] if comment.kind.name == "BlockComment" else raw[2:]
-    return (not BANNER.fullmatch(raw) and any(c.isalnum() for c in body)
-            and not re.match(r"\s*(synopsys|synthesis|verilator|pragma)\b", body, re.I))
+    return not BANNER.fullmatch(raw) and has_purpose(body)
+
+
+def signal_comments(module, manager, sources, edits):
+    """Check port documentation and locate whitespace edits at real declaration tails."""
+    findings = {}
+    def groups():
+        ports = getattr(module.header.ports, "ports", ())
+        for port in ports:
+            decl = getattr(port, "declarator", None) or getattr(port, "expr", None)
+            if decl is not None and hasattr(decl, "name"):
+                yield "ports", port, [decl], True
+        for node, _, scope in member_regions(module):
+            kind = node.kind.name
+            is_port = kind == "PortDeclaration" and node.parent.kind.name == "ModuleDeclaration"
+            if is_port or kind in {"NetDeclaration", "DataDeclaration", "GenvarDeclaration",
+                                   "ParameterDeclarationStatement", "ContinuousAssign"}:
+                items = [d for d in getattr(node, "declarators", ()) if hasattr(d, "name")] if is_port else [node]
+                yield scope, node, items, is_port
+            else:
+                yield scope, node, (), False
+
+    anchors = {}
+    for scope, node, names, is_port in groups():
+        token = node.getFirstToken()
+        loc = token.location
+        if not manager.isFileLoc(loc):
+            continue
+        if loc.buffer not in sources:
+            sources[loc.buffer] = manager.getSourceText(loc.buffer).removesuffix("\0").encode("utf8")
+        data = sources[loc.buffer]
+        gap = "".join(t.getRawText() for t in token.trivia)
+        anchor = anchors.get((scope, loc.buffer))
+        if is_port and re.search(r"\n[ \t\r]*\n", gap):
+            anchor = None
+        pos = loc.offset - len(gap.encode("utf8"))
+        for trivia in token.trivia:
+            raw = trivia.getRawText().encode("utf8")
+            heading = trivia.getRawText().rstrip()
+            match = BANNER.fullmatch(heading) if trivia.kind.name == "LineComment" else None
+            if match and pos >= 0 and data[pos:pos+len(raw)] == raw:
+                start = data.rfind(b"\n", 0, pos) + 1
+                padding = data[start:pos]
+                if not padding.strip():
+                    indent = data[data.rfind(b"\n", 0, loc.offset)+1:loc.offset]
+                    if indent.strip():
+                        indent = padding
+                    corrected = indent + banner(match["title"]).encode("utf8")
+                    finish = pos + len(heading.encode("utf8"))
+                    if data[start:finish] != corrected:
+                        edits.setdefault(loc.buffer, {})[start, finish] = corrected
+                        yield "review", "region.banner_alignment", "区域标题应与所属声明同缩进并按显示列居中", loc
+                    anchor = display_width(corrected.decode("utf8")[:-2])
+            pos += len(raw)
+        anchors[scope, loc.buffer] = anchor
+        for decl in names:
+            end = decl.sourceRange.end
+            if end.buffer != loc.buffer or not manager.isFileLoc(end):
+                continue
+            stop = data.find(b"\n", end.offset)
+            tail = data[end.offset:stop if stop >= 0 else len(data)]
+            match = re.match(rb"[ \t]*(?:[,;]|\)[ \t]*;)?[ \t]*(//[^\r\n]*)", tail)
+            issues = []
+            if is_port and anchor is None:
+                issues.append(("review", "port.missing_region", "端口声明缺少所属区域标题", decl.name.location))
+            comment = match[1].decode("utf8") if match else ""
+            if not has_purpose(comment[2:]) or BANNER.fullmatch(comment.strip()):
+                if is_port:
+                    issues.append(("review", "port.missing_comment", f"端口 {decl.name.valueText} 缺少同一行的用途尾注", decl.name.location))
+            elif anchor is not None:
+                slash = end.offset + match.start(1)
+                line = data[data.rfind(b"\n", 0, slash)+1:slash]
+                code = line.rstrip(b" \t")
+                width = display_width(code.decode("utf8"))
+                wanted = max(anchor, width + 1)
+                if display_width(line.decode("utf8")) != wanted:
+                    rule = "port.comment_alignment" if is_port else "signal.comment_alignment"
+                    issues.append(("review", rule, f"尾注应对齐区域右端（第 {wanted+1} 显示列）", end))
+                    start = slash - (len(line) - len(code))
+                    edits.setdefault(loc.buffer, {})[start, slash] = b" " * (wanted - width)
+            if is_port:
+                name = decl.name.valueText
+                # Traditional ports may carry their documentation at either declaration.
+                if name not in findings or len(issues) <= len(findings[name]):
+                    findings[name] = issues
+            else:
+                yield from issues
+    reported_region = False
+    for issues in findings.values():
+        for issue in issues:
+            if issue[1] == "port.missing_region":
+                if reported_region:
+                    continue
+                reported_region = True
+            yield issue
 
 
 def module_findings(module, specialized):
-    constants = {n.name.valueText for p in nodes(module, {"ParameterDeclaration", "LocalParameterDeclaration"})
-                 for n in p.declarators if isinstance(n, syntax.SyntaxNode)}
+    constructs = {"LoopGenerate": "generate", "IfGenerate": "generate", "CaseGenerate": "generate",
+                  "FunctionDeclaration": "function", "TaskDeclaration": "task"}
+    for node in nodes(module, constructs):
+        token = node.prototype.keyword if hasattr(node, "prototype") else node.keyword
+        annotated = has_process_comment(node.getFirstToken()) or has_process_comment(token)
+        parent = node.parent
+        if parent.kind.name == "GenerateRegion" and len(parent.members) == 1:
+            annotated = annotated or has_process_comment(parent.getFirstToken())
+        if not annotated:
+            kind = constructs[node.kind.name]
+            yield "review", f"{kind}.missing_comment", f"请在 {kind} 声明或展开条件前说明本块职责", token.location
+    constants = set()
+    for declaration in nodes(module, {"ParameterDeclaration", "LocalParameterDeclaration"}):
+        header_parameter = (declaration.parent.kind.name == "ParameterPortList" and
+                            declaration.keyword.valueText != "localparam")
+        for item in declaration.declarators:
+            if not isinstance(item, syntax.SyntaxNode):
+                continue
+            name = item.name.valueText
+            constants.add(name)
+            if header_parameter and not re.fullmatch(r"C_[A-Z0-9][A-Z0-9_]*", name):
+                yield "review", "parameter.prefix", f"模块头参数 {name} 应采用 C_<大写功能名>", item.name.location
+            elif not header_parameter and name.startswith("C_"):
+                yield "review", "parameter.prefix", f"内部参数 {name} 应去掉 C_ 前缀，并同步核对引用", item.name.location
     graph, work, locations = {}, {}, {}
+    previous_assign = None
     for assign in nodes(module, {"ContinuousAssign"}):
+        token = assign.getFirstToken()
+        gap = "".join(t.getRawText() for t in token.trivia)
+        # Adjacent assignments share a group until a blank line, banner or another RTL item.
+        previous_end = previous_assign.sourceRange.end if previous_assign is not None else None
+        contiguous = (previous_end is not None and previous_assign.parent == assign.parent
+                      and previous_end.buffer == token.location.buffer
+                      and previous_end.offset + len(gap.encode("utf-8")) == token.location.offset)
+        boundary = (not contiguous or re.search(r"\n[ \t\r]*\n", gap)
+                    or any(BANNER.fullmatch(line.strip()) for line in gap.splitlines()))
+        if boundary and not has_process_comment(token, line_only=True):
+            yield "review", "assign.missing_comment", "请在连续赋值组首条 assign 正上方用 // 说明共同职责", token.location
+        previous_assign = assign
         for expr in assign.assignments:
             if not isinstance(expr, syntax.SyntaxNode) or expr.left.kind.name != "IdentifierName":
                 continue
@@ -222,6 +357,6 @@ def drivers(compilation, analyzer):
         event = getattr(owner.syntax.statement, "timingControl", None)
         if event and any(n.edge.rawText in {"posedge", "negedge"} for n in nodes(event, {"SignalEventExpression"})):
             results.append(("review", "always.multiple_registers",
-                            "同一时序 always 写入多个寄存器，请核对拆分后的复位、使能和采样：" + "、".join(sorted(targets)),
+                            "同一时序 always 写入多个寄存器，职责可独立时建议拆分；共享更新依赖或推断模板时可保留。写入目标：" + "、".join(sorted(targets)),
                             owner.location))
     return results

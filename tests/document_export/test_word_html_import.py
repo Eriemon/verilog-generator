@@ -61,7 +61,7 @@ function New-Object($ComObject) {
     return $app
 }
 try {
-    & $env:EXPORT_SCRIPT -Directory $env:EXPORT_ROOT -Backend Word -WordWorkerId ([guid]::NewGuid())
+    & $env:EXPORT_SCRIPT -Directory $env:EXPORT_ROOT -WordWorkerId ([guid]::NewGuid())
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
@@ -91,7 +91,7 @@ class WordHtmlImport(unittest.TestCase):
             html = (root / "observed.html").read_text(encoding="utf-8")
             self.assertRegex(html, r"<h1[^>]*>UART 接收时序</h1>")
             self.assertIn('<table align="center"', html)
-            self.assertIn("<td>155</td>", html)
+            self.assertRegex(html, r'<td[^>]*border:[^>]+>155</td>')
 
     def test_dense_phase_matrix_retains_actions_and_transitions(self):
         matrix = ("\n|状态|相位 0|相位 1|相位 2|相位 3|出口|\n"

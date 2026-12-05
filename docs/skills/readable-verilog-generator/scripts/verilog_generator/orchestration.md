@@ -49,3 +49,15 @@ prepare_spec 和 edit_spec 都给出指向同一工程绝对路径的 resume_aft
 plan.stages[].order 从 1 开始；默认 1–8，显式 design-only 到第 7 步。current_order 表示当前阶段，即使主责临时交给 debug 或 edit 也保留阶段语义。
 
 非 DSH 的 await_confirmation 返回当前规格文件及审阅命令。运行确认命令会请求本机用户主动确认该版，宿主代理不能代为回答；关闭、无图形环境或拒绝仍停在审阅。
+
+document_blocks 向 edit 交付缺少职责说明的文件、行号和规则，提示按组补 assign 注释或按块补说明，并复用 workspace_handoff 保护写入位置。
+
+write_rtl 与 repair_comb_path 将适用的 pipeline 入口和主责合并在 required_entries。写入动作要求先分析寄存边界和循环结构；修订动作在 brief 中返回同一组 paths 并沿用 workspace 写入要求。
+
+第六阶段完成条件包含跨 wire/assign 路径、公开端口尾注与接口。document_blocks 指明缺少说明或对齐的源码位置。
+
+attach_progress 将设计路线的当前阶段、阶段编号和终态转为 DSH 原生清单。源码定位作为已有 RTL 路线的准备步骤，后续动作由宿主按 plan 的有序步骤执行；仅在设计终态已验收时把设计阶段全部标为完成。
+
+`write_rtl` 回执要求随代码填写并核对模块头、区域与职责说明。修订阶段按 `document_blocks.missing_comments` 定位实体，补充事实后用原清单续跑。
+
+静态审查自动对齐已有注释，缺内容时回到 edit。多目标时序块的建议随当前动作交给模型，模型可直接拆分并用原激励验证，也可保留同块更新。

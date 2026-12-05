@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.4.0" src="https://img.shields.io/badge/version-v3.4.0-8ce85d">
+  <img alt="VERSION v3.5.3" src="https://img.shields.io/badge/version-v3.5.3-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -26,6 +26,10 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v3.5.3** | 审查自动对齐已有区域标题和信号尾注，缺少头注或职责说明时退回编辑；时序块写多个寄存器时给出拆分建议。将 FSM、always、流水线等核心示例放入各子技能正文。 |
+| **v3.5.2** | 恢复 v3.4.0 调度器的三列阶段表、FSM 与 always 分工示例及失败退回分支，在对应阶段补充新子技能、长路径审查和 Word 导出说明。 |
+| **v3.5.1** | 硬件审查可跨 `wire` 和 `assign` 追踪寄存器输入的组合路径；保留手写版式时仍检查端口尾注。默认用 Word 导出内嵌波形和表格网格；DSH web 按调度回执显示任务阶段与进度。 |
+| **v3.5.0** | 新增 **generate 块、function、task** 三个子技能，套件共 23 个技能。调度器按阶段同轮装载适用技能。强化端口与连续赋值的分组说明、区域尾注对齐、命名块排版和参数前缀检查。 |
 | **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
 | **v3.3.0** | **DeepSeek Harness** 插件上架 npm。搜索 `dsh-readable-verilog@3.3.0` 即可安装该版本，也可运行 `dsh plugin --profile web add dsh-readable-verilog@3.3.0`。 |
 | **v3.2.0** | 为新设计、已有 RTL 排错和优化分别提供工作流，并在生成新设计前检查用户是否已确认规格。按照用户诉求增加了对 **DeepSeek Harness** 任务流程提速、提效的适配。 |
@@ -78,6 +82,9 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [总线接口](skills/readable-verilog-bus/SKILL.md) | 按协议确定端口、时序和传输条件。 |
 | [状态机](skills/readable-verilog-fsm/SKILL.md) | 确定三段式 FSM、合法转移、恢复和输出拍序。 |
 | [always 块](skills/readable-verilog-always/SKILL.md) | 按时序块核对寄存器写入、复位和使能，检查组合路径覆盖。 |
+| [generate 块](skills/readable-verilog-generate-block/SKILL.md) | 规范展开条件、生成索引、命名层次和块内分组。 |
+| [function 块](skills/readable-verilog-function/SKILL.md) | 核对返回值覆盖、局部声明和组合路径。 |
+| [task 块](skills/readable-verilog-task/SKILL.md) | 核对形参写回、时序控制及调用副作用。 |
 | [FPGA 资源](skills/readable-verilog-fpga/SKILL.md) | 为目标器件选用原语或 IP。 |
 | [工作区](skills/readable-verilog-workspace/SKILL.md) | 建立工程目录，整理源文件。 |
 | [手册](skills/readable-verilog-manual/SKILL.md) | 导出规格说明和实现手册。 |
@@ -124,7 +131,7 @@ install.bat -Platform codex -Json
 使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.4.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.5.3.tgz
 ```
 
 ## 需要准备什么
@@ -273,7 +280,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.4.0},
+  version      = {3.5.3},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

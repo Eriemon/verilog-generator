@@ -10,3 +10,5 @@
 `test_cli_summary_preserves_the_full_simulation_transcript` 使用真实 Icarus 运行各含 753 行轨迹的通过和失配 TB。它核对进程退出码、回显长度、失败标记、轨迹计数及两个独立日志中的完整行数。
 
 `test_compile_failure_appends_to_the_requested_markdown` 以故意无法编译的 Verilog 调用 verify，核对非零返回、用户已有回应被保留、原始文件名和待验证表进入指定 Markdown。
+
+test_classification_and_block_skill_examples_run_together 直接从四个 SKILL.md 提取代码。测试台例化分组示例，编入生成位连接、函数和自动任务，检查数据、校验位及两个时钟沿之间的实数时间差。原文与格式化后的源码分别用 Icarus 的 Verilog-2001 模式运行。

@@ -1,5 +1,6 @@
 """独立构造多目标时序与位置接口用例，检查排版的语义边界。"""
 import unittest
+import re
 from pathlib import Path
 
 from verilog_generator.formatting.render import format_text, region_text
@@ -7,6 +8,101 @@ from verilog_generator.formatting.regions import banner, display_width
 
 
 class FormatOutput(unittest.TestCase):
+    def test_authored_signal_comments_match_their_banner_in_examples(self):
+        root = Path(__file__).resolve().parents[2] / "skills"
+        pages = sorted(root.glob("*/SKILL.md"))
+        for page in pages:
+            for block in re.findall(r"^```verilog\n(.*?)^```", page.read_text(encoding="utf8"), re.M | re.S):
+                anchors = {}
+                for line in block.splitlines():
+                    stripped = line.lstrip()
+                    if not stripped:
+                        continue
+                    depth = display_width(line[:len(line) - len(stripped)])
+                    anchors = {d: col for d, col in anchors.items() if d <= depth}
+                    if stripped.startswith("//-") and stripped.endswith("//"):
+                        anchors[depth] = display_width(line[:-2])
+                    elif re.match(r"(input|output|inout|reg|wire|integer|real|genvar|localparam|parameter)\b", stripped) and "//" in line:
+                        before, _, _ = line.partition("//")
+                        self.assertTrue(anchors, f"{page}: {line}")
+                        self.assertEqual(display_width(before), max(anchors[max(anchors)], display_width(before.rstrip()) + 1),
+                                         f"{page}: {line}")
+
+    def test_nested_banner_column_does_not_leak_to_the_next_function(self):
+        src = """module m;
+//--局部函数区域--//
+function f;
+//--输入形参分组 deliberately long enough to distinguish its right edge--//
+input a; // first
+begin f=a; end
+endfunction
+function g;
+input b; // second
+begin g=b; end
+endfunction
+endmodule"""
+        out = format_text(src)
+        for title, comment in (("输入形参分组", "// first"), ("局部函数区域", "// second")):
+            heading = next(l for l in out.splitlines() if title in l)
+            signal = next(l for l in out.splitlines() if comment in l)
+            self.assertEqual(display_width(signal.partition(comment)[0]), display_width(heading[:-2]))
+        self.assertEqual(format_text(out), out)
+
+    def test_nested_generate_labels_and_subroutine_layout(self):
+        src = """module grouped #(parameter C_N=2)(output wire [C_N-1:0] o_data);
+function [0:0] bit_of;
+input integer n;
+begin bit_of=n[0];end
+endfunction
+genvar gi;
+generate
+// Each copy drives a distinct bit.
+for(gi=0;gi<C_N;gi=gi+1)begin
+:g_schedule assign o_data[gi*1+:1]=bit_of(gi);
+if(gi==0)begin:g_inner
+wire o_data;
+assign o_data=1'b1;
+end
+end
+endgenerate
+task automatic measure;
+output real elapsed;
+integer i,j;
+real sample;
+begin:work
+for(i=0;i<C_N;i=i+1)j=i;
+elapsed=sample;
+end
+endtask
+endmodule"""
+        output = format_text(src)
+        self.assertIn("function [0:0] bit_of;\n\t\tinput integer n;", output)
+        self.assertIn(")begin:g_schedule\n\t\t\t" + banner("输出信号连线"), output)
+        self.assertIn("\n\t\t\tassign o_data[gi * 1 +: 1] = bit_of(gi);", output)
+        self.assertIn(")begin:g_inner\n\t\t\t\t" + banner("其他信号"), output)
+        self.assertIn("\n\t\t\t\t" + banner("其他信号连线"), output)
+        self.assertIn("task automatic measure;\n\t\toutput real elapsed;", output)
+        self.assertIn("integer i;\n\t\tinteger j;", output)
+        self.assertIn(banner("实数变量") + "\n\t\treal sample;", output)
+        self.assertIn("begin:work\n\t\t\tfor(", output)
+        self.assertEqual(region_text(output), (output, []))
+        self.assertEqual(format_text(output), output)
+
+    def test_port_regions_follow_interfaces_without_changing_positional_order(self):
+        src = ("module qft #(parameter C_N=3)(input i_clk,input i_rst_n,\n"
+               "//--基态装载--//\ninput i_basis_we,input [C_N-1:0] i_x,\n"
+               "input i_load_we,input i_load_re,output o_busy,input i_axis_tready,output o_axis_tvalid);\n"
+               "localparam AMP_N=1<<C_N; endmodule")
+        result = format_text(src)
+        for title, port in (("全局信号", "input i_clk"), ("基态装载", "input i_basis_we"),
+                            ("LOAD", "input i_load_we"), ("用户接口", "output o_busy"),
+                            ("AXIS接口", "input i_axis_tready")):
+            self.assertIn(banner(title) + "\n\t" + port, result)
+        self.assertIn("input i_axis_tready,\n\toutput o_axis_tvalid", result)
+        self.assertIn("input i_x", format_text("module m(i_x);input i_x;endmodule"))
+        self.assertEqual(region_text(result), (result, []))
+        self.assertEqual(format_text(result), result)
+
     def test_separates_processes_and_retains_functional_groups(self):
         src = """module m(input clk, data);
 reg z_count;
@@ -127,8 +223,9 @@ endmodule"""
         src = ("module m(input a, output y);\r\n\t// 输出位直接跟随输入\r\n"
                "  //-- 输出信号 --------//\r\n\tassign y=a; // 保留尾注释\r\nendmodule\r\n")
         fixed, issues = region_text(src)
-        self.assertEqual({i["rule"] for i in issues}, {"region.banner", "region.indent", "region.position"})
-        self.assertEqual(fixed, src.replace("\t// 输出位直接跟随输入\r\n  //-- 输出信号 --------//",
+        self.assertEqual({i["rule"] for i in issues}, {"region.banner", "region.indent", "region.position", "region.missing"})
+        expected = src.replace("(input", "(\r\n\t" + banner("用户接口") + "\r\n\tinput")
+        self.assertEqual(fixed, expected.replace("\t// 输出位直接跟随输入\r\n  //-- 输出信号 --------//",
                                             "\t" + banner("输出信号连线") + "\r\n\t// 输出位直接跟随输入"))
         self.assertEqual(region_text(fixed), (fixed, []))
         self.assertEqual(display_width(banner("RGMII总线")), 46)
@@ -203,7 +300,7 @@ endmodule"""
         rtl = "module passthrough(input a, output z);\n// Drive the output.\nassign z=a;\nendmodule\n"
         for language, translations, expected in [("Chinese", {}, "输出信号连线"),
                                                   ("English", {}, "Output connections"),
-                                                  ("日本語", {"输出信号连线": "出力接続"}, "出力接続")]:
+                                                  ("日本語", {"用户接口": "利用者端子", "输出信号连线": "出力接続"}, "出力接続")]:
             with self.subTest(language=language):
                 labels = region_labels(language, translations)
                 result = format_text(rtl, labels=labels)
@@ -213,7 +310,7 @@ endmodule"""
                 self.assertEqual(region_text(result, labels=labels)[1], [])
                 self.assertEqual(format_text(result, labels=labels), result)
         with self.assertRaisesRegex(ValueError, "输出信号连线"):
-            format_text(rtl, labels=region_labels("日本語", {}))
+            format_text(rtl, labels=region_labels("日本語", {"用户接口": "利用者端子"}))
 
     def test_process_and_declarations(self):
         source = "module tap(input clk,input d,output reg y);reg a,b;always @(posedge clk)begin a<=d;b<=a;y<=b;end endmodule"

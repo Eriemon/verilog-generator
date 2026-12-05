@@ -210,7 +210,9 @@ def publish(root, spec_files, inventory):
         manual.write_text("# 工程源码实现与复现手册\n\n## 源文件清单\n\n"+"\n".join(contents)+"\n\n"+"\n\n".join(chapters), encoding="utf-8")
         inputs = {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()}
         script = Path(__file__).with_name("export_documents.ps1")
-        backend = os.environ.get("READABLE_VERILOG_DOC_BACKEND", "Auto").lower()
+        backend = os.environ.get("READABLE_VERILOG_DOC_BACKEND", "Word").lower()
+        if backend == "auto":
+            backend = "word"
         digest = hashlib.sha256(json.dumps([inputs, fingerprint(script), backend],sort_keys=True).encode()).hexdigest()
         dest = release/digest
         expected = set(inputs)
@@ -229,32 +231,14 @@ def publish(root, spec_files, inventory):
             if not renderer:
                 raise ValueError("文档导出需要 PowerShell 7，以及 Microsoft Word 或 LibreOffice Writer")
             command = [renderer, "-NoProfile", "-NonInteractive", "-File", str(script)]
-            attempts = [backend]
-            if sys.platform == "win32" and backend == "auto":
-                attempts.append("LibreOffice")
-            failures = []
-            for choice in attempts:
-                if failures:
-                    retry = Path(tmp) / "retry"
-                    for name in inputs:
-                        target = retry / name
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(stage / name, target)
-                    stage = retry
-                try:
-                    conversion = subprocess.run([*command, "-Directory", str(stage), "-Backend", choice],
-                                                capture_output=True, timeout=600)
-                except subprocess.TimeoutExpired:
-                    failures.append(f"{choice} 导出超时（600 秒）")
-                    continue
-                if conversion.returncode == 0:
-                    break
-                output = b"\n".join(part for part in (conversion.stdout, conversion.stderr) if part)
-                failures.append(f"{choice}: {output.decode('utf-8', errors='replace').strip()}")
-                raise ValueError("文档导出失败: " + "\n".join(failures))
-            else:
-                raise ValueError("文档导出失败: " + "\n".join(failures) +
-                                 f'。可在同一会话运行 pwsh -NoProfile -File "{script}" -CheckWordFolders。')
+            try:
+                conversion = subprocess.run([*command, "-Directory", str(stage), "-Backend", backend],
+                                            capture_output=True, timeout=600)
+            except subprocess.TimeoutExpired as error:
+                raise ValueError(f"{backend} 导出超时（600 秒）；请检查当前会话及后端进程") from error
+            if conversion.returncode:
+                detail = b"\n".join(part for part in (conversion.stdout, conversion.stderr) if part)
+                raise ValueError(f"{backend} 导出失败：" + detail.decode("utf-8", errors="replace").strip())
             for name in inputs:
                 if not name.endswith(".md") or name.startswith("media/"):
                     continue

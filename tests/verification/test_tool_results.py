@@ -1,6 +1,7 @@
 """真实编译和仿真结果的最小独立验收。"""
 from pathlib import Path
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,48 @@ from verilog_generator.verification.simulate import verify
 
 @unittest.skipUnless((Path(sys.prefix) / "tools/iverilog").is_dir(), "需要套件虚拟环境的 Icarus Verilog")
 class ToolResults(unittest.TestCase):
+    def test_classification_and_block_skill_examples_run_together(self):
+        skills = Path(__file__).resolve().parents[2] / "skills"
+        def examples(name):
+            entry = skills / ("readable-verilog-" + name) / "SKILL.md"
+            return re.findall(r"^```verilog\n(.*?)^```", entry.read_text(encoding="utf8"), re.M | re.S)
+
+        from verilog_generator.formatting.render import format_text
+        rtl, declarations = examples("classify")
+        fragments = [declarations]
+        for name in ("generate-block", "function", "task"):
+            example, = examples(name)
+            fragments.append(example)
+        source = """`timescale 1ns/1ps
+module witness #(parameter C_WIDTH=4)();
+reg clk=0;
+reg i_enable;
+reg [C_WIDTH-1:0] i_data;
+wire [C_WIDTH-1:0] o_data;
+wire o_ready, o_parity;
+wire [7:0] sampled;
+real actual;
+always #5 clk=~clk;
+sample_register u(clk,1'b1,1'b1,8'hA4,o_ready,i_enable,sampled,o_parity);
+""" + "\n".join(fragments) + """
+initial begin
+    i_enable=1; i_data=4'b1010;
+    #1;
+    if(o_data!==i_data || low_bit(8'hA5)!==1'b1)begin $display("FAIL"); $finish; end
+    measure_period(actual);
+    #1;
+    if(actual!=10.0 || sampled!==8'hA4 || o_parity!==^8'hA4)begin $display("FAIL"); $finish; end
+    $display("PASS"); $finish;
+end
+endmodule
+""" + rtl
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work, "examples.v")
+            for text in (source, format_text(source)):
+                path.write_text(text, encoding="utf8")
+                result = verify([path], "witness", [], True, 30, "PASS", "FAIL")
+                self.assertEqual(result["functional_verdict"], "pass", result["stages"])
+
     def test_compile_failure_appends_to_the_requested_markdown(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

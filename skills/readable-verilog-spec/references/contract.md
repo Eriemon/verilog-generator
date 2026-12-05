@@ -6,7 +6,7 @@
 
 同一组稀疏场景可在工程顶层填写 `input_defaults`，如 `{"reset":1,"en":0,"d":0}`。它给 model_top 的各场景提供独立初始值；场景第 0 拍的 set 覆盖共享值，以后逐拍保持或更新。稠密 inputs 原样保留。缺初值时按报错只补对应信号；先依据端口有效极性和驱动约定确定初值。总线矩阵的位段激励按实际通道索引打包，例如第 m 路地址移位 m × C_ADDR_W；用一个命中和一个不命中例核对掩码语义再扩展。
 
-配置参数从规格开始按 `C_XXXX` 命名。例如 AXI 端口数量写作 `C_MST_N` 和 `C_SLV_N`；派生配置的默认表达式写作 `$clog2(C_MST_N)` 或 `C_DATA_W/8`。端口位宽和 `model_cases[].parameters` 使用声明中的完整名称。设计内部的 localparam 和厂商 IP 的 formal 各自保留相应命名约定。
+模块头可覆盖的 `parameter` 从规格开始按 `C_XXXX` 命名。例如 AXI 端口数量写作 `C_MST_N` 和 `C_SLV_N`；派生配置的默认表达式写作 `$clog2(C_MST_N)` 或 `C_DATA_W/8`。端口位宽和 `model_cases[].parameters` 使用声明中的完整名称。模块内 `localparam` 的名称不加 `C_`，表达式中引用的模块头参数保留 `C_`。厂商 IP 的 formal 使用其原始拼写。
 
 **长激励只写变化拍。** 在一个 model_cases 场景中，原有 `inputs` 逐拍数组与以下写法任选其一。第 0 拍与顶层 input_defaults 共同声明该稀疏场景驱动的全部信号；后续 `set` 在所列拍生效，其余信号保持到下一次变化。拍号从 0 开始，须严格递增且小于 cycles。检查点仍是由需求确定的沿后期望。
 

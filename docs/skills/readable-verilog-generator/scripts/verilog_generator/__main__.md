@@ -63,3 +63,7 @@ compact_report 在目标与交付范围相同的续跑中省去 plan.stages；�
 `verify --report-dir <目录>` 先按正常路径编译或仿真。`verification_summary` 将已返回的完整 stages 写入目录中的唯一 JSON 文件，成功与失败的多次运行可分别复查。stdout 给出该路径、编译和仿真退出码、自检结果及仿真 stdout 的 RVG_TRACE 行数。失败时优先返回实际失败标记，其次返回工具错误，单条诊断最多 500 字符。参数、工具启动或超时异常仍走 CLI 的错误出口。省略该选项继续在 stdout 返回完整报告。
 
 run-model、run-workflow 在运行模型或写入结果前调用 require_model_approval。verify 和 dispatch 可用 `--blocked-markdown` 指定问题回应文件；编译和执行失败、不可解析的轨迹或工具未能启动时将实际命令与诊断追加到 Markdown，保留原失败状态。verify 的简报给出完整日志和已生成的阻塞回应路径。
+
+compact_report 的 brief 回执保留 stage_progress（当前阶段和编号）；任务清单在非 DSH 回执的 todos 或 DSH 的 next_action.stage_update.arguments.todos 中、当前主责以及 active_skills 的 role、when、entry、handoff_to。阶段显示沿用原生 todo_write，与规格批准分别处理。
+
+review 默认写回可定位的标题和尾注对齐，随后报告剩余问题。--check-only 用于只读分析；两种模式均输出 always 多目标建议。

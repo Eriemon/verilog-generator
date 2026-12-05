@@ -14,3 +14,7 @@ check_ports 从每个实际实例读出展开参数，用与规格相同的求�
 兼容流程独立记录 functional_verdict。完成真实仿真后按期望轨迹判定 pass/fail；静态阻断或仿真未正常执行时为 not_checked。
 
 只在 waveforms/ 中匹配 WaveJSON 与渲染后的 SVG；model_cases/ 下的 JSON 是完整输入/期望数据，无需配图。
+
+deliver 从同一份工程规格读取实现目标和 model_top。独立 run-workflow 与 dispatch 共用默认硬件路径检查；纯仿真目标跳过硬件路径门限，仍执行功能验收。
+
+完整验证通过 review 对齐显式源文件已有注释，工程 ip/ 子目录参与展开，保留供应方源码。仿真使用复核后的 RTL。

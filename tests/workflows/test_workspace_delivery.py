@@ -33,7 +33,7 @@ class WorkspaceDelivery(unittest.TestCase):
             self.assertTrue(any("prj" in issue for issue in result["issues"]))
             self.assertEqual((root / "prj").read_text(), "occupied")
 
-    def test_hung_automatic_export_retries_only_clean_inputs(self):
+    def test_word_timeout_preserves_diagnostic_and_never_switches_backend(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "docs").mkdir()
@@ -45,25 +45,17 @@ class WorkspaceDelivery(unittest.TestCase):
                               encoding="utf-8")
             attempted = []
 
-            def hung_then_unavailable(command, **kwargs):
-                stage = Path(command[command.index("-Directory") + 1])
-                attempted.append(stage)
-                if len(attempted) == 1:
-                    (stage / "spec.doc").write_bytes(b"incomplete")
-                    (stage / ".render-busy.html").touch()
-                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-                self.assertEqual(command[command.index("-Backend") + 1], "LibreOffice")
-                self.assertNotEqual(stage, attempted[0])
-                self.assertEqual({p.name for p in stage.iterdir()}, {"manual.md", "spec.md", "unit.sh.md"})
-                return subprocess.CompletedProcess(command, 1, b"", b"writer unavailable")
+            def hung(command, **kwargs):
+                attempted.append(command)
+                self.assertEqual(command[command.index("-Backend")+1], "word")
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
             with patch.dict(os.environ, READABLE_VERILOG_DOC_BACKEND="Auto"), \
-                 patch("sys.platform", "win32"), \
                  patch("shutil.which", return_value="pwsh"), \
-                 patch("subprocess.run", side_effect=hung_then_unavailable):
-                with self.assertRaisesRegex(ValueError, "writer unavailable"):
+                 patch("subprocess.run", side_effect=hung):
+                with self.assertRaisesRegex(ValueError, "word 导出超时"):
                     publish(root, [manual], [source.name])
-            self.assertEqual(len(attempted), 2)
+            self.assertEqual(len(attempted), 1)
             self.assertFalse(list((root / "docs/release").iterdir()))
 
     def test_script_ownership_and_final_spec_paths(self):

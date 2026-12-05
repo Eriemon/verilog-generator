@@ -119,13 +119,18 @@ def deliver(spec, out, sources=(), bench=(), top=None, expected=None, includes=(
             if not isinstance(reference, list) or not reference:
                 raise ValueError("参考轨迹必须为非空 JSON 数组")
             report["functional_verdict"] = "not_checked"
-            report["review"] = review(sources, includes)
+            spec_document = json.loads(Path(spec).read_bytes())
+            hardware = spec_document.get("implementation_target", {}).get("kind") != "simulation"
+            spec_dir = Path(spec).resolve().parent
+            root = spec_dir.parent.parent if spec_dir.parts[-2:] == ("docs", "spec") else spec_dir
+            owned = [p for p in sources if not Path(p).resolve().is_relative_to(root / "ip")]
+            report["review"] = review(sources, includes, hardware=hardware, comment_files=owned, fix_alignment=True)
             report["passed"] = report["passed"] and report["review"]["passed"]
             if report["passed"]:
                 observed = []
                 simulation = verify([*sources, *bench], top, includes, True, 120, observed_trace=observed)
                 report["simulation"] = simulation
-                model_top = json.loads(Path(spec).read_bytes()).get("model_top") or next(iter(modules))
+                model_top = spec_document.get("model_top") or next(iter(modules))
                 mismatch = first_mismatch(simulation, reference, modules[model_top], observed=observed) if simulation["passed"] else None
                 report["trace_matches"] = simulation["passed"] and mismatch is None
                 report["first_mismatch"] = mismatch

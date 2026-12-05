@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Check')][switch]$CheckWordFolders,
     [Parameter(Mandatory, ParameterSetName='Dependencies')][switch]$CheckDependencies,
     [Parameter(ParameterSetName='Dependencies')][Parameter(ParameterSetName='Export')][ValidateSet('Auto','Word','LibreOffice')]
-    [string]$Backend = $(if ($env:READABLE_VERILOG_DOC_BACKEND) { $env:READABLE_VERILOG_DOC_BACKEND } else { 'Auto' })
+    [string]$Backend = $(if ($env:READABLE_VERILOG_DOC_BACKEND) { $env:READABLE_VERILOG_DOC_BACKEND } else { 'Word' })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,7 +36,8 @@ function Format-ReadableTable($match, $widths) {
         }
     }
     # Long prose across many columns becomes labelled facts. Keep inline code and links intact.
-    if ($count -gt 8 -or ($count -ge 5 -and $longest -gt 20 -and @($sizes | Where-Object { $_ -gt 16 }).Count -ge 2)) {
+    $phaseMatrix = @($headers | Where-Object { $_.Groups[1].Value -match '(?i)相位|\bphase\b' }).Count -ge 2
+    if ($phaseMatrix -and ($count -gt 8 -or ($count -ge 5 -and $longest -gt 20 -and @($sizes | Where-Object { $_ -gt 16 }).Count -ge 2))) {
         $blocks = for ($rowIndex = 1; $rowIndex -lt $records.Count; $rowIndex++) {
             $cells = $records[$rowIndex]
             $label = $headers[0].Groups[1].Value
@@ -115,11 +116,16 @@ if (-not $markdown) {
         throw "Markdown conversion failed with both ConvertFrom-Markdown and $PSHOME/Markdig.Signed.dll. Repair PowerShell 7 and rerun -CheckDependencies. $($_.Exception.Message)"
     }
 }
-$office = Get-Command soffice, libreoffice -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $office -and $IsWindows) {
-    foreach ($programDir in @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }) {
-        $candidate = Join-Path $programDir 'LibreOffice/program/soffice.com'
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $office = Get-Command -Name $candidate -CommandType Application; break }
+# Keep Auto as a compatible spelling for the default backend.
+if ($Backend -eq 'Auto') { $Backend = 'Word' }
+$office = $null
+if ($Backend -eq 'LibreOffice') {
+    $office = Get-Command soffice, libreoffice -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $office -and $IsWindows) {
+        foreach ($programDir in @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }) {
+            $candidate = Join-Path $programDir 'LibreOffice/program/soffice.com'
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $office = Get-Command -Name $candidate -CommandType Application; break }
+        }
     }
 }
 if ($CheckDependencies) {
@@ -129,7 +135,7 @@ if ($CheckDependencies) {
     }
     if ($Backend -ne 'Word' -and $office) { $engines += 'LibreOffice (executable found)' }
     if (-not $engines) {
-        throw "Markdown=$renderer. No document backend found for $Backend. Use desktop Word on Windows or install LibreOffice Writer and make soffice available."
+        throw "Markdown=$renderer. No document backend found for $Backend. Check desktop Word registration on Windows, or the explicitly selected Writer executable."
     }
     Write-Output "Markdown=$renderer / $($engines -join ', ')"
     return
@@ -153,11 +159,6 @@ if ($IsWindows -and $Backend -ne 'LibreOffice' -and -not $PSBoundParameters.Cont
                 $worker.Kill()
                 $worker.WaitForExit()
                 $message = 'Word startup timed out after 45 seconds. Check the desktop for a Word work-file dialog and run -CheckWordFolders in this same session.'
-                if ($Backend -eq 'Auto' -and $office) {
-                    Write-Warning "$message Retrying with LibreOffice Writer."
-                    & $PSCommandPath -Directory $root -Backend LibreOffice
-                    return
-                }
                 throw $message
             }
         }
@@ -183,10 +184,7 @@ try {
             Test-WordWorkFolders | Out-Null
             $word = New-Object -ComObject Word.Application
         } catch {
-            if ($Backend -eq 'Word' -or -not $office) {
-                throw "> ERR: [Export] $($_.Exception.Message)。请在能写入这些工作目录的桌面终端重试，或使用已安装的 LibreOffice Writer。"
-            }
-            Write-Warning "$($_.Exception.Message)。本次使用 LibreOffice Writer。"
+            throw "> ERR: [Export] Desktop Word startup failed: $($_.Exception.Message). Check the current desktop session, TEMP and Word cache permissions."
         }
     }
     if ($word) {
@@ -194,7 +192,7 @@ try {
         $word.DisplayAlerts = 0
         $word.AutomationSecurity = 3
     } elseif (-not $office) {
-        throw '文档导出需要可用的 Microsoft Word 或 LibreOffice Writer；请检查所选后端'
+        throw "所选导出后端不可用：$Backend"
     }
     New-Item -ItemType Directory -Path $render -ErrorAction Stop | Out-Null
     $ownsRender = $true
@@ -206,6 +204,7 @@ try {
             $body = [regex]::Replace($body, '(?s)(<p><img [^>]+></p>\s*(?:</div>\s*)?<p><a [^>]+>WaveJSON</a></p>\s*)<pre><code class="language-wavedrom">.*?</code></pre>', '$1')
         }
         $body = [regex]::Replace($body, '(?i)<p><a href="[^"]+\.json">WaveJSON</a></p>', '')
+        $pictures = [Collections.Generic.Dictionary[string,string]]::new()
         $body = [regex]::Replace($body, '<img\b[^>]*\bsrc="([^"]+)"[^>]*>', {
             param($match)
             $ref = [Net.WebUtility]::HtmlDecode($match.Groups[1].Value)
@@ -213,8 +212,34 @@ try {
             if (-not $path.StartsWith($root + [IO.Path]::DirectorySeparatorChar) -or -not [IO.File]::Exists($path)) {
                 throw "图片路径未包含在交付中: $ref"
             }
-            $uri = [Uri]::new($path).AbsoluteUri
-            return '<img src="' + $uri + '" alt="设计图">'
+            $mime = @{'.svg'='image/svg+xml'; '.png'='image/png'; '.jpg'='image/jpeg'; '.jpeg'='image/jpeg'; '.webp'='image/webp'; '.gif'='image/gif'}[[IO.Path]::GetExtension($path).ToLowerInvariant()]
+            if (-not $mime) { throw "Unsupported embedded image: $ref" }
+            if ($word) {
+                $id = 'RVGPICTURE' + [guid]::NewGuid().ToString('N')
+                $pictures.Add($id, $path)
+                return '<img src="' + $id + '">'
+            }
+            $bytes = [IO.File]::ReadAllBytes($path)
+            $sizeAttributes = ''
+            if ($mime -eq 'image/svg+xml') {
+                $svg = [xml]::new()
+                $svg.XmlResolver = $null
+                $svg.Load($path)
+                $dimensions = $svg.DocumentElement.GetAttribute('viewBox').Trim() -split '[,\s]+'
+                if ($dimensions.Count -eq 4) {
+                    $w = [double]::Parse($dimensions[2], [cultureinfo]::InvariantCulture)
+                    $h = [double]::Parse($dimensions[3], [cultureinfo]::InvariantCulture)
+                } else {
+                    $w = [double]($svg.DocumentElement.GetAttribute('width') -replace 'px$','')
+                    $h = [double]($svg.DocumentElement.GetAttribute('height') -replace 'px$','')
+                }
+                if ($w -le 0 -or $h -le 0) { throw "Invalid SVG dimensions: $ref" }
+                $scale = [Math]::Min(1,[Math]::Min(600/$w, 820/$h))
+                $w = [Math]::Max(1,[Math]::Round($w*$scale))
+                $h = [Math]::Max(1,[Math]::Round($h*$scale))
+                $sizeAttributes = ' width="' + $w + '" height="' + $h + '"'
+            }
+            return '<img src="data:' + $mime + ';base64,' + [Convert]::ToBase64String($bytes) + '"' + $sizeAttributes + ' alt="设计图">'
         })
         # 与成品使用同一目录，导入时保留 WaveJSON 等本地相对链接。
         $html = Join-Path $entry.DirectoryName ('.render-' + [guid]::NewGuid() + '.html')
@@ -225,8 +250,24 @@ try {
         $widths = [Collections.Generic.List[object]]::new()
         $body = [regex]::Replace($body, '(?is)<table>.*?</table>', { param($m) Format-ReadableTable $m $widths })
         $style = 'body{font-family:Calibri,"Microsoft YaHei",sans-serif;font-size:11pt;color:#182331}h1,h2,h3{color:#162e48}table{border-collapse:collapse;margin:auto;width:100%;font-size:9pt}table,tr,th,td{background:transparent}th,td{text-align:center;border:1px solid #b6c2cb;padding:4px}pre,code{font-family:Consolas,"Microsoft YaHei",monospace;font-size:9pt}'
+        $finalBase = [IO.Path]::Combine($entry.DirectoryName, $entry.BaseName)
+        $pendingBase = Join-Path $render ('final-' + [guid]::NewGuid())
+        # Writer's HTML importer may ignore the stylesheet for table borders.
+        $body = [regex]::Replace($body, '(?is)<table\b.*?</table>', {
+            param($m)
+            $color = '#586675'
+            $tableHtml = [regex]::Replace($m.Value,'(?i)<table\b([^>]*)>',('<table$1 border="1" frame="box" rules="all" cellspacing="0" cellpadding="4" bordercolor="' + $color + '">'),1)
+            return [regex]::Replace($tableHtml, '(?i)<(td|th)\b([^>]*)>', {
+                param($cell)
+                $attr = $cell.Groups[2].Value
+                $edge = "border:0.75pt solid $color;"
+                if ($attr -match 'style="') { $attr = $attr -replace 'style="', ('style="' + $edge) }
+                else { $attr += ' style="' + $edge + '"' }
+                return '<' + $cell.Groups[1].Value + $attr + '>'
+            })
+        })
+        if ($word) { $body = $body -replace '<img src="(RVGPICTURE[a-f0-9]+)">', '$1' }
         [IO.File]::WriteAllText($html, "<html><head><meta charset='utf-8'><style>$style</style></head><body>$body</body></html>")
-        $base = [IO.Path]::Combine($entry.DirectoryName, $entry.BaseName)
         if ($word) {
           $doc = $null
           try {
@@ -234,7 +275,6 @@ try {
                 $doc = $word.Documents.Open($html, $false, $true, $false)
             } catch {
                 $openError = $_.Exception.Message
-                if ($office -and $Backend -eq 'Auto') { throw }
                 # A Word session can refuse HTML document-open events but still import the file.
                 try {
                     $doc = $word.Documents.Add()
@@ -242,6 +282,11 @@ try {
                 } catch {
                     throw "Documents.Open: $openError / Documents.Add + InsertFile: $($_.Exception.Message)"
                 }
+            }
+            foreach ($picture in $pictures.GetEnumerator()) {
+                $range = $doc.Content.Duplicate
+                if (-not $range.Find.Execute($picture.Key)) { throw "Word 未定位图片位置：$($picture.Value)" }
+                $null = $doc.InlineShapes.AddPicture($picture.Value, $false, $true, $range)
             }
             $doc.ActiveWindow.View.Type = 3 # wdPrintView
             $doc.PageSetup.PaperSize = 7 # wdPaperA4
@@ -260,6 +305,15 @@ try {
                 $weights = @()
                 if ($widths.Count -eq $doc.Tables.Count) { $weights = $widths[$tableIndex] }
                 $tableIndex++
+                $rgb = 0x586675
+                $bgr = (($rgb -band 255) -shl 16) -bor ($rgb -band 65280) -bor (($rgb -shr 16) -band 255)
+                $table.Borders.Enable = 1
+                $table.Borders.OutsideLineStyle = 1
+                $table.Borders.InsideLineStyle = 1
+                $table.Borders.OutsideLineWidth = 6
+                $table.Borders.InsideLineWidth = 6
+                $table.Borders.OutsideColor = $bgr
+                $table.Borders.InsideColor = $bgr
                 if ($specTable) {
                     $weights = if ($first -eq '对应功能') { @(0.28,0.32,0.40) } else { @(0.24,0.25,0.51) }
                 }
@@ -285,8 +339,8 @@ try {
                 $shape.Range.ParagraphFormat.Alignment = 1
                 $shape.Range.ParagraphFormat.KeepTogether = -1
             }
-            $doc.SaveAs2("$base.doc", 0) # wdFormatDocument97
-            $doc.ExportAsFixedFormat("$base.pdf", 17) # wdExportFormatPDF
+            $doc.SaveAs2("$pendingBase.doc", 0) # wdFormatDocument97
+            $doc.ExportAsFixedFormat("$pendingBase.pdf", 17) # wdExportFormatPDF
             $doc.Close(0)
             $doc = $null
           } catch {
@@ -294,12 +348,7 @@ try {
             if ($doc) {
                 try { $doc.Close(0) } catch { Write-Warning "Word Close: $($_.Exception.Message)" }
             }
-            if ($Backend -eq 'Word' -or -not $office) {
-                throw "> ERR: [Export] Word 导出 $($entry.FullName) 失败：$conversionError。可在同一会话使用 -CheckWordFolders 检查工作目录。"
-            }
-            Write-Warning "Word 导出失败，改用 LibreOffice Writer：$conversionError"
-            try { $word.Quit() } catch { Write-Warning "Word Quit: $($_.Exception.Message)" }
-            $word = $null
+            throw "> ERR: [Export] Word 导出 $($entry.FullName) 失败：$conversionError。可在同一会话使用 -CheckWordFolders 检查工作目录。"
           }
         }
         if (-not $word) {
@@ -311,8 +360,11 @@ try {
                 & $office.Source "-env:UserInstallation=$profile" --headless --convert-to $filter --outdir $render $html | Out-Host
                 $converted = Join-Path $render ([IO.Path]::GetFileNameWithoutExtension($html) + ".$ext")
                 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $converted -PathType Leaf)) { throw "LibreOffice 转换失败: $filter" }
-                Move-Item -LiteralPath $converted -Destination "$base.$ext" -Force
+                Move-Item -LiteralPath $converted -Destination "$pendingBase.$ext" -Force
             }
+        }
+        foreach ($ext in 'doc','pdf') {
+            Move-Item -LiteralPath "$pendingBase.$ext" -Destination "$finalBase.$ext" -Force
         }
         try { Remove-Item -LiteralPath $html } catch [IO.IOException] { $lockedHtml.Add($html) }
         $html = $null

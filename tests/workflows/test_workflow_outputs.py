@@ -280,7 +280,12 @@ class FullWorkflow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as base:
             root = Path(base)
             rtl, tb, spec, expected = [root / name for name in ("mux.v", "witness.v", "spec.json", "expected.json")]
-            rtl.write_text("module choose(input a,b,sel,output y);assign y=sel?b:a;endmodule")
+            from verilog_generator.formatting.render import format_file
+            header = (Path(__file__).resolve().parents[1]/"checks/module_header.txt").read_text(encoding="utf8")
+            rtl.write_text(header.replace("UNIT", "choose").replace("PURPOSE_EN", "Select one input.").replace("PURPOSE_ZH", "选择输入。")
+                           + "\nmodule choose(\ninput a, // first input\ninput b, // second input\ninput sel, // select b\noutput y // selected input\n);"
+                             "\n// Route the selected input.\nassign y=sel?b:a;endmodule", encoding="utf8")
+            format_file(rtl, write=True)
             tb.write_text('module witness;reg a,b,s;wire y;choose dut(a,b,s,y);initial begin a=0;b=1;s=0;'
                           '#1;$display("RVG_TRACE %0d",y);s=1;#1;$display("RVG_TRACE %0d",y);$finish;end endmodule')
             spec.write_text(json.dumps({"name": "choose", "ports": [

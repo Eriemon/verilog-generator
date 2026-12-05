@@ -14,7 +14,7 @@ from verilog_generator.formatting.regions import BANNER as REGION_BANNER, REGION
 
 
 CLOSE = {"end", "endcase", "endgenerate", "endfunction", "endtask", "endmodule"}
-OPEN = {"begin", "generate", "function", "task"}
+OPEN = {"begin", "generate"}
 MODULE_HEADER = re.compile(r"(?m)^[ \t]*//[ \t]*(?:Module Name|模块名称)[ \t]*[:：]")
 
 def region_text(text, path=None, labels=None):
@@ -30,16 +30,19 @@ def region_text(text, path=None, labels=None):
         raise ValueError("区域修正改变了语法结构")
     return result, findings
 
+HEADER_FIELDS = (
+    ("English", ("Company", "Engineer", "Create Date", "Design Name", "Module Name",
+                 "Description", "Simulations", "Referrences", "Dependencies", "Version", "Revision Date", "History"),
+     "Time             Version     Revised by        Contents"),
+    ("Chinese", ("版权归属", "开发人员", "创建日期", "设计名称", "模块名称", "模块说明",
+                 "仿真工程", "参考资料", "依赖文件", "当前版本", "修订日期", "修订历史"),
+     "时间             版本        修订人            修订内容"),
+)
+
+
 def _header(name):
     lines = []
-    for language, fields, history_columns in (
-        ("English", ("Company", "Engineer", "Create Date", "Design Name", "Module Name",
-                     "Description", "Simulations", "Referrences", "Dependencies", "Version", "Revision Date", "History"),
-         "Time             Version     Revised by        Contents"),
-        ("Chinese", ("版权归属", "开发人员", "创建日期", "设计名称", "模块名称", "模块说明",
-                     "仿真工程", "参考资料", "依赖文件", "当前版本", "修订日期", "修订历史"),
-         "时间             版本        修订人            修订内容"),
-    ):
+    for language, fields, history_columns in HEADER_FIELDS:
         lines.append(language.center(82, "/"))
         for label in fields:
             value = name if label in {"Module Name", "模块名称"} else ""
@@ -58,20 +61,23 @@ def _modules(tree):
 def _split_plain_declarations(text, tree):
     data = text.encode("utf-8")
     edits = []
-    for module in _modules(tree):
-        for node in module.members:
-            if node.kind.name not in {"DataDeclaration", "NetDeclaration"}:
-                continue
-            names = [n for n in node.declarators if isinstance(n, syntax.SyntaxNode)]
-            if len(names) < 2 or node.attributes:
-                continue
-            start, stop = node.sourceRange.start.offset, node.sourceRange.end.offset
-            original = data[start:stop]
-            if b"//" in original or b"/*" in original or b"`" in original:
-                continue
-            prefix = data[start:names[0].sourceRange.start.offset]
-            parts = [prefix + data[n.sourceRange.start.offset:n.sourceRange.end.offset] + b";" for n in names]
-            edits.append((start, stop, b"\n".join(parts)))
+    def collect(node):
+        if not isinstance(node, syntax.SyntaxNode) or node.kind.name not in {"DataDeclaration", "NetDeclaration"}:
+            return
+        if node.parent.kind.name not in {"ModuleDeclaration", "GenerateRegion", "GenerateBlock",
+                                         "FunctionDeclaration", "TaskDeclaration", "SequentialBlockStatement"}:
+            return
+        names = [n for n in node.declarators if isinstance(n, syntax.SyntaxNode)]
+        if len(names) < 2 or node.attributes:
+            return
+        start, stop = node.sourceRange.start.offset, node.sourceRange.end.offset
+        original = data[start:stop]
+        if b"//" in original or b"/*" in original or b"`" in original:
+            return
+        prefix = data[start:names[0].sourceRange.start.offset]
+        parts = [prefix + data[n.sourceRange.start.offset:n.sourceRange.end.offset] + b";" for n in names]
+        edits.append((start, stop, b"\n".join(parts)))
+    tree.root.visit(collect)
     for start, stop, replacement in reversed(edits):
         data = data[:start] + replacement + data[stop:]
     return data.decode("utf-8")
@@ -152,6 +158,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     data = text.encode("utf-8")
     module_names = {m.header.moduleKeyword.location.offset: m.header.name.valueText for m in modules}
     header_ends = set()
+    named_begins, block_name_ends, subroutine_headers = set(), set(), set()
     case_headers = set()
     literal_continuations = set()
     compact_statements = set()
@@ -167,6 +174,13 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             instance_names.add(first_instance.sourceRange.start.offset)
     def record_layout(node):
         if isinstance(node, syntax.SyntaxNode):
+            if node.kind.name in {"GenerateBlock", "SequentialBlockStatement"}:
+                name = getattr(node, "beginName", None) or getattr(node, "blockName", None)
+                if name:
+                    named_begins.add(node.begin.location.offset)
+                    block_name_ends.add(name.name.location.offset)
+            if node.kind.name in {"FunctionDeclaration", "TaskDeclaration"}:
+                subroutine_headers.add(node.semi.location.offset)
             if node.kind.name == "AlwaysBlock":
                 process_starts.add(node.sourceRange.start.offset)
                 process_ends.add(node.getLastToken().location.offset)
@@ -194,7 +208,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     line = prev = ""
     header = False
     in_mapping = False
-    comment_column = 48
+    comment_columns = [48]
 
     def flush():
         nonlocal line
@@ -215,6 +229,10 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
         offset = token.location.offset
         if offset < cursor:
             continue
+        # Inherit the enclosing banner on entry and restore it when leaving a block.
+        del comment_columns[depth + 1:]
+        if len(comment_columns) <= depth:
+            comment_columns.append(comment_columns[-1])
         gap = data[cursor:offset].decode("utf-8")
         cursor = offset + len(word.encode("utf-8"))
         module_name = module_names.get(offset)
@@ -223,7 +241,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             flush()
             inline = re.match(r"^[ \t]*(//[^\r\n]*)", gap)
             if inline and lines and prev:
-                pad = max(1, comment_column - _display_width(lines[-1]))
+                pad = max(1, comment_columns[-1] - _display_width(lines[-1]))
                 lines[-1] += " " * pad + inline[1]
                 gap = gap[inline.end():]
         if module_name is not None and MODULE_HEADER.search(gap):
@@ -242,8 +260,9 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
         for raw in leading:
             comment = raw.strip()
             if REGION_BANNER.fullmatch(comment):
-                comment_column = _display_width("\t" * depth + comment[:-2])
-                if not header and lines and lines[-1]:
+                comment_columns[-1] = _display_width("\t" * depth + comment[:-2])
+                after_block_name = index > 0 and tokens[index - 1].location.offset in block_name_ends
+                if (not header or prev == ",") and not after_block_name and lines and lines[-1]:
                     lines.append("")
             if comment and not comment.startswith("// ---- RVG /"):
                 lines.append(("\t" * depth if comment.startswith("//") else "") + raw.lstrip())
@@ -256,7 +275,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
         if module_name is not None:
             flush()
             header = True
-            comment_column = 48
+            comment_columns[-1] = 48
             if not own_header:
                 if lines and lines[-1]:
                     lines.append("")
@@ -276,7 +295,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
         if word == "(" or (word == "@" and prev == "always") or (word == "begin" and prev == ")"):
             join = False
         if word == "[":
-            join = prev in {"input", "output", "inout", "reg", "wire", "signed", "parameter", "localparam"}
+            join = prev in {"input", "output", "inout", "reg", "wire", "signed", "function", "automatic", "parameter", "localparam"}
         if offset in instance_names or offset in literal_continuations:
             join = False
         if offset in compact_statements or (prev in {"!", "~"} and token.kind.name in {"Identifier", "IntegerLiteral"}):
@@ -303,7 +322,8 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             flush()
             depth += 1
             header = False
-        elif word in OPEN or offset in case_headers:
+        elif ((word in OPEN and offset not in named_begins) or offset in block_name_ends
+              or offset in subroutine_headers or offset in case_headers):
             flush()
             depth += 1
         elif word in CLOSE or (word == ";" and parens == 0):
@@ -325,6 +345,22 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     return candidate
 
 
+def replace_source(path, raw, updated):
+    """Replace an unchanged source atomically, preserving its permissions."""
+    if path.is_symlink():
+        raise ValueError("拒绝替换符号链接")
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        temp.write_bytes(updated)
+        temp.chmod(stat.S_IMODE(path.stat().st_mode))
+        if path.read_bytes() != raw:
+            raise ValueError("源文件在格式化过程中已修改")
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def format_file(path, write=False, regions_only=False, *, labels=None, align_instance_columns=False):
     path = Path(path)
     raw = path.read_bytes()
@@ -340,18 +376,7 @@ def format_file(path, write=False, regions_only=False, *, labels=None, align_ins
     if "\r\n" in before and "\n" not in before.replace("\r\n", ""):
         result = result.replace("\r\n", "\n").replace("\n", "\r\n")
     if write and result != before:
-        if path.is_symlink():
-            raise ValueError("拒绝替换符号链接")
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-            temp = Path(handle.name)
-        try:
-            temp.write_bytes(result.encode("utf-8-sig" if bom else "utf-8"))
-            temp.chmod(stat.S_IMODE(path.stat().st_mode))
-            if path.read_bytes() != raw:
-                raise ValueError("源文件在格式化过程中已修改")
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+        replace_source(path, raw, result.encode("utf-8-sig" if bom else "utf-8"))
     return before, result
 
 

@@ -1,9 +1,15 @@
-"""只读静态检查。一次编译共用语法树、展开信息与数据流诊断。"""
+"""基于同一语法树检查 RTL；按需写回注释对齐并从磁盘复核。"""
+import hashlib
+from pathlib import Path
+
 import pyslang
 from pyslang import analysis, ast, syntax
 
 from verilog_generator.rtl.parse import parse_files
-from verilog_generator.checks.structure import drivers, module_findings, nodes
+from verilog_generator.formatting.render import replace_source
+from verilog_generator.checks.structure import drivers, module_findings, nodes, signal_comments
+from verilog_generator.checks.procedural_paths import procedural_findings
+from verilog_generator.checks.comments import body_comments, header_findings, is_comment_rule
 
 
 def architecture(tree):
@@ -33,19 +39,44 @@ def architecture(tree):
     return results
 
 
-def review(files, includes, architecture_checks=False):
+def review(files, includes, architecture_checks=False, *, hardware=True, comment_files=None, labels=None, fix_alignment=False):
     manager, tree = parse_files(files, includes)
     compilation = ast.Compilation()
     compilation.addSyntaxTree(tree)
     diagnostics = list(compilation.getAllDiagnostics())
     structural = []
-    if not any(d.isError() for d in diagnostics):
+    sources, edits = {}, {}
+    owned = {Path(p).resolve() for p in (files if comment_files is None else comment_files)}
+    elaborated = not any(d.isError() for d in diagnostics)
+    if elaborated:
         analyzer = analysis.AnalysisManager()
         analyzer.analyze(compilation)
         diagnostics.extend(analyzer.getDiagnostics())
         structural.extend(drivers(compilation, analyzer))
+        if hardware:
+            structural.extend(procedural_findings(compilation))
         for module in nodes(tree.root, {"ModuleDeclaration"}):
+            structural.extend(header_findings(module))
+            structural.extend(body_comments(module, labels))
+            structural.extend(signal_comments(module, manager, sources, edits))
             structural.extend(module_findings(module, architecture_checks))
+    if fix_alignment and edits:
+        editable = {Path(p).resolve() for p in files if not Path(p).is_symlink()} & owned
+        aligned = {}
+        for buffer, changes in edits.items():
+            path = Path(manager.getFullPath(buffer))
+            if path.resolve() not in editable:
+                continue
+            original = sources[buffer]
+            updated = bytearray(original)
+            for (start, end), spaces in sorted(changes.items(), reverse=True):
+                updated[start:end] = spaces
+            replace_source(path, original, updated)
+            aligned[str(path.resolve())] = hashlib.sha256(updated).hexdigest()
+        if aligned:
+            report = review(files, includes, architecture_checks, hardware=hardware, comment_files=owned, labels=labels)
+            report["aligned_files"] = aligned
+            return report
     engine = pyslang.DiagnosticEngine(manager)
     findings = []
     for level, rule, message, location in structural:
@@ -61,8 +92,15 @@ def review(files, includes, architecture_checks=False):
             loc = node.sourceRange.start
             findings.append({"level": level, "file": str(manager.getFileName(loc)),
                              "line": manager.getLineNumber(loc), "rule": "architecture", "message": message})
-    return {"passed": not any(f["level"] in {"error", "finding"} for f in findings),
-            "findings": findings, "architecture": "source_lower_bound" if architecture_checks else "not_run"}
+    checked = hardware and not any(d.isError() for d in diagnostics)
+    structural_passed = not any(f["level"] in {"error", "finding"} for f in findings)
+    comments_passed = None
+    if elaborated:
+        comments_passed = not any(is_comment_rule(f["rule"]) and Path(f["file"]).resolve() in owned for f in findings)
+    return {"passed": structural_passed and comments_passed, "structural_passed": structural_passed,
+            "comments_passed": comments_passed, "aligned_files": {},
+            "findings": findings, "procedural_paths_checked": checked, "continuous_drivers_checked": checked,
+            "architecture": "source_lower_bound" if architecture_checks else ("procedural_paths" if checked else "not_run")}
 
 
 if __name__ == "__main__":

@@ -17,3 +17,9 @@ main 汇总五项结果。Python 探针读取锁定版本并在目标解释器�
 总技能在打包及布局自检时核对 existing_rtl.py，以确保既有工程的分类与源码提取入口可导入。总技能的必需文件还包括交付目标和阶段编排实现、宿主 Goal 调用说明，以确保安装后可恢复目标编排。
 
 紧凑写法、分支化简和比较判断优化只携带技能入口。`REQUIRED` 中对应的空元组表示没有额外脚本；`layout_issues` 仍检查各自的 SKILL.md 及其名称，安装器从同一清单枚举并打包这些目录。
+
+generate-block、function、task 是三个仅含 Markdown 的专项，列入 REQUIRED 后由安装器同目录分发，并由环境检查确认各自的 SKILL.md 存在。三者共用现有格式化与审查实现。
+
+源码布局和安装时核对 review 随包提供 checks/procedural_paths.py，默认过程路径筛查与 review 共用已安装的 pyslang。
+
+安装布局核对检查 `checks/comments.py` 随 review 分发，以便默认命令和编码交接均能执行注释验收。

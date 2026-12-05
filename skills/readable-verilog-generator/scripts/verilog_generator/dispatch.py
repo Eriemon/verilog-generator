@@ -12,11 +12,16 @@ import tempfile
 import uuid
 from urllib.parse import quote
 
-from .orchestration import WORKSPACE_ENTRY, attach_plan, host_handoff, task_contract, workspace_handoff
+from .orchestration import WORKSPACE_ENTRY, attach_plan, host_handoff, attach_progress, task_contract, workspace_handoff
 from .existing_rtl import FLOWS, source_spec, task_type as select_task_type
 from .models.golden import cases_for, dependency_hashes, digest, run_model
 from .workspaces.layout import workspace, protected, source_issues
 
+BLOCK_SKILLS = (
+    ("generate-block", "涉及展开期的生成循环或条件分支时", "核对 genvar、命名层次、展开条件与内层分组"),
+    ("function", "声明、调用或审查 Verilog 函数时", "核对返回覆盖、局部变量及调用路径"),
+    ("task", "声明、调用或审查 Verilog 任务时", "核对参数写回、时序、局部声明和调用依赖"),
+)
 
 def assign_skills(result):
     """给同一阶段列出可并行的不同职责，next_skill 继续表示主责。"""
@@ -71,18 +76,21 @@ def assign_skills(result):
         ]),
     }
     primary, support = teams[lead]
-    if lead == "generate":
-        support.append(("pipeline", "规格要求切分长组合路径或分支流水化时", "按已确认延迟划分寄存级，对齐数据、使能和控制"))
+    if result.get("implementation_target", {}).get("kind") != "simulation" and (
+            lead == "generate" or result["status"] == "repair_comb_path"):
+        support.append(("pipeline", "编写硬件 RTL 或修订组合长路径时", "动笔前列寄存边界、循环携带依赖、动态选路与算术级数，按已确认延迟设计数据通路"))
     if result.get("task_type") == "debug" and lead == "debug":
         support.append(("spec", "首次读取已有代码现状或期望有歧义时", "对照 source_spec、已有需求及失败用例，区分实现事实与期望"))
     if lead in {"generate", "edit"} or (lead == "verify" and result["status"] in {"write_testbench", "repair_trace"}):
         support.append(("compact", "进入本次 Verilog 撰写或修改阶段时", "动笔前与主责同轮读取，逐分支选择紧凑写法并保留作用域和执行顺序"))
     if lead in {"generate", "edit", "format", "review"}:
         support.append(("classify", "编写、整理或核对 RTL 的功能分组与过程注释时", "将 reg、wire、assign 和 always 分区再按职责归组，逐块核对用途说明"))
+    if lead in {"generate", "edit", "format", "review", "verify"}:
+        support.extend(BLOCK_SKILLS)
     if lead in {"spec", "model", "generate", "edit", "format", "verify", "debug", "manual"}:
         support.extend([
             ("fsm", "本阶段涉及状态机时", "按转移表核对三段分工、非法恢复及输出采样拍"),
-            ("always", "本阶段涉及过程触发、寄存器更新或组合译码时", "核对时序块的单一写入目标、复位使能优先级与组合覆盖"),
+            ("always", "本阶段涉及过程触发、寄存器更新或组合译码时", "判断时序块中的各目标是否适合拆分，核对复位使能优先级与组合覆盖"),
         ])
     workspace_task = {
         "await_confirmation": "绑定交给用户的规格版本、示例表和波形文件",
@@ -232,7 +240,7 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
         if not safe_snapshot:
             raise ValueError("调度产物目录及任务记录不能为链接")
         return dispatch_existing(work, folder, kind, goal, sources, bench, includes, top,
-                                 pass_marker, fail_marker, host_observation)
+                                 pass_marker, fail_marker, host_observation, dsh_session)
     if legacy:
         modern = work / "reports/workflow/task.json"
         if (modern.is_file() and not any(protected(p) for p in (modern.parent.parent, modern.parent, modern))
@@ -364,7 +372,7 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
         lock.rmdir()
 
 
-def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, pass_marker, fail_marker, observation):
+def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, pass_marker, fail_marker, observation, dsh_session=None):
     """Freeze the as-built spec, then hand off the entire route to the host without initializing a design project."""
     folder.mkdir(parents=True, exist_ok=True)
     lock = folder / ".dispatch-lock"
@@ -374,6 +382,8 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
         previous = json.loads(task_file.read_bytes()) if task_file.is_file() else {}
         same = previous.get("task_type") == kind and (goal is None or goal.strip() == previous.get("objective"))
         task = dict(previous) if same else {"task_type": kind, "objective": None}
+        if dsh_session:
+            task["dsh_session"] = dsh_session
         if goal is not None:
             if not goal.strip():
                 raise ValueError("--goal 需要具体的交付目标")
@@ -402,6 +412,9 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
                 stage["required_if_creating_or_moving_files"] = [WORKSPACE_ENTRY]
             if kind == "optimize":
                 stage.setdefault("support", {})["长组合路径需要分级打拍或验证流水延迟时"] = "../readable-verilog-pipeline/SKILL.md"
+            if stage["skill"] in {"readable-verilog-edit", "readable-verilog-review", "readable-verilog-verify"}:
+                stage.setdefault("support", {}).update({when: f"../readable-verilog-{name}/SKILL.md"
+                                                       for name, when, _ in BLOCK_SKILLS})
         result = {"passed": False, "task_type": kind, "task": task, "host_goal": handoff,
                   "plan": {"stages": stages, "changed": not same}}
         files = inputs.get("sources", [])
@@ -446,6 +459,7 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
         result.update(status=status, next_skill="readable-verilog-" + lead, next_action=action)
         assign_skills(result)
         workspace_handoff(action, result["active_skills"][0]["entry"])
+        attach_progress(result)
         if action["kind"] != "wait_for_user":
             save(task_file, task)
         save(folder / "last-run.json", result)
@@ -712,7 +726,11 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             break
     if reusable and not design_only and report_path.is_file() and state.get("verification_sha256") == digest(report_path):
         prior = json.loads(report_path.read_text(encoding="utf-8"))
-        if (prior.get("design_verified") and prior.get("process_comments_checked") and prior.get("invocation") == invocation
+        if (prior.get("design_verified") and prior.get("review", {}).get("comments_passed") is True
+                and "aligned_files" in prior.get("review", {})
+                and prior.get("process_comments_checked") and prior.get("port_comments_checked")
+                and (target.get("kind") == "simulation" or prior.get("review", {}).get("continuous_drivers_checked"))
+                and prior.get("invocation") == invocation
                 and prior.get("verified_sources") == verified_sources
                 and prior.get("revision") == revision and prior.get("golden") == str(golden)
                 and prior.get("golden_sha256") == state["golden_sha256"]):
@@ -722,6 +740,30 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         labels = region_labels(language, document.get("region_titles", {}))
     except ValueError as error:
         return step("spec", "revise", question=str(error))
+    from .checks.comments import is_comment_rule
+    owned_rtl = {p for p in (Path(source).resolve() for source in sources)
+                 if p.is_relative_to(work / "rtl") or (layout["legacy"] and p.parent == work)}
+    review_report = review(sources, includes, hardware=target.get("kind") != "simulation", comment_files=owned_rtl, labels=labels, fix_alignment=True)
+    missing_comments = [f for f in review_report["findings"] if is_comment_rule(f["rule"])
+                        and Path(f["file"]).resolve() in owned_rtl]
+    verified_sources.update(review_report["aligned_files"])
+    if review_report["aligned_files"]:
+        evidence["aligned_files"] = list(review_report["aligned_files"])
+    advice = [f for f in review_report["findings"] if f["rule"] == "always.multiple_registers"
+              and Path(f["file"]).resolve() in owned_rtl]
+    if advice:
+        evidence["always_advice"] = advice
+    if not review_report["structural_passed"]:
+        blockers = [f for f in review_report["findings"] if f["level"] in ("error", "finding")]
+        issue = next((f for f in blockers if f["rule"] != "architecture.procedural_path"), None)
+        if issue is None:
+            return step("edit", "repair_comb_path", paths=blockers, review=review_report, **evidence)
+        raw = f"{issue['file']}:{issue['line']}: error: {issue['rule']} {issue['message']}"
+        detail = diagnose(sources, "elaboration", raw, includes=includes)
+        return step("debug", "diagnose_structure", review=review_report, diagnosis=detail, **evidence)
+    if missing_comments:
+        status = "document_always" if all(f["rule"] == "always.missing_comment" for f in missing_comments) else "document_blocks"
+        return step("edit", status, missing_comments=missing_comments, **evidence)
     differences = []
     region_findings = []
     for path in sources:
@@ -749,18 +791,12 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         if not keep_layout or not keep_layout.strip():
             return step("format", "inspect_format", files=differences, **evidence)
         evidence["retained_layout"] = {"files": differences, "reason": keep_layout}
-    review_report = review(sources, includes)
-    if not review_report["passed"]:
-        issue = next(f for f in review_report["findings"] if f["level"] in ("error", "finding"))
-        raw = f"{issue['file']}:{issue['line']}: error: {issue['rule']} {issue['message']}"
-        detail = diagnose(sources, "elaboration", raw, includes=includes)
-        return step("debug", "diagnose_structure", review=review_report, diagnosis=detail, **evidence)
-    owned_rtl = {p for p in (Path(source).resolve() for source in sources)
-                 if p.is_relative_to(work / "rtl") or (layout["legacy"] and p.parent == work)}
-    missing_comments = [f for f in review_report["findings"] if f["rule"] == "always.missing_comment"
-                        and Path(f["file"]).resolve() in owned_rtl]
-    if missing_comments:
-        return step("edit", "document_always", missing_comments=missing_comments, **evidence)
+    parameter_names = [f for f in review_report["findings"] if f["rule"] == "parameter.prefix"
+                       and Path(f["file"]).resolve() in owned_rtl]
+    if parameter_names:
+        first = parameter_names[0]
+        return step("edit", "repair_interface", problem=f"{first['file']}:{first['line']}: {first['message']}",
+                    parameter_findings=parameter_names, **evidence)
     try:
         modules = load_spec(spec)
         check_ports(modules, sources, includes)
@@ -805,7 +841,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("debug", "diagnose_mismatch", functional_verdict="fail", first_mismatch=mismatch, diagnosis=detail, **evidence)
     if any(digest(Path(p)) != sha for p,sha in verified_sources.items()):
         raise ValueError("对拍期间 RTL 或 TB 已更新，请重跑")
-    verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, process_comments_checked=True, functional_verdict="pass",
+    verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, process_comments_checked=True, port_comments_checked=True, functional_verdict="pass",
                     verified_sources=verified_sources, **evidence)
     verified.update(invocation=invocation, golden_sha256=state["golden_sha256"])
     save(report_path, verified)

@@ -1,4 +1,5 @@
 """独立验证调度、用户确认、模型退回与真实 RTL 对拍。"""
+import re
 import json
 import os
 import subprocess
@@ -209,7 +210,9 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(issues["model_cases[0].checks[0].outputs"], "spec")
             self.assertIn("stages", compact_report(selection, "first.json")["plan"])
             brief = compact_report(first, "first.json", brief=True)
-            self.assertNotIn("plan", brief)
+            self.assertEqual(brief["current_order"], 2)
+            self.assertEqual(brief["stage_progress"]["todos"][1]["status"], "in_progress")
+            self.assertTrue(all("skill" in row and "role" in row for row in brief["active_skills"]))
             self.assertTrue(brief["next_action"]["wait_for_user_reply"])
             prepared = brief["next_action"]["after_user_reply"]
             self.assertEqual(prepared["argv_template"], action["argv_template"])
@@ -311,7 +314,8 @@ class DesignDispatch(unittest.TestCase):
                                                         "readable-verilog-fpga", "readable-verilog-bus",
                                                         "readable-verilog-fsm", "readable-verilog-always",
                                                         "readable-verilog-compact", "readable-verilog-pipeline",
-                                                        "readable-verilog-classify"})
+                                                        "readable-verilog-classify", "readable-verilog-generate-block",
+                                                        "readable-verilog-function", "readable-verilog-task"})
         for row in support:
             self.assertTrue((main / row["entry"]).is_file())
             self.assertTrue(row["when"] and row["task"])
@@ -377,9 +381,15 @@ class DesignDispatch(unittest.TestCase):
                 self.assertEqual(action["required_if_creating_or_moving_files"], ["../readable-verilog-workspace/SKILL.md"])
             else:
                 self.assertEqual(action["required_entries"], [f"../readable-verilog-{lead}/SKILL.md",
+                                                              *(["../readable-verilog-pipeline/SKILL.md"] if lead == "generate" else []),
                                                               "../readable-verilog-compact/SKILL.md",
                                                               *(["../readable-verilog-classify/SKILL.md"] if lead in ("generate", "edit") else []),
                                                               "../readable-verilog-workspace/SKILL.md"])
+        for target in ("fpga", "asic", "simulation"):
+            result = assign_skills({"next_skill": "readable-verilog-generate", "status": "write_rtl",
+                                    "implementation_target": {"kind": target}})
+            entries = next_action(result, {})["required_entries"]
+            self.assertEqual("../readable-verilog-pipeline/SKILL.md" in entries, target != "simulation")
 
     def test_target_discussion_and_parallel_fpga_bus_routing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -511,7 +521,9 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(cli.returncode, 1, cli.stderr)
             writing = json.loads(cli.stdout)["next_action"]
             self.assertEqual(writing["kind"], "write_rtl")
+            self.assertIn("英中头", writing["instruction"])
             self.assertEqual(writing["required_entries"], ["../readable-verilog-generate/SKILL.md",
+                                                          "../readable-verilog-pipeline/SKILL.md",
                                                           "../readable-verilog-compact/SKILL.md",
                                                           "../readable-verilog-classify/SKILL.md",
                                                           "../readable-verilog-workspace/SKILL.md"])
@@ -522,28 +534,79 @@ class DesignDispatch(unittest.TestCase):
             self.assertEqual(len(json.loads(frozen_path.read_text())["trace"]), 2)
             model.write_text(model.read_text() + "\n# equivalent implementation revision\n")
             self.assertNotEqual(dispatch(root)["golden"], frozen["golden"])
-            rtl.write_text("module toggle(input a,output y);assign y=~a;endmodule")
-            self.assertEqual(dispatch(root, sources=[rtl])["next_skill"], "readable-verilog-format")
+            header = (Path(__file__).resolve().parents[1]/"checks/module_header.txt").read_text(encoding="utf8")
+            header = header.replace("UNIT", "toggle").replace("PURPOSE_EN", "Invert the input.").replace("PURPOSE_ZH", "输入取反。")
+            def write_rtl(body):
+                rtl.write_text(header + body, encoding="utf8")
+
+            rtl.write_text("module toggle(input a,output y);\n// Invert input.\nassign y=~a;endmodule")
+            preview = dispatch(root, sources=[rtl])
+            self.assertEqual(preview["status"], "document_blocks")
+            self.assertIn("header.missing", {f["rule"] for f in preview["missing_comments"]})
+            self.assertEqual(preview["next_skill"], "readable-verilog-edit")
+            ports = dispatch(root, sources=[rtl], keep_layout="Preserve public declaration order")
+            self.assertEqual(ports["status"], "document_blocks")
+            self.assertIn("header.missing", [f["rule"] for f in ports["missing_comments"]])
+            self.assertEqual([f["rule"] for f in ports["missing_comments"] if f["rule"].startswith("port.")],
+                             ["port.missing_region", "port.missing_comment", "port.missing_comment"])
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput reg y // Result.\n); reg [7:0] t; integer i;\n"
+                           "// Reduce all lanes in one cycle.\nalways @* begin t=0; "
+                           "for(i=0;i<8;i=i+1)t=t+a; y=t[0]; end endmodule")
             format_file(rtl, write=True)
+            timing = dispatch(root, sources=[rtl])
+            self.assertEqual(timing["status"], "repair_comb_path")
+            self.assertIn("../readable-verilog-pipeline/SKILL.md", timing["next_action"]["required_entries"])
+            self.assertEqual(timing["next_action"]["paths"][0]["rule"], "architecture.procedural_path")
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput y // Result.\n);localparam C_MASK=1;\n// Apply the inversion mask.\nassign y=a^C_MASK;endmodule")
+            format_file(rtl, write=True)
+            naming = dispatch(root, sources=[rtl])
+            self.assertEqual(naming["status"], "repair_interface")
+            self.assertIn("C_MASK", naming["problem"])
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput y // Result.\n);\n// Invert the input.\nassign y=~a;endmodule")
+            self.assertEqual(dispatch(root, sources=[rtl])["status"], "document_blocks")
+            format_file(rtl, write=True)
+            correct = rtl.read_bytes()
+            wrong = re.sub(rb"[ \t]+// Input value", b" // Input value", correct)
+            self.assertNotEqual(correct, wrong)
+            for layout_reason in (None, "Keep authored layout"):
+                rtl.write_bytes(wrong)
+                aligned = dispatch(root, sources=[rtl], keep_layout=layout_reason)
+                self.assertEqual(aligned["status"], "write_testbench")
+                self.assertEqual(rtl.read_bytes(), correct)
+                self.assertIn(str(rtl.resolve()), aligned["aligned_files"])
             bench_step = dispatch(root, sources=[rtl])
             self.assertEqual(bench_step["status"], "write_testbench")
             handoff = bench_step["next_action"]
             self.assertEqual((handoff["dut"], handoff["output_ports"]), ("toggle", ["y"]))
             self.assertEqual([json.loads(Path(p).read_bytes()) for p in handoff["case_files"]], doc["model_cases"])
-            rtl.write_text("module toggle(input a,output reg y);\nalways @* y=~a;\nendmodule\n")
+            write_rtl("\nmodule toggle(\ninput a, // Sample clock.\noutput reg y // Sampled value.\n);"
+                      "\n// Hold the previous output.\nreg saved;"
+                      "\n// Capture the previous output and clear the new value.\n"
+                      "always @(posedge a) begin saved<=y;y<=0;end\nendmodule")
+            format_file(rtl, write=True)
+            advisory = dispatch(root, sources=[rtl])
+            self.assertEqual(advisory["status"], "write_testbench")
+            suggestion, = advisory["always_advice"]
+            self.assertEqual(suggestion["rule"], "always.multiple_registers")
+            for name in ("toggle.y", "toggle.saved"):
+                self.assertIn(name, suggestion["message"])
+            from verilog_generator.__main__ import compact_report
+            brief = compact_report(advisory, "report.json", brief=True)
+            self.assertEqual(brief["always_advice"], [suggestion])
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput reg y // Result.\n);\nalways @* y=~a;\nendmodule\n")
             format_file(rtl, write=True)
             needs_comment = dispatch(root, sources=[rtl])
             self.assertEqual(needs_comment["status"], "document_always")
             self.assertIn("../readable-verilog-classify/SKILL.md", needs_comment["next_action"]["required_entries"])
             line = needs_comment["missing_comments"][0]["line"]
             self.assertIn("always", rtl.read_text(encoding="utf8").splitlines()[line-1])
-            rtl.write_text("module toggle(input a,output reg y);\n// Invert the input without storing it.\nalways @* y=~a;\nendmodule\n")
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput reg y // Result.\n);\n// Invert the input without storing it.\nalways @* y=~a;\nendmodule\n")
             format_file(rtl, write=True)
             self.assertEqual(dispatch(root, sources=[rtl])["status"], "write_testbench")
-            rtl.write_text("module toggle(input a,output [1:0] y);assign y={a,a};endmodule")
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput [1:0] y // Result.\n);\n// Replicate the input.\nassign y={a,a};endmodule")
             format_file(rtl, write=True)
             self.assertEqual(dispatch(root, sources=[rtl])["status"], "repair_interface")
-            rtl.write_text("module toggle(input a,output y);assign y=~a;endmodule")
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput y // Result.\n);\n// Invert the input.\nassign y=~a;endmodule")
             format_file(rtl, write=True)
             tb.write_text("module witness; missing_model u(); endmodule")
             failure = dispatch(root, sources=[rtl], bench=[tb], top="witness")
@@ -600,7 +663,7 @@ end endmodule''')
             with patch("verilog_generator.verification.simulate.verify", wraps=verify) as runner:
                 dispatch(root, sources=[rtl], bench=[tb], top="witness", includes=[root])
                 runner.assert_called_once()
-            rtl.write_text("module toggle(input a,output y);assign y=a;endmodule")
+            write_rtl("\nmodule toggle(\ninput a, // Input value.\noutput y // Result.\n);\n// Forward the input.\nassign y=a;endmodule")
             format_file(rtl, write=True)
             result = dispatch(root, sources=[rtl], bench=[tb], top="witness")
             self.assertEqual(result["status"], "diagnose_mismatch")

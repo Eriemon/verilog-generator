@@ -168,7 +168,9 @@ class SuiteInstallation(unittest.TestCase):
                 if member == "readable-verilog-fpga":
                     for link in re.findall(r"\]\((references/[^)]+)\)", (copied / member / "SKILL.md").read_text(encoding="utf8")):
                         self.assertTrue((copied / member / link).is_file(), link)
-                elif member in optimizers or member in {"readable-verilog-fsm", "readable-verilog-always"}:
+                elif member in optimizers or member in {"readable-verilog-fsm", "readable-verilog-always",
+                                                        "readable-verilog-generate-block", "readable-verilog-function",
+                                                        "readable-verilog-task"}:
                     entry = copied / member / "SKILL.md"
                     self.assertIn(f"name: {member}", entry.read_text(encoding="utf8"))
                     for link in re.findall(r"\]\((\.\./[^)]+)\)", entry.read_text(encoding="utf8")):
@@ -179,7 +181,7 @@ class SuiteInstallation(unittest.TestCase):
                         "scripts/setup_environment.py", "requirements.txt"):
                 self.assertTrue((total / rel).is_file(), rel)
             rtl = Path(work, "unit.v")
-            rtl.write_text("module pipe(input clk,d,output reg q);always @(posedge clk)q<=d;endmodule")
+            shutil.copyfile(ROOT / "assets/examples/readme/axis_packet_meter.v", rtl)
             code = ("import sys,pathlib,importlib;sys.path.insert(0,sys.argv.pop(1));"
                     "import verilog_generator as pkg;"
                     "skills=pathlib.Path(sys.path[0]).parents[1];"
@@ -217,8 +219,11 @@ class SuiteInstallation(unittest.TestCase):
             rtl.write_text("module capture(input clk,input x,output reg y);always @(posedge clk)y<=x;endmodule")
             run = subprocess.run([sys.executable, "-B", "-m", "verilog_generator", "review", str(rtl)],
                                  cwd=target / "scripts", capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
-            self.assertTrue(json.loads(run.stdout)["passed"])
+            self.assertEqual(run.returncode, 1, run.stderr + run.stdout)
+            report = json.loads(run.stdout)
+            self.assertTrue(report["structural_passed"])
+            self.assertFalse(report["comments_passed"])
+            self.assertIn("header.missing", {item["rule"] for item in report["findings"]})
             (bundle / "VERSION").write_text("changed")
             with self.assertRaises(ValueError):
                 install(bundle, target, False, True)

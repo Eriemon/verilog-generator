@@ -21,63 +21,8 @@ end
 
 **case 与循环。** 简单 case 项可以写为 `ST_READ:read_word;`。逐项保留标签顺序、匹配类型和 default 行为。过程循环如 `for(i = 0; i < 8; i = i + 1)check_lane(i);`、`repeat(2)sample_bus;` 和 `while(has_data)read_word;` 也按循环体的语句数处理。保留循环边界、迭代条件、时序控制和采样次数。generate 循环的命名层次仍按原结构处理。
 
-**时序赋值。** 两个分支各写一次片选寄存器，可以直接收紧。
+**时序赋值与嵌套使能。** 单赋值分支可收紧。外层命中且内层条件为假时，核对原来的保持行为。去掉块会改变 `else` 归属时保留该块。只有两层均无 `else`、判断无副作用且四态行为一致时，才可合并嵌套条件。
 
-```verilog
-always@(posedge i_clk)begin
-	if(!i_rst_n)reg_cs_n <= 1'b1;
-	else reg_cs_n <= (state_next == ST_IDLE) || (state_next == ST_RESP);
-end
-```
-
-**嵌套使能。** 外层命中后，即使内层条件为假，也已经跳过外层的其他分支。下例保留空闲分支的块，让最后的 `else if` 仍与外层条件配对。
-
-```verilog
-always@(posedge i_clk)begin
-	if(!i_rst_n)reg_sclk <= 1'b0;
-	else if(state_current == ST_IDLE)begin
-		if(i_cmd_valid)reg_sclk <= i_cfg_cpol;
-	end else if(edge_pulse)reg_sclk <= ~reg_sclk;
-end
-```
-
-复位释放、空闲、命令无效且 `edge_pulse=1` 时，原块保持时钟。若直接把空闲与命令有效合成首个条件，尾部分支会翻转时钟。只有证明每条落选路径（含 X/Z）行为相同，才可展平。对于两层均无 `else` 的 `if(A)begin if(B)q <= d; end`，若 A、B 均为无副作用的判断，可写为 `if((A) && (B))q <= d;`。
-
-**状态机。** 保留次态默认值、每个状态的说明和显式保持。状态项里有条件选择时保留该项的块，单赋值的 `default` 可直接跟在冒号后。
-
-```verilog
-always@(*)begin
-	state_next = state_current;
-	case(state_current)
-		// 空闲时等待命令。
-		ST_IDLE:begin
-			if(i_cmd_valid)state_next = ST_SETUP;
-			else state_next = ST_IDLE;
-		end
-		// 片选建立期结束后开始传输。
-		ST_SETUP:begin
-			if(half_last)state_next = ST_ACTIVE;
-			else state_next = ST_SETUP;
-		end
-		// 末位的尾沿结束传输。
-		ST_ACTIVE:begin
-			if(edge_trail && bit_last)state_next = ST_HOLD;
-			else state_next = ST_ACTIVE;
-		end
-		// 片选保持期结束后发出应答。
-		ST_HOLD:begin
-			if(half_last)state_next = ST_RESP;
-			else state_next = ST_HOLD;
-		end
-		// 应答被接收后回到空闲。
-		ST_RESP:begin
-			if(i_rsp_ready)state_next = ST_IDLE;
-			else state_next = ST_RESP;
-		end
-		// 非法编码恢复为空闲。
-		default:state_next = ST_IDLE;
-	endcase
-end
-```
+**状态机。** 保留次态默认值、状态说明和显式保持。有条件选择的状态项保留块，只有一条赋值的项可紧跟冒号书写。
 
 交付前重新解析并核对每个 `else` 的归属。对改变条件结构的候选，比较更新与保持路径，覆盖外层真而内层假、竞争输入和未知值。仅需缩短版式时保留逻辑分支；合并不同分支体属于[分支化简](../readable-verilog-branch-simplify/SKILL.md)。

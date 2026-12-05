@@ -23,7 +23,8 @@ module gtp_fifo18k_example(
     output wire [7:0] rd_data
 );
 
-    wire [35:0] fifo_q;  // 保留原语物理读口的全部位，本例消费低 8 位。
+    //-----------------内部信号-----------------//
+    wire [35:0] fifo_q;                         // 保留原语物理读口的全部位，本例消费低 8 位。
     // 两侧分用 wclk 和 rclk；顶层仿真按 PDS 模板实例化 GTP_GRS，实例名 GRS_INST。
     GTP_FIFO18K #(
         .DATA_WIDTH(8),        // 参数，8 位等宽读写，使用物理数据总线低 8 位。

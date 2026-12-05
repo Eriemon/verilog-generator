@@ -48,7 +48,7 @@ Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真�
 
 任务目标用 --goal 登记为可验收的具体交付，工程根的标准产物为 reports/workflow/task.json 和 last-run.json（旧布局用 .readable-verilog）。前者保留目标、交付范围和首次指定的协议，后者给出阶段、当前分派及宿主动作。续跑省略这些参数即可复用；已选择 design-only 的任务恢复完整交付时传 --with-manuals。新设计无需此参数。省略全部源清单和仿真选项时复用上次明确传入的一整组调用，重新检查文件归属。传入新清单或仿真选项时按整组替换。变更目标后重新展示规格并确认，模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
 
-首次及交付范围变化时，CLI 摘要含完整 stages；普通续跑只回传当前阶段与终点，完整清单保存在 last-run.json，也可传 --full-report。next_action 中 argv_template / resume_argv_template 需要填写真实模块、参数或文件；argv_after_approval 仅在用户确认后执行。草稿问题按 draft_issues 的字段路径修正，已有草稿原位更新。
+首次及交付范围变化时，CLI 摘要含完整 stages；普通续跑可省略详表，--brief 每次保留 stage_progress 的阶段名、编号与完整任务清单。详细分工保存在 last-run.json，也可传 --full-report。next_action 中 argv_template / resume_argv_template 需要填写真实模块、参数或文件；argv_after_approval 仅在用户确认后执行。草稿问题按 draft_issues 的字段路径修正，已有草稿原位更新。
 
 执行者在每个阶段开始时以总技能目录为基准，同轮读取 lead 及所有 `when` 成立的 support 的 `entry`，再执行 `next_action`。Python 返回技能路径与职责，宿主负责读取正文。各项结果交给 `handoff_to` 汇总。
 

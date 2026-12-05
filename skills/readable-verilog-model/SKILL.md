@@ -10,7 +10,9 @@ description: Build an independent cycle-level Python RTL model from confirmed be
 - 从确认版 spec 编写 `model/model.py`。每个采样点读取旧状态与输入，按优先级更新；按约定的沿前或沿后时刻输出。符号、截断、饱和和复位遵从规定位宽。
 - 模型独立计算期望。每个场景单独启动一次；stdin 的 JSON 含 `spec` 和 `case`（id、inputs、可选参数），验收检查点由运行器保留。stdout 返回逐拍 JSON 数组，每拍列出全部可观察输出；调试信息写 stderr。
 
-使能寄存器的沿后采样示例：
+## 沿后采样的 Python 示例
+
+本例约定首拍复位，每拍先更新寄存器，再记录沿后可见的 `q`。使能为低时保留上一拍的值。
 
 ```python
 import json

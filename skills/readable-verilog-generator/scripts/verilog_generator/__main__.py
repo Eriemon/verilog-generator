@@ -22,10 +22,18 @@ def compact_report(report, evidence_path, *, brief=False):
         result.pop(field, None)
     if brief:
         plan = report.get("plan", {})
-        if plan.get("current_stage"):
-            result["current_stage"] = plan["current_stage"]
-            if plan.get("current_order"):
-                result["stage_done_when"] = plan["stages"][plan["current_order"] - 1]["done_when"]
+        if "stage_progress" in report:
+            progress = report["stage_progress"]
+            result["current_stage"] = progress["current_stage"]
+            result["current_order"] = progress["current_order"]
+            result["stage_progress"] = progress
+            if report.get("task", {}).get("dsh_session"):
+                result["dsh_session"] = report["task"]["dsh_session"]
+        if plan.get("current_order"):
+            result["stage_done_when"] = plan["stages"][plan["current_order"] - 1]["done_when"]
+        elif report.get("task_type") in {"debug", "optimize"} and result.get("current_order") is not None:
+            order = result["current_order"]
+            result["stage_done_when"] = plan["stages"][order - 1]["task"] if order else "已有工程源文件已按编译顺序确定"
         if report.get("status") == "await_confirmation" or (report.get("status") == "draft" and report.get("problem")):
             # Keep actionable renames in the brief without echoing every port and parameter.
             suggestions = [{"module": module["module"], "name": pin["name"], "suggested_protocol_name": pin["suggested_protocol_name"]}
@@ -43,8 +51,7 @@ def compact_report(report, evidence_path, *, brief=False):
             result.pop(field, None)
         if report.get("status") == "write_testbench":
             result.pop("review", None)
-        result["active_skills"] = [{k: row[k] for k in ("entry", "when", "task") if k in row}
-                                   for row in result["active_skills"]]
+        result["active_skills"] = report["active_skills"]
         action = dict(result["next_action"])
         if action.get("tool") == "verilog_confirm_spec" and report.get("spec_questions"):
             # The native tool reads the full handoff and returns the continuation after an actual reply.
@@ -124,7 +131,8 @@ def main(argv=None):
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check-regions", action="store_true", help="只读检查区域标题与代码位置，输出源码行号")
     fmt.add_argument("--regions-only", action="store_true", help="仅修正区域注释，可配合 --write")
-    check = sub.add_parser("review", help="只读静态审查")
+    check = sub.add_parser("review", help="静态审查并对齐已有信号尾注")
+    check.add_argument("--check-only", action="store_true", help="保留源码，报告待对齐的尾注")
     check.add_argument("--architecture-checks", action="store_true")
     debug = sub.add_parser("diagnose", help="从仿真/综合诊断追到直接驱动和上游实例")
     debug.add_argument("--stage", choices=("elaboration", "simulation", "synthesis"), required=True)
@@ -249,11 +257,13 @@ def main(argv=None):
                 from .blocked_report import record_simulation_blocker
                 record_simulation_blocker(report, report["simulation"], args.blocked_markdown or
                                           args.work_dir / "output/verification-blocked.md")
-            if not args.full_report and report["status"] != "organize_workspace":
+            if not args.full_report and (args.brief or report["status"] != "organize_workspace"):
                 root = args.work_dir.resolve()
                 folder = root / (".readable-verilog" if (root / "spec.json").is_file() or
                                  (root / "model.py").is_file() else "reports/workflow")
                 report = compact_report(report, folder / "last-run.json", brief=args.brief)
+                if report["status"] == "organize_workspace":
+                    report.pop("report_path", None)
             print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.brief else 2))
             return 0 if report["passed"] else 1
         if args.command == "bus":
@@ -325,7 +335,7 @@ def main(argv=None):
                               args.signal, args.top, args.include, args.max_depth, args.module)
         elif args.command == "review":
             from .checks.design import review
-            report = review(args.files, args.include, args.architecture_checks)
+            report = review(args.files, args.include, args.architecture_checks, fix_alignment=not args.check_only)
         else:
             from .verification.simulate import verify
             if args.timeout <= 0:
