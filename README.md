@@ -26,7 +26,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
-| **v3.7.0** | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
+| **v3.7.0**<br>测试版 | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
 | **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
 | **v3.3.0** | **DeepSeek Harness** 插件上架 npm。搜索 `dsh-readable-verilog@3.3.0` 即可安装该版本，也可运行 `dsh plugin --profile web add dsh-readable-verilog@3.3.0`。 |
