@@ -2,14 +2,16 @@
 name: readable-verilog-generator
 description: Route RTL requests before starting work. Use for new designs, debugging existing RTL from source and failure evidence, or optimizing existing RTL against a baseline. Coordinate the host Goal and verified delivery.
 metadata:
-  version: "3.6.0"
+  version: "v1.4.1"
 ---
 
 # RTL 设计调度器
 
 ## 交付与调用顺序
 
-**Codex 首次调用。** 核对适用的工程规则和工作目录，判定任务类型，动笔前同轮装载[工作区技能](../readable-verilog-workspace/SKILL.md)。工作目录和套件解释器 `$py` 已知后，第一条工程命令就是下面的 dispatch。已知协议、已有源文件和本批规格问题随首次命令传入。
+**FPGA 任务入口。** 首次 dispatch（含宿主的 `first_dispatch`）前，装载 [FPGA 厂商与工具技能](../readable-verilog-fpga/SKILL.md)，由它识别工程并请用户确认厂商，默认 Xilinx。用户答复后继续设计、调试或优化；同一目标续跑沿用确认结果。
+
+**Codex 首次调用。** 核对适用的工程规则和工作目录，判定任务类型，动笔前同轮装载[工作区技能](../readable-verilog-workspace/SKILL.md)。工作目录和套件解释器 `$py` 已知，且适用的厂商确认已完成后，运行下面的 dispatch。已知协议、已有源文件和本批规格问题随首次命令传入。
 
 ```powershell
 & $py -m verilog_generator dispatch --brief --work-dir <工程目录> --task-type <design|debug|optimize> --goal "<交付目标>"
@@ -31,7 +33,7 @@ DSH 首次读取 `verilog_runtime` 的版本与构建指纹。环境准备后使
 
 环境或仿真受阻仍按用户指定路径交付 Markdown。结论写在开头，列实际失败命令与诊断，缺少波形时明确哪些拍号与信号待验证。已有修改附真实带行号的 unified diff；已有失配用表列拍号、信号、期望和实际。可向 verify、dispatch 或环境安装器传 `--blocked-markdown <回应.md>`，保留工具记录，再补齐题面要求的分析。
 
-FPGA 专项使用规格中 `implementation_target.vendor/family/part` 定位系列。按 `fpga_reference` 到相应页核对所用资源，或用 `fpga --part <料号> --resource <资源>` 只取一项。目标不完整时从已有工程补足；需要厂商硬块且仍有分歧时，与用户确认型号。
+规格将确认结果写入 `implementation_target.vendor`，从工程补足已知的 `family` 和 `part`。实现、审查、验证、故障定位或优化步骤需要厂商 EDA 时，把已确认的厂商、工程和本步操作交给 [FPGA 子技能](../readable-verilog-fpga/SKILL.md)。它按本地目录选定具体技能，将结果交回当前主责；涉及原语时沿用 `fpga_reference` 核对器件资源。
 
 先根据用户要求的交付结果选择 `--task-type`。首次 dispatch 会在指定工作目录创建目录或调度记录，执行命令前同轮装载[工作区技能](../readable-verilog-workspace/SKILL.md)。有源码的新功能也可能属于 design。直接调用和宿主提供的 `first_dispatch` 都传入判定结果；操作已有 RTL 时按工程实际编译顺序重复传 `--source`，需要时追加 `-I`、`--testbench` 和 `--top`。
 
@@ -49,9 +51,9 @@ debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_act
 
 | 顺序 | 主责技能 | 协作时机、分工与交接 |
 |---|---|---|
-| **0. 调度器入口** | **`readable-verilog-generator`（本技能）** | 首次调用先登记目标并运行 dispatch，按 next_skill 进入当前阶段；每步交回证据后再由本入口调度。 |
+| **0. 调度器入口** | **`readable-verilog-generator`（本技能）** | FPGA 任务先确认厂商，再登记目标并运行 dispatch，按 next_skill 进入当前阶段；每步交回证据后再由本入口调度。 |
 | 1. 工作区与源清单 | [readable-verilog-workspace](../readable-verilog-workspace/SKILL.md) | 建目录并确定 RTL、IP、TB 的实际清单。后续任何阶段在工作目录创建或移动文件前，同轮装载 workspace 核对路径；新建仿真、综合和实现工程放在 `prj/`。 |
-| 2. 确认规格 | [readable-verilog-spec](../readable-verilog-spec/SKILL.md) | 确定协议时由 [bus](../readable-verilog-bus/SKILL.md) 给端点、位宽和握手；涉及 FPGA 原语时由 [fpga](../readable-verilog-fpga/SKILL.md) 给器件约束。已有逐拍示例时 model 只读检查可判定性，spec 汇总后请用户确认。 |
+| 2. 确认规格 | [readable-verilog-spec](../readable-verilog-spec/SKILL.md) | 确定协议时由 [bus](../readable-verilog-bus/SKILL.md) 给端点、位宽和握手；FPGA 规格由 [fpga](../readable-verilog-fpga/SKILL.md) 提供确认的目标、工具流程及适用的器件约束。已有逐拍示例时 model 只读检查可判定性，spec 汇总后请用户确认。 |
 | 3. 冻结 golden | [readable-verilog-model](../readable-verilog-model/SKILL.md) | 用确认版 spec 运行独立模型。遇到两种合理结果时，把输入、拍号和冲突输出退给 spec；重新确认后再冻结 golden。 |
 | 4. 实现或修复 RTL | [readable-verilog-rtl-implement](../readable-verilog-rtl-implement/SKILL.md) / [readable-verilog-edit](../readable-verilog-edit/SKILL.md) | rtl-implement 和 edit 动笔前同轮装载[代码压缩](../readable-verilog-compact/SKILL.md)。涉及展开、函数或任务时，同批装载对应的 [`generate` 展开块](../readable-verilog-generate-block/SKILL.md)、[function](../readable-verilog-function/SKILL.md) 或 [task](../readable-verilog-task/SKILL.md)。接口与 golden 已定后，rtl-implement 按[状态机](../readable-verilog-fsm/SKILL.md)和[always 块](../readable-verilog-always/SKILL.md)落实转移、寄存和输出时序，同时 verify 按 spec 准备独立 TB。随代码写实英中模块头、区域标题、端口尾注和各组、各块的职责说明。修复时 edit 改 RTL，verify 保留原失败激励；两者不同时改同一文件。 |
 | 5. 排版 | [readable-verilog-format](../readable-verilog-format/SKILL.md) | format 出 diff。遇到 [`generate` 展开块](../readable-verilog-generate-block/SKILL.md) 保持 `begin:标签` 同行，[function](../readable-verilog-function/SKILL.md) 和 [task](../readable-verilog-task/SKILL.md) 保持声明头完整。区域归属有疑义时 review 可同时只读分析。确认写回后交第 6 步。 |
@@ -64,9 +66,9 @@ debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_act
 
 例如，生成三段式状态机时，同轮读取 rtl-implement、fsm 和 always：rtl-implement 写 RTL，fsm 确定寄存、转移及输出分工，always 核对每个时序块的写入目标。普通寄存器流水线读取 rtl-implement 和 always；规格或 RTL 出现状态机时再加入 fsm。已选协议或器件的专项按各自条件叠加。
 
-- **新模块设计**默认交付确认版 spec、RTL、验证结果，以及基于最终源码的设计手册。根据本次交付从需求和已有工程填写模块行为与验收条件。目标平台影响结果时才讨论；注释语言沿用已知偏好或默认中文。正文与区域标题遵从选择，各模块保留英中双语头。
+- **新模块设计**默认交付确认版 spec、RTL、验证结果，以及基于最终源码的设计手册。根据本次交付从需求和已有工程填写模块行为与验收条件。器件型号影响结果时再细化；注释语言沿用已知偏好或默认中文。正文与区域标题遵从选择，各模块保留英中双语头。
 - **专项任务**直接调用对应技能。仅排版、审查、注释或局部修复，按用户范围做最小验收。功能命名、接口和代码位置见[接口与模块布局](../readable-verilog-rtl-implement/references/interface-standard.md)。
-- **协作**由 workspace 跟踪文件归属，bus 核对协议端点和位宽，fpga 核对器件资源。ASIC 宏绑定以工艺库为准；纯仿真按约定时标验收。
+- **协作**由 workspace 跟踪文件归属，bus 核对协议端点和位宽，fpga 负责厂商确认、EDA 技能选择和器件资源核对。ASIC 宏绑定以工艺库为准；纯仿真按约定时标验收。
 
 ## 执行与续跑
 

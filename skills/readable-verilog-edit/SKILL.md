@@ -2,7 +2,7 @@
 name: readable-verilog-edit
 description: Use when modifying, repairing or annotating existing Verilog. Start from real source, a requested behavior change, a diagnostic, or a failing waveform.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.6"
 ---
 
 # 修改与修复已有 RTL

@@ -20,7 +20,7 @@ Thank you for improving Verilog Generator. This repository is an agent skill fir
 
 ## Validation
 
-Each skill starts at `metadata.version: "1.0.0"` in its own `SKILL.md`. On a newer suite major/minor line, the first edit to that file’s Markdown body adopts the new line at patch zero (e.g. 3.6.0). Further committed body edits on the same line increment its patch. A suite bump alone leaves the skill version unchanged. After committing body edits, run `python tools/install_suite.py --write-source-receipt` in the full checkout and include the refreshed metadata and receipt in the release. Use `python tools/skill_versions.py --check` to check the versions without writing files. See [the counting rules](docs/tools/skill_versions.md).
+Each skill starts at `metadata.version: "v1.0.0"` in its own `SKILL.md`. Each subsequent Git commit that changes its Markdown body increments its version once, independently of the suite release. Both patch and minor digits roll over at ten: the tenth change gives `v1.1.0` and the hundredth gives `v2.0.0`. After committing body edits, run `python tools/install_suite.py --write-source-receipt` in the full checkout and include the refreshed metadata and receipt in the release. Use `python tools/skill_versions.py --check` to check the versions without writing files. See [the counting rules](docs/tools/skill_versions.md).
 
 Useful local commands:
 

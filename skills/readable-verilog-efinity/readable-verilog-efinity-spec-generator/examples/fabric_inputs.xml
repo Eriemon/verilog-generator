@@ -1,0 +1,4 @@
+<efx:project xmlns:efx="http://www.efinixinc.com/enf_proj" name="rom_demo">
+  <efx:device_info><efx:family name="Titanium"/><efx:device name="Ti60F225"/></efx:device_info>
+  <efx:design_info><efx:top_module name="registered_rom"/><efx:design_file name="registered_rom.v"/></efx:design_info>
+</efx:project>

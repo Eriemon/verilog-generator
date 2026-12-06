@@ -1,0 +1,41 @@
+{
+  "name": "top",
+  "target_device": "Logos PGL100H FBG900 -6",
+  "blocks": [
+    {
+      "name": "pipeline",
+      "description": "No reset. After rising edge n, q holds d sampled on rising edge n-1; initial output may be unknown.",
+      "workload_type": "register_pipeline",
+      "interfaces": [
+        {
+          "name": "clk",
+          "protocol": "clock",
+          "clock_mhz": 100,
+          "width_bits": 1,
+          "direction": "in",
+          "scope": "top_level"
+        },
+        {
+          "name": "d",
+          "protocol": "signal",
+          "width_bits": 1,
+          "direction": "in",
+          "scope": "top_level"
+        },
+        {
+          "name": "q",
+          "protocol": "signal",
+          "width_bits": 1,
+          "direction": "out",
+          "scope": "top_level"
+        }
+      ]
+    }
+  ],
+  "functional_contracts": {
+    "connections": []
+  },
+  "global_constraints": {
+    "unresolved_requirements": []
+  }
+}

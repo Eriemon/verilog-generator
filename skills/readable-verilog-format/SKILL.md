@@ -2,7 +2,7 @@
 name: readable-verilog-format
 description: Use when previewing a formatting diff or applying the project's deterministic layout to a Verilog file, including post-generation and post-edit formatting.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.6"
 ---
 
 # 脚本排版

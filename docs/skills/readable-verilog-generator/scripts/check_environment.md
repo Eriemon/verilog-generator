@@ -1,8 +1,20 @@
 # 安装与运行环境一键检查
 
+`ADDITIONAL_VENDOR_TASKS` 按软件、器件和原生接口登记新增专题。`ADDITIONAL_ENTRY_POINTS` 为每项声明必需的独立脚本；与 examples/workflows.md 一并纳入 REQUIRED，误删任一入口会阻止打包。
+
+`VENDOR_GROUPS` 将 Lattice、Libero、Fuxi 下的专题分别登记为独立成员。各组的专项数量由可核实的原生流程决定。
+
+`NATIVE_WORKFLOW_FILES` 按厂商和专题登记有原生入口的 Tcl、HMIC 解码脚本、LSE 启动脚本，以及四个能读取 VCD 的技能各自的适配器与波形样例。源码目录与扁平安装位置使用同一组相对路径检查；未登记的兄弟技能不参与运行。
+
 spec 的必需脚本包含 scripts/specs/parameter_names.py，供打包和安装自检验证命名校验与草稿写回的共同依赖。
 
+PDS 以独立专题名称登记，每项的 REQUIRED 清单只包含该技能自己的脚本与输入。安装器使用 VENDOR_GROUPS 找到源码子目录，安装时将每个子技能放到平台技能根目录。父目录只含 README 和独立子目录。
+
+PDS 的 IP 配置清单包括从模型创建 IDF、仿真与综合入口、顶层和完整 FIFO 自检台；插核清单包括综合网表选网、新建 FIC 及读回入口。缺少所属文件时安装布局检查返回相应路径。
+
 REQUIRED 登记 classify 的独立技能入口。分类使用 spec、RTL 及共享的格式化和静态审查结果，随套件分发一份 SKILL.md。
+
+`VENDOR_GROUPS` 将 PDS、TD、Gowin、eLinx、Efinity、Lattice、Libero 和 Fuxi 的独立技能名映射到源码分组。`skill_directory(root, name)` 在有厂商 README 的源码中选择分组下的技能，在安装树中选择同名顶层目录。`layout_issues` 按每个技能自己的名称和回执检查文件。厂商 README 仅用作索引。
 
 流水化专项在 REQUIRED 中以空文件元组登记，安装及自检按同一清单检查入口 SKILL.md。示例随入口分发，复用现有 review 和 verify 工具。
 

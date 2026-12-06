@@ -2,7 +2,7 @@
 name: readable-verilog-rtl-implement
 description: Implement a complete Verilog-2001 module from a confirmed specification, including its ports, datapath, control and cycle timing. Use synthesizable RTL for FPGA or ASIC targets and a behavioral DUT for a simulation-only target.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.6"
 ---
 
 # RTL 模块实现

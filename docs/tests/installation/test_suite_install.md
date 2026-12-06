@@ -1,5 +1,13 @@
 # 安装回归
 
+源码分组与 VENDOR_GROUPS 的独立成员集合逐个比对，并验证 README 路由对应同一目录。
+
+源码回执测试同时切换 SKILL.md 和原生 IPC 教学配置的换行，再从相同校验清单安装。内容变更仍须被拒绝。
+
+安装布局回归同时核对 Lattice、Libero 和 Fuxi 的索引及独立成员。厂商 README 随源码分发，平台安装的是每个专题的完整目录。
+
+独立目录回归检查 PDS、TD、Gowin、eLinx、Efinity、Lattice、Libero 和 Fuxi 分组中只有 README 和相应子目录。每个子技能均单独登记，名称与自身 frontmatter 一致，父目录不注册为技能。
+
 复制安装目录时也检查 classify 的技能名和相对链接，确保分类入口可从安装副本独立读取。
 
 独立复制技能目录的回归将 pipeline 列入优化专项，核对注册、入口名及相对链接。

@@ -2,7 +2,7 @@
 name: readable-verilog-generate-block
 description: Use when writing or reviewing Verilog generate-for, generate-if or generate-case constructs, their genvar indices, named hierarchy, comments and nested layout.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.1"
 ---
 
 # Verilog `generate` 展开块

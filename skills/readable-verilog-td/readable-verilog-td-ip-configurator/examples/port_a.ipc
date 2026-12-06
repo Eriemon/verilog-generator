@@ -1,0 +1,8 @@
+<BramConfig>
+  <GeneralConfig><Device>EG4S20BG256</Device><inst>sample_mem</inst></GeneralConfig>
+  <MemoryType><mem_type>SP</mem_type></MemoryType>
+  <PortAOption>
+    <depth_a>256</depth_a><width_a>16</width_a><register_a>None</register_a>
+  </PortAOption>
+  <FillMemoryInitValues><fill_all>0</fill_all></FillMemoryInitValues>
+</BramConfig>

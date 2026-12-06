@@ -1,0 +1,7 @@
+{
+  "stage": "post-layout",
+  "assignments": {
+    "write_enable": "SPARE_A",
+    "frame_valid": "SPARE_B"
+  }
+}

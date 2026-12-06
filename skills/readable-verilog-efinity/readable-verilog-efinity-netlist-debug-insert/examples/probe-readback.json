@@ -1,0 +1,15 @@
+{
+  "kind": "teaching-example",
+  "clock": "clk",
+  "depth": 128,
+  "capture": {
+    "q": 8
+  },
+  "trigger": {
+    "addr": 2
+  },
+  "memory_type": "block RAM",
+  "required_blocks": 1,
+  "free_before_insertion": 3,
+  "trigger_condition": "addr == 2"
+}

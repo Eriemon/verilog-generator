@@ -1,0 +1,15 @@
+{
+  "controller": "memory_0",
+  "build": "bench",
+  "memory": "demo_dram",
+  "required": [
+    {
+      "scope": "controller",
+      "stage": "initialization"
+    },
+    {
+      "scope": "controller",
+      "stage": "training"
+    }
+  ]
+}

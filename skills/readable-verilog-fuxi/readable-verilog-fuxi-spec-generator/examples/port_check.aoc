@@ -1,0 +1,6 @@
+<aoc device="H7P20N0L128-M3H1C7">
+  <ioConstraint>
+    <IO signal_name="sample_valid" pin_no="2" direction="output" io_standard="1.8V"/>
+    <IO signal_name="sample_ready" pin_no="20" direction="input" io_standard="1.8V"/>
+  </ioConstraint>
+</aoc>

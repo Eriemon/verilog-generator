@@ -1,0 +1,7 @@
+<ip_inst>
+  <header><family>Logos2</family><device>PG2L200H</device><instance>sample_fifo</instance></header>
+  <param_list>
+    <param><name>WR_DATA_WIDTH</name><value>16</value></param>
+    <param><name>RD_DATA_WIDTH</name><value>16</value></param>
+  </param_list>
+</ip_inst>

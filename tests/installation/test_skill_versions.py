@@ -32,27 +32,27 @@ class SkillVersions(unittest.TestCase):
 
     def test_creation_body_changes_and_metadata_only_commits(self):
         self.skill.write_bytes(self.entry)
-        self.assertEqual(self.version(), "1.0.0")
+        self.assertEqual(self.version(), "v1.0.0")
         self.commit("create")
         sync_versions(self.root, write=True)
         self.skill.write_bytes(self.skill.read_bytes().replace(b"description: Original", b"description: Updated"))
         (self.skill.parent / "reference.md").write_text("extra")
         self.commit("update metadata and companion file")
-        self.assertEqual(self.version(), "1.0.0")
+        self.assertEqual(self.version(), "v1.0.0")
         self.skill.write_bytes(self.skill.read_bytes().replace(b"\n", b"\r\n"))
         self.commit("change line endings")
-        self.assertEqual(self.version(), "1.0.0")
+        self.assertEqual(self.version(), "v1.0.0")
         self.skill.write_bytes(self.skill.read_bytes() + b"Two edits.\r\nAnother line.\r\n")
-        self.assertEqual(self.version(), "1.0.0")
+        self.assertEqual(self.version(), "v1.0.0")
         self.commit("change body twice in one commit")
         versions, stale = sync_versions(self.root, write=True)
-        self.assertEqual(versions[self.skill.parent.name], "1.0.1")
+        self.assertEqual(versions[self.skill.parent.name], "v1.0.1")
         self.assertEqual(stale, [self.skill])
         self.commit("synchronize version")
         self.assertEqual(sync_versions(self.root), (versions, []))
         self.skill.write_bytes(self.entry)
         self.commit("restore original body")
-        self.assertEqual(self.version(), "1.0.2")
+        self.assertEqual(self.version(), "v1.0.2")
 
     def test_moved_entry_and_merged_branch(self):
         old = self.root / "skills/readable-verilog-generate/SKILL.md"
@@ -68,9 +68,9 @@ class SkillVersions(unittest.TestCase):
         self.git("merge", "--no-ff", "-qm", "merge feature", "feature")
         self.skill.write_bytes(old.read_bytes())
         old.unlink()
-        self.assertEqual(self.version(), "1.0.2")
+        self.assertEqual(self.version(), "v1.0.2")
         self.commit("move without changing body")
-        self.assertEqual(self.version(), "1.0.2")
+        self.assertEqual(self.version(), "v1.0.2")
 
     def test_edited_merge_counts_once(self):
         self.skill.write_bytes(self.entry)
@@ -85,42 +85,36 @@ class SkillVersions(unittest.TestCase):
             self.git("merge", "--no-commit", "feature")
         self.skill.write_bytes(self.entry + b"Combined.\n")
         self.commit("resolve both versions")
-        self.assertEqual(self.version(), "1.0.3")
+        self.assertEqual(self.version(), "v1.0.3")
 
     def test_preserves_other_metadata_and_body_bytes(self):
         original = b"\xef\xbb\xbf---\r\nmetadata:\r\n  owner: team\r\nname: demo\r\n---\r\n# Body\r\n---\r\n"
-        expected = original.replace(b"  owner:", b'  version: "1.0.7"\r\n  owner:')
-        self.assertEqual(with_version(original, "1.0.7"), expected)
-        self.assertEqual(with_version(expected, "1.0.8"), expected.replace(b"1.0.7", b"1.0.8"))
+        expected = original.replace(b"  owner:", b'  version: "v1.0.7"\r\n  owner:')
+        self.assertEqual(with_version(original, "v1.0.7"), expected)
+        self.assertEqual(with_version(expected, "v1.0.8"), expected.replace(b"v1.0.7", b"v1.0.8"))
 
-    def test_first_body_edit_on_new_release_line_resets_patch(self):
+    def test_suite_releases_do_not_affect_count(self):
         release = self.root / "VERSION"
         release.write_text("v3.5.3")
         self.skill.write_bytes(self.entry)
-        self.commit("create on 3.5")
-        self.skill.write_bytes(self.entry + b"One.\n")
-        self.commit("edit on creation line")
-        self.assertEqual(self.version(), "1.0.1")
+        self.commit("create")
         release.write_text("v3.6.0")
-        sync_versions(self.root, write=True)
-        self.assertEqual(self.version(), "1.0.1")
-        self.commit("release changes without body edit")
-        before = self.skill.read_bytes()
-        self.skill.write_bytes(before + b"Two.\n")
-        self.assertEqual(self.version(), "3.6.0")
-        self.skill.write_bytes(before)
-        self.assertEqual(self.version(), "1.0.1")
-        self.skill.write_bytes(before + b"Two.\n")
-        sync_versions(self.root, write=True)
-        self.commit("first edited body on 3.6")
-        self.assertEqual(self.version(), "3.6.0")
-        release.write_text("v3.6.1")
-        self.skill.write_bytes(self.skill.read_bytes() + b"Three.\n")
-        self.assertEqual(self.version(), "3.6.0")
-        self.commit("next edit within 3.6")
-        self.assertEqual(self.version(), "3.6.1")
+        self.commit("release without a body edit")
+        self.assertEqual(self.version(), "v1.0.0")
         release.write_text("v4.0.0")
-        self.skill.write_bytes(self.skill.read_bytes() + b"Four.\n")
-        self.assertEqual(self.version(), "4.0.0")
-        self.commit("new major and first body edit together")
-        self.assertEqual(self.version(), "4.0.0")
+        self.skill.write_bytes(self.entry + b"One.\n")
+        self.assertEqual(self.version(), "v1.0.0")
+        self.commit("release and body edit together")
+        self.assertEqual(self.version(), "v1.0.1")
+
+    def test_decimal_rollovers_in_committed_history(self):
+        self.skill.write_bytes(self.entry)
+        self.commit("create")
+        milestones = {1: "v1.0.1", 9: "v1.0.9", 10: "v1.1.0", 11: "v1.1.1",
+                      99: "v1.9.9", 100: "v2.0.0", 101: "v2.0.1"}
+        for count in range(1, 102):
+            self.skill.write_bytes(self.entry + f"Revision {count}\n".encode())
+            self.git("commit", "-qam", f"Edit {count}")
+            if count in milestones:
+                with self.subTest(count=count):
+                    self.assertEqual(self.version(), milestones[count])

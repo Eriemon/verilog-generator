@@ -2,7 +2,7 @@
 name: readable-verilog-compact
 description: Use whenever writing or revising Verilog RTL or testbenches, including if/else chains, case items, task calls, loop bodies and nested control flow.
 metadata:
-  version: "3.5.0"
+  version: "v1.0.1"
 ---
 
 # Verilog 过程语句紧凑写法

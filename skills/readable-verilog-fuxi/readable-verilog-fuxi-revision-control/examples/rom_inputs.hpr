@@ -1,0 +1,8 @@
+<AgateProject>
+    <name>rom_inputs</name>
+    <device>H7P20N0L128-M3H1C7</device>
+    <topModule>registered_rom</topModule>
+    <files>
+        <file>$(PRJ_DIR)/registered_rom.v</file>
+    </files>
+</AgateProject>

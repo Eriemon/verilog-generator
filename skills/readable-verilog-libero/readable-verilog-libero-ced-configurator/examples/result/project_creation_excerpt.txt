@@ -1,0 +1,2 @@
+new_project -name {kit_demo} -family {PolarFireSoC} -die {MPFS250T} -package {FCG484}
+set_root {kit_soc}

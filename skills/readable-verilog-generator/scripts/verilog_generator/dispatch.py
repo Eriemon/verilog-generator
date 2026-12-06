@@ -22,6 +22,7 @@ BLOCK_SKILLS = (
     ("function", "声明、调用或审查 Verilog 函数时", "核对返回覆盖、局部变量及调用路径"),
     ("task", "声明、调用或审查 Verilog 任务时", "核对参数写回、时序、局部声明和调用依赖"),
 )
+FPGA_WHEN = "本步涉及 FPGA 目标厂商、厂商 EDA 操作或器件资源时"
 
 def assign_skills(result):
     """给同一阶段列出可并行的不同职责，next_skill 继续表示主责。"""
@@ -116,18 +117,20 @@ def assign_skills(result):
         if any(target.get(k) for k in ("vendor", "family", "part")):
             result["fpga_reference"] = lookup(*(target.get(k, "") for k in ("vendor", "family", "part")), detail=False)
         duties = {
-            "spec": "确认器件及资源类别，记录推断、原语或 IP 的选择依据",
+            "generator": "沿用已确认的厂商，按本步操作查 FPGA 技能目录",
+            "spec": "记录已确认的厂商、目标器件与工具流程，核对推断、原语或 IP 的选择依据",
             "model": "对照器件文档核对读写冲突、复位和流水延迟等可观察行为",
-            "workspace": "核对器件型号、原语库和 IP 生成物来源",
-            "rtl-implement": "核对目标族原语的正式参数、端口和约束",
-            "edit": "核对修改对资源映射、原语控制和延迟的影响",
+            "workspace": "核对目标工程、器件型号、工具版本和 IP 生成物来源",
+            "rtl-implement": "按操作选用厂商 EDA 技能，核对 IP、原语端口和约束",
+            "edit": "按修改内容选用厂商 EDA 技能，核对资源映射和延迟",
             "format": "保护厂商生成物及原语绑定",
-            "verify": "核对仿真库、配置参数和功能模型的覆盖范围",
-            "debug": "区分原语绑定、仿真库、资源推断和实现约束问题",
+            "review": "按厂商目录选用展开、lint 或时序检查技能，核对报告",
+            "verify": "按厂商目录选择仿真或板上验证技能，交回日志、波形与覆盖范围",
+            "debug": "按故障选择厂商仿真、时序或板上调试技能，交回首个失败证据",
             "manual": "记录器件配置、资源映射与已取得的验证证据",
         }
         result["active_skills"].append({"skill": "readable-verilog-fpga", "role": "support",
-                                        "when": "已选 FPGA，当前阶段涉及器件资源、IP 或厂商模型时",
+                                        "when": FPGA_WHEN,
                                         "task": duties[lead], "handoff_to": owner})
     if result.get("bus_contracts"):
         duties = {"spec": "先读协议设计页，按 port_prefix 确定端口全名、方向、角色与采样边沿；落实到端口表、波形和检查点",
@@ -412,6 +415,7 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
                 stage["required_if_creating_or_moving_files"] = [WORKSPACE_ENTRY]
             if kind == "optimize":
                 stage.setdefault("support", {})["长组合路径需要分级打拍或验证流水延迟时"] = "../readable-verilog-pipeline/SKILL.md"
+            stage.setdefault("support", {})[FPGA_WHEN] = "../readable-verilog-fpga/SKILL.md"
             if stage["skill"] in {"readable-verilog-edit", "readable-verilog-review", "readable-verilog-verify"}:
                 stage.setdefault("support", {}).update({when: f"../readable-verilog-{name}/SKILL.md"
                                                        for name, when, _ in BLOCK_SKILLS})

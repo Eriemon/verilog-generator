@@ -1,0 +1,13 @@
+{
+  "top": "io_monitor",
+  "core": "monitor",
+  "clock": "clk",
+  "depth": 128,
+  "data_bits": [
+    "status[1]",
+    "status[0]"
+  ],
+  "trigger_bits": [
+    "valid"
+  ]
+}

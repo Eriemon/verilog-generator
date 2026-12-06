@@ -1,5 +1,11 @@
 # 套件打包与安装
 
+包内保留两份首页引用的八家 EDA 专题对照表及其相对链接目标。源码回执对 AL 工程、FDC 约束和 VCD 采集样例按文本校验，使同一示例在不同换行配置的检出树中得到相同摘要。
+
+`source_digest` 对随技能分发的文本型工程片段（IPC、CWC、GPRJ、IDF、AOC、HPR、RDF、XML）与 CSV 报告进行 LF 归一后计算源码回执。不同平台的文本换行因此不改变内容身份；发行包仍按实际载荷字节校验。
+
+`members` 将源目录中的每个厂商专题作为独立安装成员递归收集，只将该专题的脚本和示例安装到对应技能目录。`payload_files` 将各厂商分组的 README 随源码包分发；平台安装清单只注册子技能。
+
 在 Git 工作区执行 `--write-source-receipt` 时先按 [SKILL.md 正文历史](skill_versions.md)同步各技能的元数据，再计算源码摘要。发行回执包含版本维护脚本和相应说明；正常安装和解压包校验使用已记录的版本。
 
 v3.4.0 的交互菜单和显式平台检查共用 platforms.json，支持 Codex、Claude、Gemini 和 DeepSeek；默认安装包只附带 DSH 插件说明。

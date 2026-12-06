@@ -2,7 +2,7 @@
 name: readable-verilog-always
 description: Use when writing, splitting or reviewing Verilog always blocks, including clocked register updates, reset and enable priority, and combinational assignment coverage.
 metadata:
-  version: "3.5.0"
+  version: "v1.0.1"
 ---
 
 # always 块

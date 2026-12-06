@@ -1,0 +1,10 @@
+{
+  "spare_pins": [
+    "SPARE_A",
+    "SPARE_B"
+  ],
+  "assignments": {
+    "write_enable": "SPARE_A",
+    "frame_valid": "SPARE_B"
+  }
+}

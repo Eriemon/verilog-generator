@@ -4,12 +4,33 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urljoin, urlsplit
 
-from install_suite import package
+from install_suite import checks, package
+
+
+def npm_readme(markdown, version):
+    """Keep the repository README, resolving its local links for npm's page."""
+    repo = f"https://github.com/Eriemon/verilog-generator/blob/v{version}/"
+    raw = f"https://raw.githubusercontent.com/Eriemon/verilog-generator/v{version}/"
+
+    def link(match):
+        prefix, target = match.groups()
+        if urlsplit(target).scheme or target.startswith(("#", "/")):
+            return match[0]
+        image = prefix.startswith(("![", "src="))
+        return prefix + urljoin(raw if image else repo, target)
+
+    # The project README uses triple-backtick fences and ordinary inline links.
+    parts = re.split(r"(?ms)(^```[^\n]*\n.*?^```[ \t]*$)", markdown)
+    for index in range(0, len(parts), 2):
+        parts[index] = re.sub(r'(!?\[[^\]\n]*\]\(|\b(?:href|src)=")([^\s")]+)', link, parts[index])
+    return "".join(parts)
 
 
 def build(root, destination):
@@ -25,14 +46,22 @@ def build(root, destination):
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         stage = Path(tmp) / "suite"
         package(root, stage)
+        # DSH discovers immediate children. Keep each vendor skill and its resources together.
+        skills = stage / "skills"
+        for member, group in checks["VENDOR_GROUPS"].items():
+            (skills / group / member).rename(skills / member)
+        for group in set(checks["VENDOR_GROUPS"].values()):
+            (skills / group / "README.md").unlink()
+            (skills / group).rmdir()
         for name in ("package.json", "cordis.patch.yml", "index.js"):
             shutil.copy2(plugin / name, stage / name)
+        readme = stage / "README.md"
+        readme.write_bytes(npm_readme(readme.read_text(encoding="utf-8"), version).encode("utf-8"))
         source_hash = hashlib.sha256((stage / "RELEASE_RECEIPT.json").read_bytes())
-        for name in ("package.json", "cordis.patch.yml", "index.js"):
+        for name in ("package.json", "cordis.patch.yml", "index.js", "README.md"):
             source_hash.update((stage / name).read_bytes())
         manifest["rvg_bundle_source_sha256"] = source_hash.hexdigest()
         (stage / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        shutil.copy2(root / "docs/plugins/deepseek-harness/index.md", stage / "README.md")
         result = subprocess.run([npm, "pack", "--offline", "--ignore-scripts", "--json", "--pack-destination", tmp],
                                 cwd=stage, capture_output=True, text=True, errors="replace")
         if result.returncode:

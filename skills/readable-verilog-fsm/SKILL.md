@@ -2,7 +2,7 @@
 name: readable-verilog-fsm
 description: Use when specifying, generating, editing or reviewing a Verilog finite-state machine, its state transitions, illegal-state recovery or cycle-visible outputs.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.2"
 ---
 
 # 状态机

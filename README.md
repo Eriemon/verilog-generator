@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.6.0" src="https://img.shields.io/badge/version-v3.6.0-8ce85d">
+  <img alt="VERSION v3.7.0" src="https://img.shields.io/badge/version-v3.7.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -26,6 +26,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v3.7.0** | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
 | **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
 | **v3.3.0** | **DeepSeek Harness** 插件上架 npm。搜索 `dsh-readable-verilog@3.3.0` 即可安装该版本，也可运行 `dsh plugin --profile web add dsh-readable-verilog@3.3.0`。 |
@@ -82,11 +83,21 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 | [generate 展开块](skills/readable-verilog-generate-block/SKILL.md) | 规范展开条件、生成索引、命名层次和块内分组。 |
 | [function 块](skills/readable-verilog-function/SKILL.md) | 核对返回值覆盖、局部声明和组合路径。 |
 | [task 块](skills/readable-verilog-task/SKILL.md) | 核对形参写回、时序控制及调用副作用。 |
-| [FPGA 资源](skills/readable-verilog-fpga/SKILL.md) | 为目标器件选用原语或 IP。 |
+| [FPGA 厂商与工具](skills/readable-verilog-fpga/SKILL.md) | 确认厂商，按操作选择 EDA 技能，按器件系列选用原语或 IP。 |
+| [紫光同创 PDS](skills/readable-verilog-pds/README.md) | 14 项。现有工程流程，并含 Block Editor、参考设计、Fabric Debugger、DVIO、HMIC、HSST 与 PCIe。 |
+| [安路 TangDynasty](skills/readable-verilog-td/README.md) | 11 项。TD 工程与 ChipWatcher、DDR3 初始化、PH 系列 SerDes 和 PCIe 训练诊断。 |
+| [高云云源](skills/readable-verilog-gowin/README.md) | 13 项。云源工程、PicoRV32 参考设计、GAO/GVIO 与 DDR、SerDes、PCIe 板上诊断。 |
+| [中科亿海微 eLinx](skills/readable-verilog-elinx/README.md) | 7 项。亿灵思工程流程和 Bitprobe 板上采集。 |
+| [易灵思 Efinix · Efinity](skills/readable-verilog-efinity/README.md) | 13 项。Efinity 工程、IP 配套示例生成，以及 Debugger、VIO、DDR、收发器与 PCIe。 |
+| [Lattice](skills/readable-verilog-lattice/README.md) | 15 项。按 Diamond、Radiant、iCEcube2 或 Propel 的适用范围进入；含 RTL lint、系统组装和板上诊断。 |
+| [Microchip / Microsemi Libero SoC](skills/readable-verilog-libero/README.md) | 14 项。含参数化参考工程、SmartDesign、Identify、SmartDebug、DDR 与收发器/PCIe 诊断。 |
+| [京微齐力 Fuxi](skills/readable-verilog-fuxi/README.md) | 8 项。HPR 工程、Debug Insert 自动插核和 Real Time Debug 采集。 |
 | [工作区](skills/readable-verilog-workspace/SKILL.md) | 建立工程目录，整理源文件。 |
 | [手册](skills/readable-verilog-manual/SKILL.md) | 导出规格说明和实现手册。 |
 
 ## 完整设计调度
+
+八家 EDA 的技能入口、适用器件和待核实专题见[设计与板级调试对照表](docs/skills/vendor-topic-coverage.md)。
 
 调度器先按交付目标区分新设计、已有 RTL 排错和已有 RTL 优化。CLI 可传 `--task-type design|debug|optimize`；后两类按编译顺序传 `--source`。排错从现状规格和首个故障证据开始，优化从原版行为和目标指标基线开始。
 
@@ -125,10 +136,16 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness 插件
 
+从 npm 安装插件，重启 web profile 后，在对话中调用 `/readable-verilog-generator`。TUI 用户将 `web` 换成 `tui`。
+
+```sh
+dsh plugin --profile web add dsh-readable-verilog
+```
+
 使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.6.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.7.0.tgz
 ```
 
 ## 需要准备什么
@@ -268,7 +285,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.6.0},
+  version      = {3.7.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

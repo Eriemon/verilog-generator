@@ -2,7 +2,7 @@
 name: readable-verilog-task
 description: Use for declaring, calling or reviewing Verilog tasks, including argument directions, local variables, timing controls, synthesis and testbench use.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.1"
 ---
 
 # task 块

@@ -1,0 +1,13 @@
+{
+  "build": "lab_design",
+  "device": "demo_device",
+  "unit": "control",
+  "probe": "test_enable",
+  "width": 1,
+  "feedback_probe": "test_active",
+  "requested": 1,
+  "baseline": 0,
+  "register_readback": 1,
+  "feedback": 0,
+  "restored": 0
+}

@@ -1,0 +1,7 @@
+#File_format=AddrHex
+#Address_depth=4
+#Data_width=8
+0:3C
+1:A5
+2:00
+3:FF

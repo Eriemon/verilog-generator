@@ -1,0 +1,7 @@
+<Project>
+  <Template>FPGA</Template><Device>gw1n1-005</Device>
+  <FileList>
+    <File path="registered_rom.v" type="file.verilog" enable="1"/>
+    <File path="old_rom.v" type="file.verilog" enable="0"/>
+  </FileList>
+</Project>

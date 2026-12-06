@@ -2,7 +2,7 @@
 name: readable-verilog-manual
 description: Author reproducible per-source implementation manuals and export confirmed RTL specifications and detailed engineering manuals from Markdown to PDF and binary Word DOC. Run after RTL verification as the default final stage of a design or for documentation-only requests.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.5"
 ---
 
 # 编写与出版工程手册

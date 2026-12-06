@@ -14,6 +14,45 @@ TOTAL = "readable-verilog-generator"
 INSTALL_RECORD = ".readable-verilog-files.json"
 BUS_FAMILIES = ("serial", "ethernet", "amba", "other", "video", "host-link", "industrial", "sampling",
                 "storage", "fabric-debug")
+VENDOR_TASKS = ("spec-generator", "ip-configurator", "simulate-rtl", "rtl-elaboration-analysis",
+                "timing-methodology-checks", "revision-control")
+ADDITIONAL_VENDOR_TASKS = {
+    "td": ("hw-ila-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+    "gowin": ("ced-configurator", "hw-ila-debug", "hw-vio-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+    "elinx": ("hw-ila-debug",),
+    "efinity": ("ced-configurator", "hw-ila-debug", "hw-vio-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+    "pds": ("ced-configurator", "ipi-assembler", "hw-ila-debug", "hw-vio-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+    "fuxi": ("netlist-debug-insert", "hw-ila-debug",),
+    "lattice": ("ced-configurator", "ipi-assembler", "rtl-lint", "hw-ila-debug", "hw-vio-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+    "libero": ("ced-configurator", "ipi-assembler", "hw-ila-debug", "hw-vio-debug", "hw-ddrmc-debug", "hw-gt-debug", "hw-pcie-link-debug",),
+}
+ADDITIONAL_ENTRY_POINTS = {
+    "hw-ila-debug": "scripts/check_capture_window.py",
+    "hw-vio-debug": "scripts/check_probe_transaction.py",
+    "hw-gt-debug": "scripts/check_prbs_window.py",
+    "hw-ddrmc-debug": "scripts/check_training_report.py",
+    "hw-pcie-link-debug": "scripts/check_link_trace.py",
+    "ced-configurator": "scripts/check_reference_variant.py",
+    "ipi-assembler": "scripts/check_system_connections.py",
+    "rtl-lint": "scripts/check_lint_report.py",
+    "netlist-debug-insert": "scripts/check_debug_binding.py",
+}
+NATIVE_WORKFLOW_FILES = {
+    ("pds", "hw-ila-debug"): ("scripts/capture_session.tcl",),
+    ("pds", "hw-vio-debug"): ("scripts/read_dvio.tcl",),
+    ("pds", "hw-gt-debug"): ("scripts/hsst_scan.tcl",),
+    ("pds", "hw-ddrmc-debug"): ("scripts/decode_hmic_training.py",),
+    ("lattice", "ipi-assembler"): ("scripts/connect_interfaces.tcl",),
+    ("libero", "ipi-assembler"): ("scripts/connect_design.tcl",),
+    ("lattice", "rtl-lint"): ("scripts/run_lse_drc.py",),
+    **{(vendor, "hw-ila-debug"): ("scripts/vcd_to_samples.py", "examples/edge_capture.vcd")
+       for vendor in ("gowin", "efinity", "lattice", "libero")},
+}
+VENDOR_GROUPS = {
+    f"readable-verilog-{vendor}-{task}": f"readable-verilog-{vendor}"
+    for vendor, extra_tasks in ADDITIONAL_VENDOR_TASKS.items()
+    for task in (*VENDOR_TASKS, *(("netlist-debug-insert",) if vendor not in ("elinx", "fuxi") else ()), *extra_tasks)
+}
 REQUIRED = {
     TOTAL: ("scripts/verilog_generator/__main__.py", "scripts/verilog_generator/resources/platforms.json",
             "scripts/setup_environment.py", "scripts/check_environment.py", "scripts/verilog_generator/dispatch.py", "scripts/verilog_generator/orchestration.py",
@@ -38,6 +77,48 @@ REQUIRED = {
     "readable-verilog-verify": ("scripts/verification/simulate.py",),
     "readable-verilog-debug": ("scripts/debugging/locate.py", "references/faults.md"),
     "readable-verilog-workspace": ("scripts/workspaces/layout.py",),
+    **dict.fromkeys(VENDOR_GROUPS, ()),
+    **{f"readable-verilog-{vendor}-{task}": ("examples/workflows.md", ADDITIONAL_ENTRY_POINTS[task],
+                                             *NATIVE_WORKFLOW_FILES.get((vendor, task), ()))
+       for vendor, tasks in ADDITIONAL_VENDOR_TASKS.items() for task in tasks},
+    "readable-verilog-pds-spec-generator": (
+        "scripts/check_spec.py",
+        "examples/design_spec.json",
+    ),
+    "readable-verilog-pds-ip-configurator": (
+        "scripts/check_idf.py",
+        "scripts/create_fifo.py",
+        "scripts/verify_fifo.py",
+        "examples/rtl/fifo_capture.v",
+        "examples/tb/tb_fifo_capture.v",
+    ),
+    "readable-verilog-pds-simulate-rtl": (
+        "scripts/run_simulation.py",
+        "examples/rtl/top.v",
+        "examples/tb/tb_top.sv",
+        "examples/tb/lut_tb.v",
+    ),
+    "readable-verilog-pds-rtl-elaboration-analysis": (
+        "scripts/analyze_compile.py",
+        "examples/compile/top.v",
+        "examples/compile/compile.tcl",
+    ),
+    "readable-verilog-pds-timing-methodology-checks": (
+        "scripts/check_timing.py",
+        "examples/counter/top.v",
+        "examples/counter/timing.tcl",
+        "examples/counter/clocks.fdc",
+    ),
+    "readable-verilog-pds-netlist-debug-insert": (
+        "scripts/check_fic.py",
+        "scripts/create_fic.py",
+    ),
+    "readable-verilog-pds-revision-control": (
+        "scripts/rebuild_project.py",
+        "examples/rebuild/rtl/top.v",
+        "examples/rebuild/constraints/top.fdc",
+        "examples/rebuild/top.tcl",
+    ),
     "readable-verilog-fpga": ("references/device-families.md", "references/clock-io.md",
                               "references/logic-memory-dsp.md", "references/hard-ip.md"),
     "readable-verilog-bus": ("scripts/interfaces/catalog.py", "scripts/interfaces/ports.py", "references/profiles/serial/uart-8n1.json",
@@ -75,11 +156,19 @@ def check_document_export(skill):
 
 
 
+def skill_directory(root, name):
+    """Grouped source trees and flat platform installs contain the same individual skills."""
+    group = VENDOR_GROUPS.get(name)
+    if group and (root / group / "README.md").is_file():
+        return root / group / name
+    return root / name
+
+
 def layout_issues(skill):
     issues = []
     recorded = (skill / INSTALL_RECORD).is_file()
     for name, paths in REQUIRED.items():
-        directory = skill if name == TOTAL else skill.parent / name
+        directory = skill if name == TOTAL else skill_directory(skill.parent, name)
         entry = directory / "SKILL.md"
         if not entry.is_file():
             issues.append(str(entry))

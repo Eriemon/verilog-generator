@@ -2,7 +2,7 @@
 name: readable-verilog-workspace
 description: Use before creating or moving files in the designated RTL workspace. Initialize and inspect the layout, place synthesis and simulation tool projects under prj/, and map maintained sources to manuals.
 metadata:
-  version: "3.2.0"
+  version: "v1.0.3"
 ---
 
 # 管理 RTL 工程工作区

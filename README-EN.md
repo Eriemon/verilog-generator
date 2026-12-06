@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.6.0" src="https://img.shields.io/badge/version-v3.6.0-8ce85d">
+  <img alt="VERSION v3.7.0" src="https://img.shields.io/badge/version-v3.7.0-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -26,6 +26,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | --- | --- |
+| **v3.7.0** | At users’ request, this release adds independently installable EDA skills for FPGA tools from Anlogic, Gowin, eHiway, Efinix, Pango, Hercules Microelectronics, Lattice and Microchip, covering project creation, IP configuration, simulation, timing and board-level debug. The agent can also invoke AMD/Xilinx Ross AI and Altera QuartusIQ skills on demand. Users can ask the agent to install the skills they need from the official AMD/Xilinx repository or the official Altera skills package. |
 | **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
 | **v3.4.0** | **FPGA vendors (10)** — AMD/Xilinx, Altera, Pango Micro, Anlogic, Gowin, Hercules Microelectronics, Efinix, Ehiway, Lattice, and Microchip/Microsemi. Expanded FPGA design support for these vendors. The skill guides selection of **vendor-specific primitives** by device family, such as `DSP48E1` for AMD/Xilinx 7 Series and `MULT18X18` for Gowin GW2A, and helps check **pin and timing constraints** for the target interface. |
 | **v3.3.0** | Published the **DeepSeek Harness** plugin on npm. To install this release, search for `dsh-readable-verilog@3.3.0` or run `dsh plugin --profile web add dsh-readable-verilog@3.3.0`. |
@@ -82,13 +83,23 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Verilog generate blocks](skills/readable-verilog-generate-block/SKILL.md) | Check elaboration conditions, indices, named hierarchy, and grouping inside each scope. |
 | [Functions](skills/readable-verilog-function/SKILL.md) | Check return paths, local declarations, and combinational depth. |
 | [Tasks](skills/readable-verilog-task/SKILL.md) | Check argument copy-out, timing controls, and side effects. |
-| [FPGA resources](skills/readable-verilog-fpga/SKILL.md) | Select primitives or IP for the target device. |
+| [FPGA vendors and tools](skills/readable-verilog-fpga/SKILL.md) | Confirm the vendor, select an EDA skill for the operation, and choose primitives or IP for the device family. |
+| [Pango Design Suite](skills/readable-verilog-pds/README.md) | 14 skills for PDS design, Block Editor, generated examples, Fabric Debugger, DVIO, HMIC, HSST and PCIe. |
+| [Anlogic TangDynasty](skills/readable-verilog-td/README.md) | 11 independent skills for TD design, ChipWatcher, DDR initialization, transceiver tests and PCIe training. |
+| [Gowin EDA](skills/readable-verilog-gowin/README.md) | 13 skills for Gowin EDA, configurable reference designs, GAO/GVIO and DDR, SerDes and PCIe debugging. |
+| [eHiway eLinx](skills/readable-verilog-elinx/README.md) | 7 skills covering eLinx project work and Bitprobe hardware capture. |
+| [Efinix Efinity](skills/readable-verilog-efinity/README.md) | 13 skills covering Efinity design, board examples, logic capture, VIO, DDR, SerDes and PCIe. |
+| [Lattice](skills/readable-verilog-lattice/README.md) | 15 skills across supported Diamond, Radiant, iCEcube2 and Propel workflows, including lint, assembly and hardware diagnostics. |
+| [Microchip / Microsemi Libero SoC](skills/readable-verilog-libero/README.md) | 14 skills including reference-kit generation, SmartDesign assembly, Identify capture, SmartDebug, DDR and PCIe. |
+| [Hercules Microelectronics Fuxi](skills/readable-verilog-fuxi/README.md) | 8 independent skills including Debug Insert on an AMV and live Debugware capture. |
 | [Workspace](skills/readable-verilog-workspace/SKILL.md) | Set up project directories and organize source files. |
 | [Manuals](skills/readable-verilog-manual/SKILL.md) | Publish the specification and implementation manual. |
 
 For a complete design, the main skill coordinates specification discussion, WaveDrom diagrams, an independent Python model, golden traces, RTL implementation, format, review and simulation. Reopening a specification invalidates its approval. See the [dispatcher guide](skills/readable-verilog-generator/references/dispatch.md) and [signal contract with timing example](skills/readable-verilog-spec/references/contract.md). Complete specification review uses a local WaveDrom CLI to render SVG.
 
 ## Install
+
+For the eight EDA suites, see the [design and hardware debug coverage matrix](docs/skills/vendor-topic-coverage.md) for independent skill entries and device-specific limits.
 
 Starting with v3.4.0, the maintained distributions are the default skill suite and the DeepSeek Harness plugin. WorkBuddy support ended with the v3.3.x series.
 
@@ -119,10 +130,16 @@ install.bat -Platform codex -Json
 
 ### DeepSeek Harness plugin
 
+Install the plugin from npm, restart the web profile, and run `/readable-verilog-generator` in a conversation. For the TUI, replace `web` with `tui`.
+
+```sh
+dsh plugin --profile web add dsh-readable-verilog
+```
+
 For this checkout, run `python tools/package_dsh_plugin.py --out-dir dist`, then run the command below from `dist`. For a published version, use the TGZ filename from [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases).
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.6.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.7.0.tgz
 ```
 
 ## Before you start
@@ -264,7 +281,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.6.0},
+  version      = {3.7.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

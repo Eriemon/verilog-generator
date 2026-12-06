@@ -1,11 +1,28 @@
 ---
 name: readable-verilog-fpga
-description: Select FPGA device resources for a specified part or family. Use when choosing inference, a vendor primitive, or generated IP, or when checking primitive ports, simulation libraries, constraints, and resource mapping.
+description: Use for FPGA vendor confirmation, routing EDA tasks to installed vendor skills, and selecting device families, primitives, IP, simulation libraries, and constraints.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.5"
 ---
 
-# FPGA 器件与原语
+# FPGA 厂商、EDA 工具与器件资源
+
+## 确认目标厂商
+
+首次进入 FPGA 任务时询问目标厂商，等用户答复后再交回总调度器。回显用户指定的厂商；已有工程可依据目标料号、Vivado `.xpr` 或 Quartus `.qpf` / `.qsf` 提出候选。两者冲突时一并列出，请用户决定。没有线索时问“本次 FPGA 厂商使用默认的 Xilinx，还是 Altera 或其他厂商？”即使用户已选 Xilinx 或工程已识别为 Xilinx，也要提问确认。同一任务沿用答复，变更目标时再确认。
+
+## 按当前操作选择技能
+
+| 已确认的厂商 | 本步需要使用厂商 EDA 时读取 |
+|---|---|
+| AMD / Xilinx | [Vivado、Vitis、HLS 与板上调试技能目录](references/xilinx-eda-skills.md) |
+| Altera / Intel FPGA | [QuartusIQ 工程、IP、迁移与调试技能目录](references/altera-eda-skills.md) |
+| 紫光同创、安路、高云、易灵思、中科亿海微 | [套件内厂商技能目录](references/bundled-eda-skills.md)，只查对应工具一节 |
+| 京微齐力、Lattice、Microchip / Microsemi | [套件内厂商技能目录](references/bundled-eda-skills.md)中的 Fuxi、Lattice 或 Libero SoC。Lattice 先按工程确定 Diamond、Radiant 或 iCEcube2，再执行对应流程。 |
+
+从对应目录找到“当前操作”一行，按完整技能名加载宿主本地入口，依其说明执行。比如 Xilinx 在综合网表插入 ILA 与在板上采集 ILA 波形是两个操作，分别查“Vivado 工程与 RTL”和“板上调试”。将采用的工具、实际报告或失败日志交回本阶段主责。只做资源选型时直接查下方器件手册。
+
+默认官方技能已安装。正常调度只查本地，不访问 GitHub 或展示安装页。目录已收录且本地确实缺少该官方技能时，才报告完整技能名并给出该厂商目录末尾的安装链接。未收录的操作先核对宿主本地技能说明或工程脚本；技能已加载但 EDA 执行失败时，按实际报错诊断。
 
 ## 厂商手册索引
 

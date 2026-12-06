@@ -2,7 +2,7 @@
 name: readable-verilog-debug
 description: Locate Verilog simulation and synthesis faults from logs, waveforms, mismatched cycles or signals. Trace the direct RTL site through elaborated instances, actual port connections and upstream data or control drivers.
 metadata:
-  version: "3.1.0"
+  version: "v1.0.2"
 ---
 
 # 仿真与综合故障定位

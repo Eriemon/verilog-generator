@@ -1,0 +1,52 @@
+{
+  "ports": {
+    "producer.data": {
+      "direction": "out",
+      "width": 16,
+      "clock": "bus_clk",
+      "reset": "bus_rst"
+    },
+    "sink.data": {
+      "direction": "in",
+      "width": 16,
+      "clock": "bus_clk",
+      "reset": "bus_rst"
+    },
+    "producer.valid": {
+      "direction": "out",
+      "width": 1,
+      "clock": "bus_clk",
+      "reset": "bus_rst"
+    },
+    "sink.valid": {
+      "direction": "in",
+      "width": 1,
+      "clock": "bus_clk",
+      "reset": "bus_rst"
+    }
+  },
+  "connections": [
+    {
+      "source": "producer.data",
+      "sink": "sink.data"
+    },
+    {
+      "source": "producer.valid",
+      "sink": "sink.valid"
+    }
+  ],
+  "windows": [
+    {
+      "master": "cpu",
+      "slave": "gpio",
+      "base": "0x1000",
+      "size": "0x100"
+    },
+    {
+      "master": "cpu",
+      "slave": "timer",
+      "base": "0x1080",
+      "size": "0x100"
+    }
+  ]
+}

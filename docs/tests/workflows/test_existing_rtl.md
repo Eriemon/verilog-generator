@@ -1,5 +1,7 @@
 # 已有工程分流回归
 
+`test_existing_project_and_resume` 解析实际 CLI 的简要回执，检查 debug 和 optimize 的每个步骤均在条件协作表中提供 FPGA 子技能入口。用例使用普通 RTL，确保未指定厂商时也能正常交接及续跑。
+
 任务识别用例覆盖中英文流水化请求；真实 CLI 的优化路线还检查 review、edit、verify 三个阶段均能找到流水化技能。
 
 `test_intent_and_explicit_selection` 对照中文故障、优化和新写含 debug 端口的模块，核对显式类型优先。

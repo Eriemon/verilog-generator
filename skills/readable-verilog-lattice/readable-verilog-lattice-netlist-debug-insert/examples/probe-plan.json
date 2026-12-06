@@ -1,0 +1,11 @@
+{
+  "clock": "clk",
+  "depth": 128,
+  "capture": {
+    "q": 8
+  },
+  "trigger": {
+    "addr": 2
+  },
+  "trigger_condition": "addr == 2"
+}

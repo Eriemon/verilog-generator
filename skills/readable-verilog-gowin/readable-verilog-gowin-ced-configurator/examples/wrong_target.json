@@ -1,0 +1,17 @@
+{
+  "checks": [
+    {
+      "file": "reference.gprj",
+      "root_tag": "Project",
+      "path": "Device",
+      "expected": "gw1n9-other"
+    },
+    {
+      "file": "reference.gprj",
+      "root_tag": "Project",
+      "path": "FileList/File[@path='src/picorv32_top.v']",
+      "attribute": "enable",
+      "expected": "1"
+    }
+  ]
+}

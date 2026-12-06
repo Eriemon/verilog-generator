@@ -1,0 +1,19 @@
+{
+  "controller": "memory_0",
+  "build": "bench",
+  "memory": "demo_dram",
+  "reset_released": true,
+  "reference_locked": true,
+  "results": [
+    {
+      "scope": "controller",
+      "stage": "initialization",
+      "status": "passed"
+    },
+    {
+      "scope": "controller",
+      "stage": "training",
+      "status": "failed"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "artifacts": [
+    {
+      "file": "project_creation_excerpt.txt",
+      "contains": [
+        "-die {MPFS250T}"
+      ]
+    }
+  ]
+}

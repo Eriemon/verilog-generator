@@ -2,7 +2,7 @@
 name: readable-verilog-pipeline
 description: Use when a Verilog timing path spans chained assignments, loop iterations, priority branches or wide case muxes and needs register cuts, staged decode or a pipelined reduction.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.2"
 ---
 
 # 组合长路径流水化

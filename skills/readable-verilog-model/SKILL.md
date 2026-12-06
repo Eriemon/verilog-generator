@@ -2,7 +2,7 @@
 name: readable-verilog-model
 description: Build an independent cycle-level Python RTL model from confirmed behavior. Simulate targeted scenarios, diagnose specification conflicts, and freeze golden outputs for RTL comparison.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.5"
 ---
 
 # 建立逐拍参考模型与 golden

@@ -1,0 +1,7 @@
+<chipwatcher chip_name="EG4S20BG256" bit_file="trace.bit" bid_file="trace.bid">
+  <instance name="capture" enabled="yes">
+    <clock clk_name="clk_io" polarity="posedge"/>
+    <config sample_depth="256"/>
+    <trigger><condition>valid == high && ready == high</condition></trigger>
+  </instance>
+</chipwatcher>

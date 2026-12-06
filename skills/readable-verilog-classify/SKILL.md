@@ -2,7 +2,7 @@
 name: readable-verilog-classify
 description: Group Verilog ports, declarations, continuous assignments and processes by function, including integer, real and genvar declarations and nested scopes.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.2"
 ---
 
 # 按功能归类 RTL

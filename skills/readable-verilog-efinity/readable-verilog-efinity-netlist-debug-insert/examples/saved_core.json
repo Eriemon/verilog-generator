@@ -1,0 +1,20 @@
+{
+  "debug_cores": [
+    {
+      "name": "sample_trace",
+      "type": "la",
+      "auto_inserted": true,
+      "data_depth": 256,
+      "probes": [
+        {
+          "name": "valid",
+          "width": 1
+        },
+        {
+          "name": "payload",
+          "width": 12
+        }
+      ]
+    }
+  ]
+}

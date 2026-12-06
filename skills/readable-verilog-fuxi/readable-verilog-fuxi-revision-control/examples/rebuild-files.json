@@ -1,0 +1,10 @@
+{
+  "inputs": [
+    "registered_rom.v",
+    "tb_registered_rom.sv",
+    "clock.sdc"
+  ],
+  "outputs": [
+    "simulation.txt"
+  ]
+}

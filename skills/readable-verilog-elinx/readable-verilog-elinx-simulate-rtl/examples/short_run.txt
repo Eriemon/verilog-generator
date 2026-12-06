@@ -1,0 +1,3 @@
+# [SHORT-TB] MILESTONE reset released
+# [SHORT-TB] MILESTONE configuration complete
+# [SHORT-TB] PASS (3/3 checked)

@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "file": "reference.xml",
+      "root_tag": "{http://www.efinixinc.com/enf_proj}project",
+      "namespaces": {
+        "e": "http://www.efinixinc.com/enf_proj"
+      },
+      "path": "e:device_info/e:device",
+      "attribute": "name",
+      "expected": "Ti180J484"
+    },
+    {
+      "file": "reference.xml",
+      "root_tag": "{http://www.efinixinc.com/enf_proj}project",
+      "namespaces": {
+        "e": "http://www.efinixinc.com/enf_proj"
+      },
+      "path": "e:design_info/e:top_module",
+      "attribute": "name",
+      "expected": "mac_demo"
+    }
+  ]
+}

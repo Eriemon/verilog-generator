@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import tarfile
 import tempfile
 import unittest
 
-from tools.install_suite import MEMBERS
+from tools.install_suite import MEMBERS, checks
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = os.environ.get("DSH_CLI_JS")
@@ -36,9 +37,24 @@ class HarnessBundle(unittest.TestCase):
             self.assertEqual({n.split("/")[2] for n in names if n.startswith("package/skills/")}, set(MEMBERS))
             for member in MEMBERS:
                 rel = Path("skills", member, "SKILL.md")
-                self.assertEqual(bundle.extractfile("package/" + rel.as_posix()).read(), (ROOT / rel).read_bytes())
+                entry = checks["skill_directory"](ROOT / "skills", member) / "SKILL.md"
+                self.assertEqual(bundle.extractfile("package/" + rel.as_posix()).read(), entry.read_bytes())
             self.assertIn("package/skills/readable-verilog-generator/scripts/check_environment.py", names)
             self.assertTrue(any(n.startswith("package/assets/offline/") and n.endswith(".whl") for n in names))
+
+    def test_pack_uses_repository_readme_with_versioned_links(self):
+        source = (ROOT / "README.md").read_text(encoding="utf8")
+        with tarfile.open(self.archive) as bundle:
+            version = json.load(bundle.extractfile("package/package.json"))["version"]
+            readme = bundle.extractfile("package/README.md").read().decode("utf8")
+        repo = f"https://github.com/Eriemon/verilog-generator/blob/v{version}/"
+        raw = f"https://raw.githubusercontent.com/Eriemon/verilog-generator/v{version}/"
+        self.assertEqual(readme.replace(repo, "").replace(raw, ""), source)
+        self.assertIn(f'href="{repo}README-EN.md"', readme)
+        self.assertIn(f'src="{raw}assets/readme/hero-overview-cn.png"', readme)
+        self.assertIn(f"]({raw}assets/readme/i2s-harness-session.gif)", readme)
+        self.assertIn(f"]({repo}skills/readable-verilog-generator/SKILL.md)", readme)
+        self.assertEqual(re.findall(r"(?ms)^```.*?^```$", readme), re.findall(r"(?ms)^```.*?^```$", source))
 
     @unittest.skipUnless(CLI, "set DSH_CLI_JS to the target dsh/lib/bin.js for live registration")
     def test_profile_loads_skills_and_runtime_tool(self):

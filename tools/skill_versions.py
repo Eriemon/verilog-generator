@@ -1,6 +1,5 @@
-"""Version skill bodies using their Git history and the suite's major/minor line."""
+"""Version each skill by its committed Markdown body changes."""
 import argparse
-from collections import Counter
 import io
 from pathlib import Path
 import re
@@ -44,44 +43,26 @@ def markdown_body(data):
     return body.replace(b"\r\n", b"\n")
 
 
-def release_line(data):
-    match = re.fullmatch(rb"v?(\d+)\.(\d+)\.\d+", data.strip())
-    if not match:
-        raise ValueError(f"Invalid suite VERSION: {data!r}")
-    # Independent skill versions start at 1.0.0, including in pre-1.0 checkouts.
-    return max((1, 0), (int(match[1]), int(match[2])))
-
-
-def body_version(root, head, entry, working_body, releases, working_line):
+def body_version(root, head, entry):
     paths = [entry.relative_to(root).as_posix(), *PRIOR_ENTRIES.get(entry.parent.name, ())]
     history = subprocess.check_output(
         ["git", "log", "--full-history", "--format=%H %P", head, "--", *paths], cwd=root
     ).decode("ascii").splitlines() if head else []
     commits = [line.split() for line in history]
     if not commits:
-        return "1.0.0"
-    revisions = {rev for row in commits for rev in row} | {head}
+        return "v1.0.0"
+    revisions = {rev for row in commits for rev in row}
     bodies = {rev: markdown_body(data) for rev, data in committed_files(root, revisions, paths).items()}
-    origins = []
-    changes = Counter()
+    changes = 0
     for revision, *parents in commits:
         if revision not in bodies:
             continue
         previous = [bodies[p] for p in parents if p in bodies]
-        line = releases.get(revision, (1, 0))
-        if not previous:
-            origins.append(line)
-        elif all(bodies[revision] != body for body in previous):
-            changes[line] += 1
-    creation_line = min(origins, default=working_line)
-    latest = max(changes, default=creation_line)
-    # Preview only the first edit on a newer line. Its eventual commit is the
-    # same .0 event; ordinary uncommitted edits never increment the patch.
-    if head in bodies and working_body != bodies[head] and working_line > max(creation_line, latest):
-        return f"{working_line[0]}.{working_line[1]}.0"
-    if latest > creation_line:
-        return f"{latest[0]}.{latest[1]}.{changes[latest] - 1}"
-    return f"1.0.{sum(changes.values())}"
+        if previous and bodies[revision] not in previous:
+            changes += 1
+    hundreds, remainder = divmod(changes, 100)
+    minor, patch = divmod(remainder, 10)
+    return f"v{1 + hundreds}.{minor}.{patch}"
 
 
 def with_version(data, version):
@@ -119,15 +100,14 @@ def sync_versions(root, *, write=False):
     if ref.returncode not in (0, 1):
         raise ValueError(ref.stderr.decode(errors="replace"))
     head = ref.stdout.decode("ascii").strip()
-    revisions = subprocess.check_output(["git", "rev-list", head], cwd=root).decode("ascii").splitlines() if head else []
-    releases = {rev: release_line(data) for rev, data in committed_files(root, revisions, ["VERSION"]).items()}
-    version_file = root / "VERSION"
-    working_line = release_line(version_file.read_bytes()) if version_file.is_file() else releases.get(head, (1, 0))
     updates = {}
     versions = {}
-    for entry in sorted((root / "skills").glob("*/SKILL.md")):
+    entries = list((root / "skills").glob("*/SKILL.md"))
+    for group in ("td", "gowin", "elinx", "pds", "efinity", "lattice", "libero", "fuxi"):
+        entries.extend((root / "skills" / f"readable-verilog-{group}").glob("*/SKILL.md"))
+    for entry in sorted(entries):
         before = entry.read_bytes()
-        version = body_version(root, head, entry, markdown_body(before), releases, working_line)
+        version = body_version(root, head, entry)
         after = with_version(before, version)
         versions[entry.parent.name] = version
         if before != after:
@@ -146,7 +126,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="report stale metadata (default)")
-    mode.add_argument("--write", action="store_true", help="write versions for the current release line")
+    mode.add_argument("--write", action="store_true", help="write versions from committed skill body changes")
     try:
         write = parser.parse_args().write
         versions, changed = sync_versions(ROOT, write=write)

@@ -1,0 +1,10 @@
+<RadiantProject title="rom_lab" device="LFCPNX-100-9LFG672C">
+  <Implementation title="board_a" dir="board_a" synthesis="synplify">
+    <Options def_top="registered_rom"/>
+    <Source name="registered_rom.v" type="Verilog"/>
+  </Implementation>
+  <Implementation title="board_b" dir="board_b" synthesis="lse">
+    <Options def_top="registered_rom"/>
+    <Source name="alternative_rom.v" type="Verilog"/>
+  </Implementation>
+</RadiantProject>

@@ -15,6 +15,17 @@ from verilog_generator.dispatch import assign_skills
 
 
 class ResourceGuides(unittest.TestCase):
+    def test_bundled_eda_catalog_matches_distributed_skills(self):
+        from tools.install_suite import checks
+
+        root = Path(__file__).resolve().parents[2] / "skills"
+        catalog = root / "readable-verilog-fpga/references/bundled-eda-skills.md"
+        names = re.findall(r"^\| [^|]+ \| `([\w-]+)` \|$", catalog.read_text(encoding="utf-8"), re.M)
+        self.assertCountEqual(names, list(checks["VENDOR_GROUPS"]))
+        for name in names:
+            entry = checks["skill_directory"](root, name) / "SKILL.md"
+            self.assertIn(f"name: {name}\n", entry.read_text(encoding="utf-8"))
+
     def test_all_family_resource_rows_deliver_existing_manuals(self):
         vendors = lookup()["available"]
         self.assertEqual(set(vendors), {"xilinx", "altera", "pangomicro", "anlogic", "gowin",

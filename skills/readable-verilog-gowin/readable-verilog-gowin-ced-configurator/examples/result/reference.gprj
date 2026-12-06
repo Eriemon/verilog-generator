@@ -1,0 +1,1 @@
+<Project><Device>gw1n1-005</Device><FileList><File path="src/picorv32_top.v" type="file.verilog" enable="1"/></FileList></Project>

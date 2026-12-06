@@ -1,0 +1,28 @@
+{
+  "top": "registered_rom",
+  "ports": {
+    "clk": {
+      "direction": "input",
+      "bits": 1
+    },
+    "addr": {
+      "direction": "input",
+      "bits": 2
+    },
+    "q": {
+      "direction": "output",
+      "bits": 8
+    }
+  },
+  "clock": {
+    "port": "clk",
+    "name": "sys_clk",
+    "period_ns": 10
+  },
+  "behavior": "上升沿采样 addr，q 在同一边沿后更新，两次上升沿之间保持。",
+  "acceptance": [
+    "地址 0、1、2、3 依次返回 3C、A5、00、FF。",
+    "边沿之间改变地址时，q 保持上一读数。"
+  ],
+  "open_questions": []
+}

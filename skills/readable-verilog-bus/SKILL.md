@@ -2,7 +2,7 @@
 name: readable-verilog-bus
 description: Define physical and logical interface contracts for RTL and check configured vendor IP ports against generated declarations. Use for protocol selection, signal roles and widths, transfer timing, and bridge boundaries.
 metadata:
-  version: "3.6.0"
+  version: "v1.0.5"
 ---
 
 # 总线与外设接口

@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "file": "reference.rdf",
+      "root_tag": "RadiantProject",
+      "path": ".",
+      "attribute": "device",
+      "expected": "LFE5U-25F"
+    },
+    {
+      "file": "reference.rdf",
+      "root_tag": "RadiantProject",
+      "path": "Implementation[@title='base']/Options",
+      "attribute": "def_top",
+      "expected": "soc_wrapper"
+    }
+  ]
+}

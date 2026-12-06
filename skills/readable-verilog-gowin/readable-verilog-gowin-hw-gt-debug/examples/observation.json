@@ -1,0 +1,24 @@
+{
+  "start": {
+    "rate_gbps": 5.0,
+    "lane": "lane_0",
+    "pattern": "PRBS31",
+    "loopback": "external",
+    "counter_epoch": "run_a",
+    "locked": true,
+    "checked_bits": 0,
+    "errors": 0,
+    "lock_losses": 0
+  },
+  "end": {
+    "rate_gbps": 5.0,
+    "lane": "lane_0",
+    "pattern": "PRBS31",
+    "loopback": "external",
+    "counter_epoch": "run_a",
+    "locked": true,
+    "checked_bits": 4000000000,
+    "errors": 0,
+    "lock_losses": 0
+  }
+}

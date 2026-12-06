@@ -14,7 +14,7 @@ import unittest
 import venv
 from unittest.mock import patch
 
-from tools.install_suite import INSTALL_RECORD, MEMBERS, TOTAL, install, main, members, package, rtl_upgrade_source, source_receipt
+from tools.install_suite import INSTALL_RECORD, MEMBERS, TOTAL, checks, install, main, members, package, rtl_upgrade_source, source_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -167,7 +167,9 @@ class SuiteInstallation(unittest.TestCase):
             (checkout / "tests").mkdir()
             (checkout / "tests/local.py").write_text("# development only")
             skill = checkout / "skills" / TOTAL / "SKILL.md"
-            skill.write_bytes(skill.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            ipc = checkout / "skills/readable-verilog-td/readable-verilog-td-ip-configurator/examples/port_a.ipc"
+            for text_input in (skill, ipc):
+                text_input.write_bytes(text_input.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
             self.assertEqual(install(checkout, target, False, False)["version"], receipt["version"])
             self.assertFalse((target / "tests").exists())
             skill.write_bytes(skill.read_bytes() + b"modified")
@@ -304,8 +306,23 @@ class SuiteInstallation(unittest.TestCase):
             optimizers = {"readable-verilog-branch-simplify", "readable-verilog-compare-optimize",
                           "readable-verilog-compact", "readable-verilog-pipeline", "readable-verilog-classify"}
             self.assertTrue(optimizers.issubset(MEMBERS))
+            independent = set()
+            for vendor in ("td", "gowin", "elinx", "pds", "efinity", "lattice", "libero", "fuxi"):
+                group = copied / f"readable-verilog-{vendor}"
+                index = (group / "README.md").read_text(encoding="utf8")
+                children = {p.parent.name for p in group.glob("*/SKILL.md")}
+                expected = {name for name, parent in checks["VENDOR_GROUPS"].items() if parent == group.name}
+                self.assertEqual(children, expected)
+                self.assertEqual({p.name for p in group.iterdir()}, children | {"README.md"})
+                self.assertEqual(set(re.findall(r"\]\(([^)/]+)/SKILL\.md\)", index)), children)
+                self.assertNotIn(group.name, MEMBERS)
+                self.assertTrue(children.issubset(MEMBERS))
+                independent.update(children)
             for member in MEMBERS:
-                if member == "readable-verilog-fpga":
+                if member in independent:
+                    entry, = copied.glob(f"*/{member}/SKILL.md")
+                    self.assertIn(f"name: {member}", entry.read_text(encoding="utf8").splitlines())
+                elif member == "readable-verilog-fpga":
                     for link in re.findall(r"\]\((references/[^)]+)\)", (copied / member / "SKILL.md").read_text(encoding="utf8")):
                         self.assertTrue((copied / member / link).is_file(), link)
                 elif member in optimizers or member in {"readable-verilog-fsm", "readable-verilog-always",

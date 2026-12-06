@@ -2,7 +2,7 @@
 name: readable-verilog-review
 description: Use for Verilog review of elaboration, ports, drivers, feedback, incomplete combinational assignments or handshake behavior. Use for explicit FSM, combinational-cone or partition-advice requests.
 metadata:
-  version: "3.5.0"
+  version: "v1.0.5"
 ---
 
 # RTL 静态审查

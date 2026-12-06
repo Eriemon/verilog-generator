@@ -1,0 +1,16 @@
+{
+  "completed": true,
+  "top": "core_top",
+  "ruleset": "selected_design_rules",
+  "reviewed_sources": [
+    "core_top.v"
+  ],
+  "findings": [
+    {
+      "rule": "teaching_rule",
+      "file": "core_top.v",
+      "line": 12,
+      "severity": "warning"
+    }
+  ]
+}

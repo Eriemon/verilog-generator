@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "file": "reference.idf",
+      "root_tag": "ip_inst",
+      "path": "header/family",
+      "expected": "Logos2"
+    },
+    {
+      "file": "reference.idf",
+      "root_tag": "ip_inst",
+      "path": "header/device",
+      "expected": "PG2L200H"
+    },
+    {
+      "file": "reference.idf",
+      "root_tag": "ip_inst",
+      "path": "header/instance",
+      "expected": "memory_demo"
+    }
+  ]
+}

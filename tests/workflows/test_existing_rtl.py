@@ -45,6 +45,8 @@ class ExistingRTL(unittest.TestCase):
             self.assertEqual(fact["implementation"][0]["writes"], ["q"])
             self.assertIn("posedge clk", fact["implementation"][0]["event"])
             self.assertEqual([step["skill"].split("-")[-1] for step in action["steps"]], ["spec", "debug", "edit", "verify"])
+            for stage in action["steps"]:
+                self.assertIn("../readable-verilog-fpga/SKILL.md", stage["support"].values())
             src.write_text(src.read_text().replace("<= d", "<= ~d"))
             resumed = run()["next_action"]
             self.assertEqual(resumed["source_spec"], str(original))
@@ -54,6 +56,7 @@ class ExistingRTL(unittest.TestCase):
             steps = optimized["next_action"]["steps"]
             for stage in steps:
                 self.assertIn("../readable-verilog-pipeline/SKILL.md", stage["support"].values())
+                self.assertIn("../readable-verilog-fpga/SKILL.md", stage["support"].values())
             self.assertEqual([s["skill"].split("-")[-1] for s in steps], ["review", "edit", "verify"])
             self.assertIn("../readable-verilog-compact/SKILL.md", steps[1]["required_entries"])
             self.assertIn("../readable-verilog-workspace/SKILL.md", steps[1]["required_entries"])

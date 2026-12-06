@@ -2,7 +2,7 @@
 name: readable-verilog-branch-simplify
 description: Use when simplifying Verilog case items, redundant if/else arms or priority chains to reduce branch count, mux depth or logic area while preserving observable behavior.
 metadata:
-  version: "1.0.0"
+  version: "v1.0.0"
 ---
 
 # 分支化简

@@ -1,0 +1,6 @@
+time_us,state,link_up,rate_gt_s,lanes
+0,Detect,0,0,0
+10,Polling,0,0,0
+20,L0,1,5,2
+30,L0,1,5,2
+40,L0,1,5,2

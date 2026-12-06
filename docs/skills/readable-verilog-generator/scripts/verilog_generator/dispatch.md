@@ -2,7 +2,9 @@
 
 `dispatch` 从结构审查结果选取当前设计维护的 RTL 文件中的 `parameter.prefix`，以 `repair_interface` 返回首个违规名字、文件、行号和完整 `parameter_findings`。编辑阶段同步修改声明与相应引用后，用同一源清单续跑；第三方库中的参数命名不会触发此步骤。
 
-assign_skills 在已有 FPGA 目标信息的协作阶段解析型号；fpga_reference 指向厂商下的系列 README 或给出候选。资源正文存放在该系列的分类文件夹。纯仿真、ASIC 及正式送审动作沿用各自路径。
+`assign_skills` 在 `implementation_target.kind == "fpga"` 的协作阶段将厂商确认结果、EDA 操作和器件资源交给 FPGA 子技能。规格阶段交接目标与工具流程，审查、验证和定位阶段分别交接当前检查、仿真或板上调试操作。宿主从子技能的本地任务目录装载具体技能。已知型号时，`fpga_reference` 仍返回器件或系列手册。正式送审只展示该版规格。
+
+`dispatch_existing` 从已有 RTL 源清单建立 debug 或 optimize 步骤。此时可以没有 FPGA 规格，所以在每步的 `support` 中提供同一条件入口。宿主只在该步涉及 FPGA 厂商、EDA 操作或器件资源时装载它，原步骤继续负责交付。首次厂商问答由宿主按总技能入口执行。
 
 `await_confirmation` 表示本版规格已通过校验并生成正文。此时 assign_skills 只分派正文展示，dispatch 跳过本阶段用不到的协议目录查询。起草及返修继续使用适用的总线、模型和过程块协作技能。
 

@@ -43,7 +43,7 @@ def files_below(directory, preserve_environment=False):
 def members(source):
     result = {}
     for name in MEMBERS:
-        directory = source / "skills" / name
+        directory = checks["skill_directory"](source / "skills", name)
         result[name] = {p.relative_to(directory): p for p in files_below(directory, preserve_environment=True)}
     missing = checks["layout_issues"](source / "skills" / TOTAL)
     if missing:
@@ -53,6 +53,7 @@ def members(source):
 
 def payload_files(source, groups):
     payload = {p for group in groups.values() for p in group.values()}
+    payload.update(source / "skills" / group / "README.md" for group in set(checks["VENDOR_GROUPS"].values()))
     payload.update(files_below(source / WINDOWS_ICARUS))
     for directory in ("assets/readme", "assets/examples/readme"):
         payload.update(files_below(source / directory))
@@ -61,7 +62,7 @@ def payload_files(source, groups):
               "installer.manifest.env", "tools/install_suite.py", "tools/setup_environment.py", "tools/skill_versions.py",
               "requirements.txt", "assets/readme-workflow.png",
               "docs/tools/install_suite.md", "docs/tools/setup_environment.md", "docs/tools/skill_versions.md",
-              "docs/plugins/deepseek-harness/index.md")
+              "docs/plugins/deepseek-harness/index.md", "docs/skills/vendor-topic-coverage.md")
     payload.update(source / name for name in public)
     return payload
 
@@ -69,7 +70,9 @@ def payload_files(source, groups):
 def source_digest(path):
     # Git checkouts can have LF or CRLF. Only declared text formats use LF hashes.
     if path.suffix.lower() in {".md", ".py", ".json", ".svg", ".v", ".ps1", ".txt", ".cff",
-                               ".bat", ".sh", ".env", ".toml", ".yaml"} or path.name in {"LICENSE", "VERSION"}:
+                               ".bat", ".sh", ".env", ".toml", ".yaml", ".sv", ".tcl", ".do", ".sdc", ".mi",
+                               ".al", ".aoc", ".csv", ".cwc", ".fdc", ".gprj", ".hpr", ".idf", ".ipc",
+                               ".rdf", ".vcd", ".xml"} or path.name in {"LICENSE", "VERSION"}:
         return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     return digest(path)
 

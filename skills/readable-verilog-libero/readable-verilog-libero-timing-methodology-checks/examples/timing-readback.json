@@ -1,0 +1,14 @@
+{
+  "kind": "teaching-example",
+  "stage": "post-route",
+  "clocks": [
+    {
+      "name": "sys_clk",
+      "period_ns": 10,
+      "setup_slack_ns": 0.32,
+      "hold_slack_ns": 0.08
+    }
+  ],
+  "unconstrained_endpoints": 0,
+  "ignored_constraints": 0
+}
