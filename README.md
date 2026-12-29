@@ -70,6 +70,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [总调度](skills/readable-verilog-generator/SKILL.md) | 从规格确认到验证交付，按阶段调度各技能。 |
 | [规格](skills/readable-verilog-spec/SKILL.md) | 定义端口和逐周期行为，用 WaveDrom 展示时序。 |
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
+| 精度分析与量化位宽搜索 | 经用户确认后，在编写 RTL 前按误差限搜索定点位宽，或逐拍比较候选模型。 |
 | [RTL 实现](skills/readable-verilog-rtl-implement/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |

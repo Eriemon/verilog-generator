@@ -70,6 +70,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Orchestrator](skills/readable-verilog-generator/SKILL.md) | Coordinate the skills from specification through verification and delivery. |
 | [Specification](skills/readable-verilog-spec/SKILL.md) | Define ports and cycle behavior with WaveDrom timing diagrams. |
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
+| Precision analysis and bit-width search | With your approval, search fixed-point widths under error limits or compare candidate models cycle by cycle before writing RTL. |
 | [RTL implementation](skills/readable-verilog-rtl-implement/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
