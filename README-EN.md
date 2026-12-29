@@ -26,11 +26,11 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Feature | Highlights | Development status |
 | --- | --- | --- |
-| **Architecture design** | A new architect workflow will draw on a design knowledge base before the Spec stage. Users can sketch an architecture diagram by hand or have AI generate one from a prompt to guide multiple specifications and RTL modules. | Planned |
-| **Schematic design** | A web page will show task progress and update the schematic as AI writes RTL. Users will be able to edit the schematic directly. This feature will also be available as a DeepSeek Harness plugin. | Planned |
-| **Self-improving skills** | The agent will analyze how each user works and refine skills to match their needs over time. A local database will record each change. | Planned |
-| **Board support** | Board support packages will cover widely used boards first. The agent will generate XDC, SDC and other constraint files for the selected board. | Planned |
-| **Timing optimization** | The agent will use timing reports to identify paths that miss timing requirements and make targeted design adjustments to help close timing. | Planned |
+| **Schematic design** | A web page will show task progress and update the schematic as AI writes RTL. Users will be able to edit the schematic directly. This feature will also be available as a DeepSeek Harness plugin. | Under active development<br>Expected release in January 2027 |
+| **Self-improving skills** | The agent will analyze how each user works and refine skills to match their needs over time. A local database will record each change. | Under active development<br>Expected release in January 2027 |
+| **Board support** | Board support packages will cover widely used boards first. The agent will generate XDC, SDC and other constraint files for the selected board. | Under active development<br>Expected release in February 2027 |
+| **Architecture design** | A new architect workflow will draw on a design knowledge base before the Spec stage. Users can sketch an architecture diagram by hand or have AI generate one from a prompt to guide multiple specifications and RTL modules. | Under active development<br>Expected release in March 2027 |
+| **Timing optimization** | The agent will use timing reports to identify paths that miss timing requirements and make targeted design adjustments to help close timing. | Under active development<br>Expected release in April 2027 |
 
 ## History
 
