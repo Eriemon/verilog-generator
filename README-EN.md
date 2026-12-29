@@ -46,17 +46,17 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
     <tr>
       <td align="center"><strong>Board&nbsp;support</strong></td>
       <td>Board support packages will cover widely used boards first. The agent will generate XDC, SDC and other constraint files for the selected board.</td>
-      <td align="center">Under&nbsp;active&nbsp;development<br>Expected&nbsp;February&nbsp;2027</td>
+      <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;February&nbsp;2027</td>
     </tr>
     <tr>
       <td align="center"><strong>Architecture&nbsp;design</strong></td>
       <td>A new architect workflow will draw on a design knowledge base before the Spec stage. Users can sketch an architecture diagram by hand or have AI generate one from a prompt to guide multiple specifications and RTL modules.</td>
-      <td align="center">Under&nbsp;active&nbsp;development<br>Expected&nbsp;March&nbsp;2027</td>
+      <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;March&nbsp;2027</td>
     </tr>
     <tr>
       <td align="center"><strong>Timing&nbsp;optimization</strong></td>
       <td>The agent will use timing reports to identify paths that miss timing requirements and make targeted design adjustments to help close timing.</td>
-      <td align="center">Under&nbsp;active&nbsp;development<br>Expected&nbsp;April&nbsp;2027</td>
+      <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;April&nbsp;2027</td>
     </tr>
   </tbody>
 </table>

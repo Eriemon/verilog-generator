@@ -46,17 +46,17 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
     <tr>
       <td align="center"><strong>板卡支持设计</strong></td>
       <td>优先为广泛使用的板卡提供板级支持包，根据目标板卡自动生成 XDC、SDC 等约束文件。</td>
-      <td align="center">正在加紧研发<br>预计 2027 年 2 月上线</td>
+      <td align="center">内测中<br>预计 2027 年 2 月上线</td>
     </tr>
     <tr>
       <td align="center"><strong>架构设计</strong></td>
       <td>在编写 Spec 前引入架构师流程，结合架构设计知识库制定方案。架构图可由用户手绘或由 AI 根据提示词生成，用于指导多份 Spec 和多个 RTL 模块的设计。</td>
-      <td align="center">正在加紧研发<br>预计 2027 年 3 月上线</td>
+      <td align="center">内测中<br>预计 2027 年 3 月上线</td>
     </tr>
     <tr>
       <td align="center"><strong>时序调优设计</strong></td>
       <td>Agent 根据时序报告定位未满足时序要求的路径，针对这些路径微调设计，帮助实现时序收敛。</td>
-      <td align="center">正在加紧研发<br>预计 2027 年 4 月上线</td>
+      <td align="center">内测中<br>预计 2027 年 4 月上线</td>
     </tr>
   </tbody>
 </table>
