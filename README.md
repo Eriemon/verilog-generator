@@ -51,6 +51,12 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ![在 DeepSeek Harness 中安装技能、确认 I²S 时序、生成 RTL、逐拍验证并交付 PDF](assets/readme/i2s-harness-session.gif)
 
+### 视频演示
+
+**Verilog Generator** · 3 分 37 秒 · 英语旁白 · 中英双语字幕
+
+https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
+
 ## 它有什么用
 
 - 把模块需求转换为可读、可综合的 Verilog-2001 RTL。

@@ -51,6 +51,12 @@ Demo specification (in Chinese, with held levels redrawn from the original sampl
 
 ![I²S transmitter design in DeepSeek Harness, from installation and timing waveforms to verified RTL and PDF delivery](assets/readme/i2s-harness-session.gif)
 
+### Video demo
+
+**Verilog Generator** · 3 min 37 sec · English narration · Chinese and English subtitles
+
+https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
+
 ## What it does
 
 - Turn a module requirement into readable, synthesizable Verilog-2001 RTL.
