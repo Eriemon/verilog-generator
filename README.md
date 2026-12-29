@@ -61,7 +61,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
   </tbody>
 </table>
 
-## History
+## 历史
 
 | 版本 | 主要变化 |
 | --- | --- |
