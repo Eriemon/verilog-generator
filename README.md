@@ -53,8 +53,6 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ### 视频演示
 
-**Verilog Generator** · 3 分 37 秒 · 英语旁白 · 中英双语字幕
-
 https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 
 ## 它有什么用
