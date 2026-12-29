@@ -36,12 +36,12 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
     <tr>
       <td align="center"><strong>Schematic&nbsp;design</strong></td>
       <td>A web page will show task progress and update the schematic as AI writes RTL. Users will be able to edit the schematic directly. This feature will also be available as a DeepSeek Harness plugin.</td>
-      <td align="center">Under&nbsp;active&nbsp;development<br>Expected&nbsp;January&nbsp;2027</td>
+      <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;January&nbsp;2027</td>
     </tr>
     <tr>
       <td align="center"><strong>Self-improving&nbsp;skills</strong></td>
       <td>The agent will analyze how each user works and refine skills to match their needs over time. A local database will record each change.</td>
-      <td align="center">Under&nbsp;active&nbsp;development<br>Expected&nbsp;January&nbsp;2027</td>
+      <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;January&nbsp;2027</td>
     </tr>
     <tr>
       <td align="center"><strong>Board&nbsp;support</strong></td>

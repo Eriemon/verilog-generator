@@ -36,12 +36,12 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
     <tr>
       <td align="center"><strong>原理图设计</strong></td>
       <td>AI 编写 RTL 时，用户可在网页上查看任务进度和实时更新的原理图，并手动调整原理图。该功能也将以插件形式接入 DeepSeek Harness。</td>
-      <td align="center">正在加紧研发<br>预计 2027 年 1 月上线</td>
+      <td align="center">内测中<br>预计 2027 年 1 月上线</td>
     </tr>
     <tr>
       <td align="center"><strong>自进化设计</strong></td>
       <td>自动分析用户的操作习惯，持续微调 Skill，使其逐步适应个人需求，并在本地数据库中记录每次调整。</td>
-      <td align="center">正在加紧研发<br>预计 2027 年 1 月上线</td>
+      <td align="center">内测中<br>预计 2027 年 1 月上线</td>
     </tr>
     <tr>
       <td align="center"><strong>板卡支持设计</strong></td>
