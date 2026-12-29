@@ -344,7 +344,7 @@ class SuiteInstallation(unittest.TestCase):
                     "skills=pathlib.Path(sys.path[0]).parents[1];"
                     "owners={'workflows.full':'rtl-implement','edits.comments':'edit','formatting.render':'format',"
                     "'checks.design':'review','verification.simulate':'verify',"
-                    "'specs.specification':'spec','models.golden':'model','debugging.locate':'debug',"
+                    "'specs.specification':'spec','models.golden':'model','precision.search':'precision','debugging.locate':'debug',"
                     "'workspaces.layout':'workspace','manuals.delivery':'manual','interfaces.catalog':'bus'};"
                     "assert pathlib.Path(pkg.__file__).resolve().is_relative_to(pathlib.Path(sys.path[0]));"
                     "assert all(pathlib.Path(importlib.import_module('verilog_generator.'+module).__file__)"

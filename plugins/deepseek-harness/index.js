@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { lstat, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -123,8 +123,17 @@ export function apply(ctx) {
         const base = resolve(pending.documents)
         const expectedParent = legacy ? folder : join(cwd, 'docs/spec/revisions')
         const entries = Object.entries(state.review_hashes ?? {})
+        const assets = Object.entries(state.asset_hashes ?? {})
         if (dirname(base) !== expectedParent || !new RegExp(`^spec-${revision}-[0-9a-f]{12}-(svg|wavejson)$`).test(basename(base)) || !entries.length) {
           throw new Error('Missing current Markdown review files; run dispatch again')
+        }
+        if (!assets.length) throw new Error('Missing review asset hashes; run dispatch again')
+        for (const [rel, sha] of assets) {
+          const file = resolve(cwd, rel)
+          if (!file.startsWith(base + sep) || await realpath(file) !== file ||
+              createHash('sha256').update(await readFile(file)).digest('hex') !== sha) {
+            throw new Error('Specification asset changed; run dispatch again')
+          }
         }
         const sections = []
         for (const [rel, sha] of entries) {

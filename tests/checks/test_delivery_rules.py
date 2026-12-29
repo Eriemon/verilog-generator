@@ -8,6 +8,28 @@ from verilog_generator.checks.design import review
 
 
 class DeliveryRules(unittest.TestCase):
+    def test_elaborated_net_coverage_and_feedback(self):
+        cases = [
+            ("assign y[0]=a;", "port.undriven"),
+            ("assign y[1:0]={2{a}}; assign y[3:2]=0;", None),
+            ("assign y=0; assign y[0]=a;", "net.multiple_drivers"),
+            ("assign y=a?4'd1:4'bz; assign y=a?4'bz:4'd2;", None),
+            ("wire [3:0] b=y; assign y=b;", "comb.feedback"),
+            ("wire [3:0] b,c; generate if (1) begin : left assign b={4{a}}; assign c=b; end "
+             "else begin : right assign c={4{a}}; assign b=c; end endgenerate assign y=c;", None),
+            ("wire [3:0] b,c; generate if (0) begin : left assign b={4{a}}; assign c=b; end "
+             "else begin : right assign c={4{a}}; assign b=c; end endgenerate assign y=b;", None),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "top.v")
+            for body, rule in cases:
+                with self.subTest(body=body):
+                    p.write_text(f"module top(input a,output [3:0] y); {body} endmodule")
+                    report = review([p], [], comment_files=[])
+                    errors = {f["rule"] for f in report["findings"] if f["level"] == "error"}
+                    self.assertEqual(errors, {rule} if rule else set())
+                    self.assertEqual(report["structural_passed"], rule is None)
+
     def test_review_cli_checks_actual_module_documentation(self):
         from contextlib import redirect_stdout
         from io import StringIO
@@ -43,6 +65,21 @@ class DeliveryRules(unittest.TestCase):
             format_file(rtl, write=True)
             good = rtl.read_text(encoding="utf8")
             check(0)
+            for english, chinese in [
+                ("Paper: A Mathematical Theory of Communication", "论文：A Mathematical Theory of Communication"),
+                ("[1] SKILL.md\n// [2] Repository: https://github.com/Eriemon/verilog-generator",
+                 "[1] SKILL.md\n// [2] 开源仓库：https://github.com/Eriemon/verilog-generator"),
+            ]:
+                rtl.write_text(good.replace("References: None", "Referrences: " + english)
+                               .replace("参考资料: 无", "参考资料: " + chinese), encoding="utf8")
+                check(0)
+            for ref in ("GitHub", "IEEE", "TBD", "待确认", "Repository: project", "开源仓库：https://github.com/user",
+                        "[1] local.md\n// [2] Paper: TODO"):
+                rtl.write_text(good.replace("References: None", "References: " + ref)
+                               .replace("参考资料: 无", "参考资料: " + ref), encoding="utf8")
+                check(1, "header.references")
+            rtl.write_text(good.replace("References: None", "References: local.md"), encoding="utf8")
+            check(1, "header.references")
             skewed = re.sub(r"[ \t]+// Input bit", " // Input bit", good)
             self.assertNotEqual(skewed, good)
             rtl.write_text(skewed, encoding="utf8")

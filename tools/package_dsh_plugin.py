@@ -15,7 +15,7 @@ from install_suite import checks, package
 
 
 def npm_readme(markdown, version):
-    """Keep the repository README, resolving its local links for npm's page."""
+    """Resolve repository-relative links in the plugin's npm landing page."""
     repo = f"https://github.com/Eriemon/verilog-generator/blob/v{version}/"
     raw = f"https://raw.githubusercontent.com/Eriemon/verilog-generator/v{version}/"
 
@@ -56,7 +56,8 @@ def build(root, destination):
         for name in ("package.json", "cordis.patch.yml", "index.js"):
             shutil.copy2(plugin / name, stage / name)
         readme = stage / "README.md"
-        readme.write_bytes(npm_readme(readme.read_text(encoding="utf-8"), version).encode("utf-8"))
+        page = (plugin / "README.md").read_text(encoding="utf-8")
+        readme.write_bytes(npm_readme(page, version).encode("utf-8"))
         source_hash = hashlib.sha256((stage / "RELEASE_RECEIPT.json").read_bytes())
         for name in ("package.json", "cordis.patch.yml", "index.js", "README.md"):
             source_hash.update((stage / name).read_bytes())

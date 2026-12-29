@@ -24,6 +24,8 @@ def write_blocked(path, command, diagnostic):
 def record_simulation_blocker(report, simulation, destination):
     """A checker mismatch is a result; process errors and unusable traces are blockers."""
     stage = simulation["stages"][-1]
+    if (simulation.get("self_check") or {}).get("fail_seen") and not simulation.get("trace_error"):
+        return
     if stage["returncode"] or simulation.get("trace_error"):
         diagnostic = simulation.get("trace_error") or stage["stderr"] or stage["stdout"] or f"Exit {stage['returncode']}"
         report["blocked_markdown"] = str(write_blocked(destination, stage["command"], diagnostic))

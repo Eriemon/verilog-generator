@@ -1,5 +1,9 @@
 # 仿真回归
 
+`test_self_check_markers_control_the_verdict` 让同一进程先输出成功，再输出带前缀或小写的失败词。即使进程返回零也必须判失败。对照含检查数的完整成功行，防止误伤已有 TB。
+
+`test_nonzero_self_check_failure_is_not_an_environment_blocker` 以真实 vvp 打印带拍号的失败行并非零退出，检查 JSON 仍保留功能失败和诊断。切换为缺失实例后，编译失败须生成受阻文档。`test_self_check_markers_control_the_verdict` 同时验证成功行附带检查数、尚未完成的进度行及带冒号的错误行。
+
 `test_marker_cannot_hide_malformed_four_state_trace` 用真实 Icarus 输出无引号的 x 和成功标记，要求第一次 verify 即失败并给出场景、拍号及端口。
 
 `test_clocked_capture` 创建独立的时钟采样模块及自检 testbench，断言编译、运行状态和 CAPTURE_OK 输出。

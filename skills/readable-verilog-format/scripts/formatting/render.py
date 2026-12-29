@@ -161,6 +161,7 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
     named_begins, block_name_ends, subroutine_headers = set(), set(), set()
     case_headers = set()
     literal_continuations = set()
+    binary_parens = set()
     compact_statements = set()
     group_starts = set()
     process_starts, process_ends, layout_members = set(), set(), set()
@@ -174,6 +175,11 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             instance_names.add(first_instance.sourceRange.start.offset)
     def record_layout(node):
         if isinstance(node, syntax.SyntaxNode):
+            # pyslang uses BinaryExpressionSyntax for assignments too, including <=.
+            if (isinstance(node, syntax.BinaryExpressionSyntax)
+                    and not node.kind.name.endswith("AssignmentExpression")
+                    and node.right.kind.name == "ParenthesizedExpression"):
+                binary_parens.add(node.right.getFirstToken().location.offset)
             if node.kind.name in {"GenerateBlock", "SequentialBlockStatement"}:
                 name = getattr(node, "beginName", None) or getattr(node, "blockName", None)
                 if name:
@@ -292,7 +298,9 @@ def format_text(text, path=None, labels=None, *, align_instance_columns=False):
             flush()
         # 转义标识符的结束空格具有词法意义。
         join = word not in {";", ",", ")", "]", ".", ":", "}"} and prev not in {"(", "[", ".", "{", "#", "@", ":"}
-        if word == "(" or (word == "@" and prev == "always") or (word == "begin" and prev == ")"):
+        if word == "(":
+            join = offset in binary_parens
+        elif (word == "@" and prev == "always") or (word == "begin" and prev == ")"):
             join = False
         if word == "[":
             join = prev in {"input", "output", "inout", "reg", "wire", "signed", "function", "automatic", "parameter", "localparam"}

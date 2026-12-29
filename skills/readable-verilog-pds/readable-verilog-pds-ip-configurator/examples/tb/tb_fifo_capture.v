@@ -69,7 +69,7 @@ module tb_fifo_capture;
 		// 写入 512 个可按序号重建的字，覆盖高位与低位。
 		wr_en = 1;
 		for(index = 0; index < 512; index = index + 1)begin
-			wr_data = 32'hA50F1357 ^(index * 32'h01020409);
+			wr_data = 32'hA50F1357 ^ (index * 32'h01020409);
 			@(posedge clk);
 			#1;
 			if(wrote !== 1'b1)$fatal(1, "write rejected at %0d", index);
@@ -88,7 +88,7 @@ module tb_fifo_capture;
 		for(index = 0; index < 512; index = index + 1)begin
 			@(posedge clk);
 			#1;
-			if(read_word !== 1'b1 || rd_data !==(32'hA50F1357 ^(index * 32'h01020409)))$fatal(1, "read mismatch at %0d: %h", index, rd_data);
+			if(read_word !== 1'b1 || rd_data !== (32'hA50F1357 ^ (index * 32'h01020409)))$fatal(1, "read mismatch at %0d: %h", index, rd_data);
 			@(negedge clk);
 		end
 		// 最后一字读出后仍保持请求一拍，检查空读不会成为有效事务。

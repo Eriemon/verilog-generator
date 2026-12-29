@@ -7,7 +7,7 @@ from pyslang import analysis, ast, syntax
 
 from verilog_generator.rtl.parse import parse_files
 from verilog_generator.formatting.render import replace_source
-from verilog_generator.checks.structure import drivers, module_findings, nodes, process_comments, signal_comments
+from verilog_generator.checks.structure import continuous_findings, drivers, module_findings, nodes, process_comments, signal_comments
 from verilog_generator.checks.procedural_paths import procedural_findings
 from verilog_generator.checks.comments import body_comments, header_findings, is_comment_rule
 
@@ -57,6 +57,7 @@ def review(files, includes, architecture_checks=False, *, hardware=True, comment
             analyzer.analyze(compilation)
             diagnostics.extend(analyzer.getDiagnostics())
             structural.extend(drivers(compilation, analyzer))
+            structural.extend(continuous_findings(compilation, architecture_checks))
             if hardware:
                 structural.extend(procedural_findings(compilation))
         for module in nodes(tree.root, {"ModuleDeclaration"}):

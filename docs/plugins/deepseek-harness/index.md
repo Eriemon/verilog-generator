@@ -1,5 +1,7 @@
 # DeepSeek Harness 第三方插件
 
+`reviewMarkdown` 在发出确认卡和接受批准时逐个检查 `asset_hashes`。路径必须位于当前规格修订目录内，且真实路径与声明位置相同。按文件原始字节计算 SHA-256，核对场景、波形和适用的差异文件。缺少摘要或文件在等待期间改变时直接返回错误，不写批准回执。正文另按 `review_hashes` 核对并送入卡片。
+
 `verilog_runtime` 的工具说明引导新设计在 first_dispatch 同批提交范围题及候选标签。未随首条命令选题时，宿主按 select_spec_questions 的返回值继续。验收范围已明确可用单项确认；原生卡片仍允许自填。
 
 `verilog_confirm_spec` 将当前题目的答案标签传入原生 request.questions[].options；开放题和旧会话的纯文本问题支持自填。hasScopeAnswer 核对返回的单个选项或具体自填答案。多选一时仅填“可以”仍待定。部分完成时按原 ID 缓存已答项，只为同批未答项再次请求；换会话或换选项后使用新的 challenge。正式批准走独立的版本绑定分支。

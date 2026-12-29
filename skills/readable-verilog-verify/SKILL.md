@@ -23,7 +23,9 @@ metadata:
 
 调度返回 `write_testbench` 时，在 `tb_file` 指定的工程 `tb/` 路径编写自检台，使用 `tb_top`。手册阶段将说明写入 `tb_manual`。按 `case_files` 的顺序驱动每例的 `inputs`。按规格约定的时刻采样，每拍将 `output_ports` 中的真实 DUT 端口一起输出。每条轨迹行以 `RVG_TRACE ` 开头，后接含 `case`、`cycle`、`outputs` 的 JSON 对象。`case` 填当前场景 ID，`cycle` 从零计数，`outputs` 按实际端口名记录采样值。
 
-为声明组、过程、task/function 以及主要激励和超时 initial 块写用途说明。若返回 `document_testbench`，按回执行号补注释并续跑。全部检查完成后单独打印成功标记；首次错误或超时打印失败标记、诊断并以非零状态退出。直接执行 `resume_argv_template`，新设计默认使用 `PASS` 和 `FAIL`。
+用 `$display`、`$write` 或 `$strobe` 的常量格式串逐拍打印。将本拍输入保持到输出采样点，按场景核对实例参数。内置流程在临时 TB 副本中同步读取 DUT 端口。保留 `RVG_DUT` 给工具使用。遇到 `repair_trace` 时核对采样时刻、实际端口值及打印字段。
+
+为声明组、过程、task/function 以及主要激励和超时 initial 块写用途说明。若返回 `document_testbench`，按回执行号补注释并续跑。全部检查完成后单独打印成功标记。首次错误或超时打印失败标记、诊断并以非零状态退出。直接执行 `resume_argv_template`，新设计默认使用 `PASS` 和 `FAIL`。行首 FAIL、带前缀的 *_FAIL、ERROR 和 FATAL 忽略大小写，失败优先。
 
 每个 RVG_TRACE 行应为合法 JSON。TB 遇到四态数据时可输出带引号的 `"x"`、`"z"`；已约定无效且无独立检查点的载荷也可输出 `null`。避免直接用 %0d 把未知数据打印成裸 x。首次 verify 若报告 trace_error，按场景、拍号和端口修 TB 的序列化。保留 DUT 行为；对拍采用经用户确认的 valid_when 条款及显式检查点。
 

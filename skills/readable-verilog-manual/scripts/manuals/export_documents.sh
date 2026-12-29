@@ -36,11 +36,24 @@ while IFS= read -r -d '' md; do
     (
         cd -- "$(dirname -- "$md")"
         file=${md##*/}
+        style=()
+        input=gfm-raw_html
+        case "$file" in
+            spec.md|*_spec.md|*-spec.md)
+                style=(--spec)
+                ;;
+            manual.md) style=(--manual) ;;
+            *.*.md) style=(--source) ;;
+            *) if [[ -f "$root/manual.md" && "$PWD" != "$root" ]] || grep -q '<!-- source-sha256:' "./$file"; then
+                   style=(--source)
+               fi ;;
+        esac
+        if (( ${#style[@]} )); then input=gfm-raw_html+tex_math_dollars; fi
         # Resolve relative image paths against the document that owns them.
-        pandoc --from=gfm-raw_html --to=json --output="$stage/source.json" "./$file"
+        pandoc --from="$input" --to=json --output="$stage/source.json" "./$file"
         python3 "$layout" --check-media "$stage/source.json" "$root"
         pandoc --from=json --to=docx --resource-path=. --fail-if-warnings --output="$stage/source.docx" "$stage/source.json"
-        python3 "$layout" "$stage/source.docx" "$stage/print.docx"
+        python3 "$layout" "$stage/source.docx" "$stage/print.docx" "${style[@]}"
         for filter in 'doc:MS Word 97' 'pdf:writer_pdf_Export'; do
             "$office" "-env:UserInstallation=$profile" --headless --convert-to "$filter" --outdir "$stage" "$stage/print.docx"
             if [[ ! -s "$stage/print.${filter%%:*}" ]]; then

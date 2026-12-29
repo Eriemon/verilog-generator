@@ -1,5 +1,9 @@
 # 交付目标、阶段编排和宿主回读
 
+`synthesize_external` 与外部仿真沿用相同的工程交接字段。功能对拍可以通过，综合验收仍在进行。此动作保留 verify 主责、实际输入和 golden，跳过自动续跑命令。只有已经达到本次交付终态且 `passed` 为真时，`attach_plan` 才会请求完成宿主目标。
+
+`_stage_action` 对 `verify_external` 交出指定工具及位置、源顺序、TB、顶层、搜索目录、标记和 golden 路径。由宿主在指定工具环境运行并核对日志，避免用相同的内置命令循环重试。此时验证仍在进行，不能建议完成宿主目标。轨迹格式和采样连接错误都交 `repair_trace`，原因由调度器提供。
+
 prepare_spec 直接使用 init-spec 回执中的 authoring 和已创建的草稿。它指向共用初值、稀疏场景、独立检查点及按场景选信号作图的公开格式，避免逐拍数据被重复撰写。
 
 prepare_spec 将寄存器写入职责、握手取数拍和端口拼写的核对放在提交之前。next_action 在正式送审时直接返回展示动作，避免将文件创建、协议改名等起草指令追加到当前版本的提问里。
@@ -65,3 +69,11 @@ attach_progress 将设计路线的当前阶段、阶段编号和终态转为 DSH
 await_confirmation 直接交付调度器已生成的 question。Codex 原样展示表格、规格链接、波形和修订差异；DSH 继续用该正文打开当前版本确认卡。
 
 write_testbench 的 resume_argv_template 使用具体路径、顶层和两个标记。已有输入清单和标记按原值传回；document_testbench 和 repair_self_check 沿用 verify 主责。
+
+## 可选精度分析
+
+`_stage_action` 为 await_precision_choice 返回互斥的 argv_yes 和 argv_no。prepare_precision 交接精度输入位置、golden 摘要、技能入口及唯一续跑命令。review_precision 提供报告、保留基准和退回规格两条命令。`next_action` 将精度提问直接交宿主，避免误用正式规格确认卡。`attach_plan` 将三种状态的进度归入模型阶段，保持既有 RTL、验证、出版的顺序。
+
+prepare_precision 在原授权动作中提示按任务选择 signals 或 candidates。两者共用当前令牌、golden 摘要和输入文件位置。review_precision 要求同时展示失败样本和误差范围。若候选均未通过，必须说明原因，不把空结果当作成功缩位。
+
+`_stage_action` 将 write_manuals 的 design_manual、spec_files、golden 及 verification_report 提升到 next_action。存在已绑定精度报告时同时给出 precision_report。指导作者先按读者使用顺序独立完成设计手册，再单独核对 manuals.files 清单。

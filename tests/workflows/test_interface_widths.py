@@ -11,6 +11,36 @@ from verilog_generator.workflows.full import check_ports
 
 
 class InterfaceWidths(unittest.TestCase):
+    def test_expression_string_and_real_defaults(self):
+        ports = [{"name": "y", "direction": "output", "width": 1}]
+        with tempfile.TemporaryDirectory() as tmp:
+            rtl = Path(tmp, "dut.v")
+            for value, good, bad in (("~1'b1", "1'b0", "1'b1"), ('"BRAM"', '"BRAM"', '"LUTRAM"'),
+                                     ("1.5", "1.5", "2.5")):
+                with self.subTest(value=value):
+                    modules = {"dut": ({"parameters": [{"name": "C_MODE", "default": value}]}, ports)}
+                    definition = "module dut #(parameter C_MODE={})(output y); assign y=0; endmodule"
+                    rtl.write_text(definition.format(good))
+                    check_ports(modules, [rtl], [])
+                    rtl.write_text(definition.format(bad))
+                    with self.assertRaisesRegex(ValueError, "C_MODE"):
+                        check_ports(modules, [rtl], [])
+
+    def test_non_width_parameter_default_even_with_parent_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rtl = Path(tmp, "polarity.v")
+            for default in (1, "1'b1"):
+                modules = {"dut": ({"parameters": [{"name": "C_INVERT", "default": default}]},
+                                   [{"name": "y", "direction": "output", "width": 1}])}
+                for parent in ("", "module top; dut #(.C_INVERT(1)) u(); endmodule"):
+                    with self.subTest(default=default, parent=parent):
+                        src = "module dut #(parameter C_INVERT=1'b1)(output y); assign y=C_INVERT; endmodule\n"
+                        rtl.write_text(src + parent)
+                        check_ports(modules, [rtl], [])
+                        rtl.write_text(src.replace("1'b1", "1'b0") + parent)
+                        with self.assertRaisesRegex(ValueError, "C_INVERT"):
+                            check_ports(modules, [rtl], [])
+
     def test_dispatch_normalizes_new_draft_before_review(self):
         example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
         doc = json.loads(example.read_text(encoding="utf8").replace("C_WIDTH", "DATA_W"))

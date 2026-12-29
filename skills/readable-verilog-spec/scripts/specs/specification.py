@@ -1,5 +1,6 @@
 """以确认的模块规格生成 Markdown 与 WaveJSON。"""
 import json
+from itertools import combinations
 from pathlib import Path
 import re
 import shutil
@@ -14,9 +15,9 @@ def identifier(value):
     return value
 
 
-def port_width(width, parameters, where):
-    """width 表示位数；只绑定数值参数，运算采用 Verilog 的常量语义。"""
-    if type(width) is int and width > 0:
+def integer_value(width, parameters, where):
+    """按 Verilog 常量语义计算参数默认值或位宽，允许参数为零或负数。"""
+    if type(width) is int:
         return width
     from pyslang import SVInt, ast, syntax
     atom = r"(?:\d[\d_]*(?:'[sS]?[bBoOdDhH][0-9a-fA-F_]+)?|\$clog2\b|[A-Za-z_][\w$]*|\s+|<<|>>|<=|>=|==|!=|&&|\|\||[()+*/%?:<>&|^!~-])"
@@ -38,8 +39,32 @@ def port_width(width, parameters, where):
     tree = syntax.SyntaxTree.fromText(expr)
     if isinstance(tree.root, syntax.ExpressionSyntax) and not any(d.isError() for d in tree.diagnostics):
         value = ast.ScriptSession().evalExpression(tree.root).value
-        if isinstance(value, SVInt) and not value.hasUnknown and int(value) > 0:
+        if isinstance(value, SVInt) and not value.hasUnknown:
             return int(value)
+    raise ValueError(f"{where}: {width!r} 不是确定的整数表达式")
+
+
+def parameter_value(value, parameters, where):
+    """Compare Verilog integer expressions, real constants and packed string literals."""
+    if isinstance(value, str):
+        value = value.strip()
+        if re.fullmatch(r'"(?:[^"\\]|\\.)*"', value):
+            from pyslang import ast, syntax
+            return int(ast.ScriptSession().evalExpression(syntax.SyntaxTree.fromText(value).root).value)
+        if re.fullmatch(r"[+-]?(?:\d+\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)", value):
+            value = float(value)
+    if type(value) is float:
+        import math
+        if not math.isfinite(value):
+            raise ValueError(f"{where}: 实数参数必须为有限值")
+        return value
+    return integer_value(value, parameters, where)
+
+
+def port_width(width, parameters, where):
+    bits = integer_value(width, parameters, where)
+    if bits > 0:
+        return bits
     raise ValueError(f"{where}: 位宽 {width!r} 在本配置下不是确定的正整数")
 
 
@@ -75,11 +100,25 @@ def interface_summary(modules):
 TARGET_KINDS = ("fpga", "asic", "simulation")
 
 
+ICARUS_NAMES = {"iverilog", "icarus", "icarus verilog"}
+NO_SYNTHESIS = {"无需综合", "不综合", "none"}
+
+
+def external_simulator(target):
+    name = target.get("simulator", "").strip()
+    return name if name.casefold() not in ICARUS_NAMES else ""
+
+
+def synthesis_tool(target):
+    name = target.get("tool", "").strip()
+    return name if name.casefold() not in NO_SYNTHESIS else ""
+
+
 def tool_location_questions(target):
     """Ask for the actual tool name and the run-host location of each external selection."""
     questions = []
-    for key, label, built_in in (("simulator", "仿真", {"iverilog", "icarus", "icarus verilog"}),
-                                 ("tool", "综合", {"无需综合", "不综合", "none"})):
+    for key, label, built_in in (("simulator", "仿真", ICARUS_NAMES),
+                                 ("tool", "综合", NO_SYNTHESIS)):
         name = target.get(key, "").strip()
         if not name or name.casefold() in built_in:
             continue
@@ -106,6 +145,21 @@ def implementation_target(document):
     if target.get("kind") and target["kind"] not in TARGET_KINDS:
         raise ValueError("implementation_target.kind 请选择 fpga、asic 或 simulation")
     return target
+
+
+def check_fpga_target(target):
+    """Reject a contradictory pair only when both entries are independently catalogued."""
+    if target.get("kind") != "fpga":
+        return
+    from verilog_generator.devices.catalog import lookup
+    fields = {k: target[k] for k in ("vendor", "family", "part") if target.get(k)}
+    for a, b in combinations(fields, 2):
+        pair = {a: fields[a], b: fields[b]}
+        if lookup(**pair, detail=False)["status"] != "unmatched_target":
+            continue
+        if all(lookup(**{k: v}, detail=False)["status"] in ("select_family", "family_reference", "ambiguous_target")
+               for k, v in pair.items()):
+            raise ValueError(f"FPGA 目标冲突：{a}={fields[a]} 与 {b}={fields[b]} 不相容，请核对工程目标")
 
 
 def comment_language(document):
@@ -154,9 +208,14 @@ def create_draft(names, destination, target=None, language="Chinese", simulator=
         handle.write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     return {"passed": True, "draft": str(destination), "modules": names,
             "authoring": {
+                "references": "按 IEEE 编号制在正文首次引用处写 [1]，description 的 ## 参考资料 下每项独占一行。"
+                              "论文给完整出处，GitHub 给可点击的仓库 URL，手册和标准按类型著录。没有来源不编造。",
                 "ports": "每个信号一条。width 是位数或 C_ 参数表达式。direction=input/output/inout，kind=clock/reset/data/control/status，"
-                         "domain=时钟端口名或 comb/async/external，event=posedge/negedge/both_edges/level/async，active=high/low/both/data。",
-                "implementation": "kind=combinational/sequential/instance。inputs、drives 为信号名数组，behavior 写采样条件、优先级与可见拍。",
+                         "domain=时钟端口名或 comb/async/external，event=posedge/negedge/both_edges/level/async，active=high/low/both/data。"
+                         "role 写用途，condition 写采样或观察时机、成立条件和无效时的处理，注明关联信号。",
+                "implementation": "kind=combinational/sequential/instance。inputs、drives 为信号名数组，behavior 写采样条件、优先级与可见拍。"
+                                  "计算块用多行 Markdown 写公式、计算分解和伪代码。流水线在伪代码首行注释总级数，逐级注释级号和职责，"
+                                  "说明沿前取值、并行更新及数据和控制对齐。纯组合逻辑注明无流水线。",
                 "bus_interfaces": [{"name": "cfg", "protocol": "AXI4-Lite", "role": "subordinate",
                                    "transfer": "AR 和 R 各自在 VALID 与 READY 同拍为高时握手", "clock": "i_clk"}],
                 "parameters": "default 可填 JSON 整数、Verilog 数值字符串（如 32'h0000_1000）或引用 C_ 参数的表达式。width 表示位数。",
@@ -482,11 +541,46 @@ def validate_contract(modules):
                                 raise ValueError(f"{name}/{scenario}: 第 {i} 拍 {pin} 与模型场景不一致")
 
 
+def check_stimulus(case, module, ports, where):
+    """Check dense and expanded stimuli, including cycles outside diagram windows."""
+    parameters = {p["name"]: p["default"] for p in module.get("parameters", [])}
+    parameters.update(case.get("parameters", {}))
+    pins = {p["name"]: p for p in ports}
+    widths = {}
+
+    def check_row(row, location, direction):
+        if not isinstance(row, dict):
+            raise ValueError(f"{location} 应为端口取值对象")
+        for pin, value in row.items():
+            field = f"{location}.{pin}"
+            if pin not in pins or pins[pin]["direction"] not in (direction, "inout"):
+                raise ValueError(f"{field} 不是 {direction} 或 inout 端口")
+            if pin not in widths:
+                widths[pin] = port_width(pins[pin].get("width", 1), parameters, field)
+            bits = widths[pin]
+            if type(value) is int:
+                # With no signedness declaration allow both bit patterns and signed notation.
+                signed = pins[pin].get("signed")
+                needed = (~value).bit_length() + 1 if value < 0 else value.bit_length() + (signed is True)
+                if needed > bits or (value < 0 and signed is False):
+                    raise ValueError(f"{field}={value} 超出 {bits} 位端口范围")
+            elif not (isinstance(value, str) and re.fullmatch(r"[01xXzZ](?:_?[01xXzZ])*", value)
+                      and len(value.replace("_", "")) <= bits):
+                raise ValueError(f"{field} 需要 {bits} 位内的整数或四态位串")
+
+    for cycle, row in enumerate(case["inputs"]):
+        check_row(row, f"{where}.inputs[{cycle}]", "input")
+    for i, check in enumerate(case.get("checks", [])):
+        check_row(check["outputs"], f"{where}.checks[{i}].outputs", "output")
+
+
 def load_spec(path, *, check_contract=True):
     document = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if not isinstance(document, dict):
         raise ValueError("规格顶层应为 JSON 对象")
     target = implementation_target(document)
+    if check_contract:
+        check_fpga_target(target)
     if check_contract and (missing := tool_location_questions(target)):
         raise ValueError(" ".join(item["question"] for item in missing))
     language = comment_language(document)
@@ -545,6 +639,9 @@ def load_spec(path, *, check_contract=True):
             raise ValueError("\n".join(f"{issue['paths'][0]}: {issue['fact']}" for issue in issues))
         if modern:
             validate_contract(result)
+        for name, (module, ports) in result.items():
+            for i, case in enumerate(module.get("model_cases", [])):
+                check_stimulus(case, module, ports, f"{name}.model_cases[{i}]")
     return result
 
 
@@ -595,6 +692,9 @@ def diagram_wave(diagram, ports):
     wave = diagram.get("wavejson", diagram.get("wave"))
     if wave is None:
         wave = wave_from_samples(diagram.get("samples"), ports)
+        if len(diagram["samples"]) <= 6:
+            wave["config"] = {"hscale": 2}
+        wave["head"] = {"tick": diagram.get("start_cycle", 0)}
         if "clock" in diagram:
             clk = diagram["clock"]
             edges = {"posedge": "p", "negedge": "n"}
@@ -623,7 +723,10 @@ def center_tables(markdown):
             fence = not fence
         if not fence and line.startswith("|") and i + 1 < len(lines) and re.fullmatch(r"[|: -]+", lines[i + 1]):
             cells = line.count("|") - 1
-            result.extend([line, "|" + ":---:|" * cells])
+            rule = "|" + ":---:|" * cells
+            if line.startswith("| 信号名称 |"):
+                rule = "|:---:|:---:|:---:|:---|"
+            result.extend([line, rule])
             i += 2
             while i < len(lines) and lines[i].startswith("|"):
                 result.append(lines[i])
@@ -670,7 +773,7 @@ def readable_value(value):
     return str(value)
 
 
-def write_case_wave(root, name, case, ports, files, lines):
+def write_case_wave(root, name, case, ports, files, lines, figure):
     """Illustrate one check and the stimulus around it; the full case stays available as data."""
     inputs = case["inputs"]
     checks = {}
@@ -714,7 +817,8 @@ def write_case_wave(root, name, case, ports, files, lines):
                 value = row.get(pin, "x")
                 samples.append({label: value if type(value) in (int, str) else readable_value(value)})
             signals.extend(wave_from_samples(samples, [{"name": label, "width": widths.get(pin, 1)}])["signal"])
-    lines.extend(["", "## 模型场景 " + case["id"], ""])
+    title = "、".join(output_pins) + " 的输出检查"
+    lines.extend(["", "### " + title, ""])
     if case.get("description"):
         lines.extend([str(case["description"]), ""])
     if case.get("parameters"):
@@ -727,7 +831,7 @@ def write_case_wave(root, name, case, ports, files, lines):
     outcome = "、".join(f"`{k}={readable_value(expected[k])}`" for k in output_pins)
     if stimulus:
         lines.extend([f"- 输入：第 {stimulus_cycle} 拍，{stimulus}。", ""])
-    caption = f"**读图**　第 {anchor} 拍应观察到 {outcome}。"
+    caption = f"**图 {figure}　{title}**\n\n第 {anchor} 拍应观察到 {outcome}。"
     if prior is not None:
         baseline = "、".join(f"`{k}={readable_value(checks[prior][k])}`" for k in output_pins
                             if k in checks[prior] and checks[prior][k] != expected[k])
@@ -750,19 +854,127 @@ def prose_points(text):
     return [text]
 
 
+def reference_list(text, body):
+    """Validate the local IEEE reference style without resolving or inventing metadata."""
+    entries = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        item = re.fullmatch(r"\[(\d+)\]\s+(.+)", line.strip())
+        index = len(entries) + 1
+        if not item or item[1] != str(index):
+            raise ValueError(f"参考资料须按首次引用顺序逐行编号，当前应为 [{index}]")
+        entry = item[2].strip()
+        year = re.search(r"(?<!\d)(?:19|20)\d\d(?!\d)", re.sub(r"https?://\S+|10\.\d{4,9}/\S+", "", entry))
+        url = re.search(r"https?://[^\s<>]+", entry)
+        paper = re.search(r"\b(?:vol\.|in Proc\.|doi:\s*10\.)|期刊论文|会议论文", entry, re.I)
+        if re.search(r"github", entry, re.I) and not paper:
+            repo = re.search(r"https://github\.com/[a-z0-9-]+/[a-z0-9_.-]+(?=[/#?\s>)]|$)", entry, re.I)
+            if not repo or not year or "[Online]" not in entry or "Available:" not in entry:
+                raise ValueError(f"参考资料 [{index}] 须含软件著录及完整 GitHub 仓库链接 https://github.com/owner/repo")
+        if not year or entry.count(",") < 2 or re.search(r"\b(?:TODO|TBD)\b|待确认|待填写", entry, re.I):
+            raise ValueError(f"参考资料 [{index}] 请补齐作者或机构、题名、出处和年份")
+        if paper and not re.search(r'^.+?,\s*[“"][^”"]+[”"]\s*,?\s+(?!vol\.|no\.|pp\.|doi:)[^,]+,', entry, re.I):
+            raise ValueError(f"参考资料 [{index}] 论文需作者、带引号的题名、期刊名或会议名及出版信息")
+        if not paper and not url and not re.search(r"\*[^*]+\*|标准|内部文档|内部数据|手册|技术报告", entry):
+            raise ValueError(f"参考资料 [{index}] 论文需完整著录，其他文档请写明题名、来源和文档类型")
+        if "[Online]" in entry and (not url or "Available:" not in entry):
+            raise ValueError(f"参考资料 [{index}] 在线资料需 Available: 和可定位的 URL")
+        # Angle brackets make bare online locations clickable in both Markdown converters.
+        entry = re.sub(r"(Available:\s+)(https?://\S+)$", r"\1<\2>", entry)
+        entries.append(f"[{index}] {entry}")
+
+    # Mask code, equations, indexed signals and Markdown links before reading citations.
+    prose = re.sub(r"(?ms)^```.*?^```[ \t]*$|`[^`\n]*`|\$\$.*?\$\$|\$[^$\n]+\$", "", body)
+    cited = [int(n) for n in re.findall(r"(?<![a-zA-Z0-9_$])\[(\d+)\](?!\()", prose)]
+    if list(dict.fromkeys(cited)) != list(range(1, len(entries) + 1)):
+        raise ValueError("正文与参考资料编号不一致。按首次出现依次标注 [1]、[2]，重复引用沿用原号")
+    return "\n\n".join(entries)
+
+
+def architecture(blocks):
+    """One SVG row per declared functional block. Matching signal names link rows."""
+    import textwrap
+    from xml.sax.saxutils import escape
+
+    elements = []
+    y = 12
+    for block in blocks:
+        labels = [", ".join(block.get("inputs", [])) or "—", block["block"],
+                  ", ".join(block.get("drives", [])) or "—"]
+        rows = [textwrap.wrap(label, 13 if i == 1 else 22) for i, label in enumerate(labels)]
+        height = max(58, 22 * max(map(len, rows)) + 20)
+        middle = y + height / 2
+        for i, texts in enumerate(rows):
+            x = 12 + 300 * i
+            bg = "#ededed" if i == 1 else "white"
+            elements.append(f'<rect x="{x}" y="{y}" width="260" height="{height}" fill="{bg}" stroke="black"/>')
+            for j, line in enumerate(texts):
+                baseline = middle + (j - (len(texts) - 1) / 2) * 22 + 6
+                elements.append(f'<text x="{x + 130}" y="{baseline}" text-anchor="middle" '
+                                f'font-family="Microsoft YaHei" font-size="17">{escape(line)}</text>')
+            if i < 2:
+                elements.append(f'<path d="M{x+260} {middle}h37" stroke="black" stroke-width="2"/>'
+                                f'<path d="M{x+299} {middle}l-10 -5v10z" fill="black"/>')
+        y += height + 12
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="884" height="{y}" viewBox="0 0 884 {y}">'
+            + "".join(elements) + "</svg>")
+
+
 def write_specs(modules, root):
     files = []
     for name, (module, ports) in modules.items():
         def cell(value):
             return str(value).replace("|", "\\|").replace("\n", " ")
-        lines = ["# " + name, "", "## 模块功能", "", *prose_points(module.get("description", "")), ""]
-        lines.extend(["## 代码注释语言", "", comment_language(module), ""])
+        description = str(module.get("description", ""))
+        title = name
+        if description.startswith("# ") and "\n" in description:
+            heading, _, description = description.partition("\n")
+            title = f"{heading[2:].strip()}　{name}"
+        # Optional authored sections use Markdown in the existing description field.
+        parts = re.split(r"(?m)^## (引言|模块概述|结论|参考资料|修订记录)[ \t]*\r?$", description)
+        sections = dict(zip(parts[1::2], (part.strip() for part in parts[2::2])))
+        description = sections.get("模块概述", parts[0])
+        lines = ["# " + title, ""]
+        if sections.get("修订记录"):
+            lines.extend(["## 修订记录", "", sections["修订记录"], ""])
+        opening = sections.get("引言") or f"本文规定 {name} 的接口、数据处理与验收条件，供 RTL 实现、仿真和模块集成使用。"
+        lines.extend(["## 引言", "", opening, "", "## 模块概述", "", "### 功能描述", ""])
+        intro, marker, metrics = description.partition("\n### 主要技术指标\n")
+        lines.extend([*prose_points(intro.strip()), ""])
+        if not marker:
+            # Older specs have no authored metrics. Report only declared data widths.
+            rows = []
+            for direction, label in (("input", "输入"), ("output", "输出")):
+                widths = dict.fromkeys(str(p["width"]) for p in ports
+                                       if p.get("kind") == "data" and p.get("direction") == direction and "width" in p)
+                if widths:
+                    rows.append(f"| {label}数据位宽 | {cell('、'.join(widths))} bit |")
+            if rows:
+                metrics = "\n".join(["| 项目 | 技术指标 |", "|---|---|", *rows])
+        table = 0
+        if metrics.strip():
+            table += 1
+            lines.extend(["### 主要技术指标", "", f"**表 {table}　主要技术指标**", "", metrics.strip(), ""])
         if target := module.get("implementation_target"):
             labels = {"kind": "目标", "vendor": "厂商", "family": "器件族", "part": "料号", "tool": "综合软件",
                       "tool_path": "综合软件位置", "simulator": "仿真软件", "simulator_path": "仿真软件位置"}
-            lines.extend(["## 实现目标", "", *[f"- {labels.get(k, k)}：{v}" for k, v in target.items() if v], ""])
+            lines.extend(["### 实现目标", "", *[f"- {labels.get(k, k)}：{v}" for k, v in target.items() if v], ""])
+        blocks = module.get("implementation", [])
+        figure = 0
+        if blocks:
+            lines.extend(["### 总体架构", "", "图中从左至右依次为输入信号、功能块和更新对象。同名信号表示同一条连接。", ""])
+            for start in range(0, len(blocks), 4):
+                figure += 1
+                image = root / name / f"architecture-{figure}.svg"
+                image.parent.mkdir(parents=True, exist_ok=True)
+                image.write_text(architecture(blocks[start:start + 4]), encoding="utf-8")
+                files.append(image.relative_to(root).as_posix())
+                lines.extend([f"![模块架构]({image.name})", "", f"**图 {figure}　{name} 功能块与信号连接**", ""])
+        lines.extend(["## 接口定义", ""])
         if module.get("bus_interfaces"):
-            lines.extend(["", "## 总线接口契约", "", "| 接口 | 协议 | 角色 | 事务成立条件 | 配置及边界 |",
+            table += 1
+            lines.extend(["### 总线接口", "", f"**表 {table}　总线接口**", "", "| 接口 | 协议 | 角色 | 事务成立条件 | 配置及边界 |",
                           "|---|---|---|---|---|"])
             for interface in module["bus_interfaces"]:
                 keys = ("name", "protocol", "role", "transfer")
@@ -770,50 +982,65 @@ def write_specs(modules, root):
                 fields = [cell(interface[k]) for k in keys]
                 fields.append(cell(readable_value(settings)) if settings else "—")
                 lines.append("| " + " | ".join(fields) + " |")
-        if "parameters" in module:
-            lines.extend(["", "## 配置参数", ""])
-            if module["parameters"]:
-                lines.extend(["| 参数 | 默认值与范围 | 功能与硬件影响 |", "|---|---|---|"])
-                for p in module["parameters"]:
-                    bounds = f"{p.get('default', '')}（范围 {p.get('range', '')}）"
-                    meaning = "。".join(str(p[k]) for k in ("meaning", "affects") if p.get(k))
-                    lines.append(f"| {cell(p['name'])} | {cell(bounds)} | {cell(meaning)} |")
-            else:
-                lines.append("无可配置参数。")
+        if module.get("parameters"):
+            table += 1
+            lines.extend(["", "### 配置参数", "", f"**表 {table}　配置参数**", "",
+                          "| 参数 | 默认值与范围 | 功能与硬件影响 |", "|---|---|---|"])
+            for p in module["parameters"]:
+                bounds = f"{p.get('default', '')}（范围 {p.get('range', '')}）"
+                meaning = "。".join(str(p[k]) for k in ("meaning", "affects") if p.get(k))
+                lines.append(f"| {cell(p['name'])} | {cell(bounds)} | {cell(meaning)} |")
         defaults = {p["name"]: p["default"] for p in module.get("parameters", [])}
-        lines.extend(["", "## 信号接口", "", "| 信号 | 方向与位宽 | 功能及采样条件 |",
-                      "|---|---|---|"])
-        for port in ports:
-            row = dict(port)
-            if isinstance(row.get("width"), str) and row["width"].strip():
-                bits = port_width(row["width"], defaults, f"{name}.{port['name']}")
-                row["width"] = f"{row['width']}（默认 {bits} 位）"
-            signature = " ".join(str(row[k]) for k in ("direction", "width") if k in row)
-            timing = "，".join(f"{label} {row[k]}" for k, label in
-                              (("kind", "类型"), ("domain", "时钟域"), ("event", "采样"), ("active", "有效值"))
-                              if row.get(k))
-            detail = "。".join(str(v) for v in (row.get("role"), row.get("condition"), timing) if v)
+        if ports:
+            table += 1
+            lines.extend(["", "### 信号接口", "", f"**表 {table}　模块信号接口**", "",
+                          "| 信号名称 | 方向 | 位宽（bit） | 功能说明与采样条件 |", "|---|---|---|---|"])
+        clocks = {p["name"] for p in ports if p.get("kind") == "clock"}
+        events = {"posedge": "上升沿", "negedge": "下降沿", "both_edges": "双边沿",
+                  "level": "电平敏感", "async": "异步"}
+        for row in ports:
+            width = row.get("width", "")
+            if isinstance(width, str) and width.strip():
+                bits = port_width(width, defaults, f"{name}.{row['name']}")
+                if width != str(bits):
+                    width = f"{width}（默认 {bits} 位）"
+            direction = str(row.get("direction", "")).capitalize()
+            role = str(row.get("role", "")).rstrip("。")
+            condition = str(row.get("condition", "")).rstrip("。")
+            domain = row.get("domain", "")
+            edge = events.get(row.get("event"), "")
+            if domain == "comb":
+                edge = "组合逻辑"
+            elif domain in clocks and len(clocks) > 1 and row.get("kind") != "clock":
+                edge = f"{domain} {edge}"
+            elif domain in {"external", "async"}:
+                source = "外部信号" if domain == "external" else "异步"
+                edge = source if edge == source else source + edge
+            polarity = {"high": "高电平有效", "low": "低电平有效"}.get(row.get("active"))
+            attrs = [s for s in (edge, polarity) if s and s not in role + condition]
+            if attrs:
+                role += "（" + "，".join(attrs) + "）"
+            detail = "。".join(s for s in (role, condition) if s)
             if "valid_when" in row:
                 rule = row["valid_when"]
                 detail += f"。仅在 {rule['port']} == {rule['equals']} 时比较载荷，显式检查点始终比较"
-            lines.append(f"| {cell(row['name'])} | {cell(signature)} | {cell(detail)} |")
-        if module.get("implementation"):
-            lines.extend(["", "## 功能实现", ""])
-            for i, block in enumerate(module["implementation"], 1):
-                sources = ", ".join(block.get("inputs", [])) or "无外部输入"
-                drives = ", ".join(block.get("drives", []))
-                lines.extend(["", f"### {i}. {block.get('block', '')}（{block.get('kind', '')}）", "",
-                              f"- 输入：{sources}", f"- 更新：{drives}", "", *prose_points(block.get("behavior", ""))])
-        captions = {"clock_reset":"时钟与复位", "cycle_behavior":"逐周期行为", "constraints":"约束",
-                    "corner_cases":"边界情况", "verification_cases":"验证场景"}
-        for field, caption in captions.items():
-            if field in module:
-                value = module[field]
-                lines.extend(["", "## " + caption, ""])
-                if isinstance(value, list):
-                    lines.extend("- " + readable_value(item) for item in value)
-                else:
-                    lines.extend(prose_points(readable_value(value)))
+            lines.append(f"| {cell(row['name'])} | {direction} | {cell(width)} | {cell(detail + '。' if detail else '')} |")
+        if module.get("clock_reset"):
+            lines.extend(["", "### 时钟与复位", "", *prose_points(module["clock_reset"])])
+        if blocks:
+            lines.extend(["", "## 设计原理", ""])
+            for block in blocks:
+                behavior = block.get("behavior", "")
+                if len(blocks) > 1 or not behavior.startswith("### "):
+                    lines.extend(["", f"### {block.get('block', '')}", ""])
+                # A single block mapping exactly the public ports is already covered by the signal table.
+                inputs, drives = block.get("inputs", []), block.get("drives", [])
+                if len(blocks) > 1 or set(inputs + drives) != {p["name"] for p in ports}:
+                    lines.extend([f"输入：{'、'.join(inputs) or '无外部输入'}。更新：{'、'.join(drives)}。", ""])
+                lines.extend(prose_points(behavior))
+        lines.extend(["", "## 时序说明", ""])
+        if module.get("cycle_behavior"):
+            lines.extend([*prose_points(readable_value(module["cycle_behavior"])), ""])
         cases = {c["id"]: c for c in module.get("model_cases", [])}
         # The portable Markdown keeps every check and input even when the printed figure is an excerpt.
         case_paths = {}
@@ -825,12 +1052,12 @@ def write_specs(modules, root):
             files.append(path.relative_to(root).as_posix())
             case_paths[label] = f"[完整激励与检查点 · {len(case['inputs'])} 拍]({relative.as_posix()})"
         linked = {d.get("model_case") for d in module.get("timing_diagrams", [])}
-        if any(case["id"] not in linked for case in cases.values()):
-            lines.extend(["", "## 模型波形读法", "",
-                          "各图节选一个验收窗口，以标注的拍号计时；预期行阴影表示该拍没有指定检查值。完整数据随 Markdown 提供。"])
+        if any(key not in linked for key in cases) or any("signals" in d for d in module.get("timing_diagrams", [])):
+            lines.extend(["波形中的阴影表示该拍未指定数值或数值未知。", ""])
         for case in cases.values():
             if case["id"] not in linked:
-                write_case_wave(root, name, case, ports, files, lines)
+                figure += 1
+                write_case_wave(root, name, case, ports, files, lines, figure)
                 lines.extend([case_paths[case["id"]], ""])
         diagrams = module.get("timing_diagrams")
         if not diagrams:
@@ -842,22 +1069,40 @@ def write_specs(modules, root):
             if scenario in used:
                 raise ValueError(f"重复或无效的 WaveJSON: {name}/{scenario}")
             used.add(scenario)
-            lines.extend(["", "## " + str(diagram.get("title", scenario)), ""])
+            figure += 1
+            feature = diagram.get("feature", "")
+            title = diagram.get("title") or feature or f"时序示例 {figure}"
+            lines.extend(["", "### " + title, ""])
             if "start_cycle" in diagram:
                 first = diagram["start_cycle"]
-                lines.extend([f"模型场景 {diagram['model_case']} 第 {first} 至 {first + len(diagram['samples']) - 1} 拍。", ""])
-            if diagram.get("feature"):
-                lines.extend([f"**对应功能**　{diagram['feature']}", "",
-                              f"**进入场景前**　{diagram['initial_state']}", "",
-                              f"**施加的输入**　{diagram['input_condition']}", ""])
-            caption = f"**读图与效果**　{diagram['effect']}" if diagram.get("effect") else None
-            if "signals" in diagram:
-                lines.extend(["图中阴影表示该拍没有给出信号值或该值为未知态。独立预期以场景检查点为准。", ""])
+                last = first + len(diagram["samples"]) - 1
+                case = cases.get(diagram.get("model_case"))
+                if not case or first or last + 1 != len(case["inputs"]):
+                    lines.extend([f"图 {figure} 选取第 {first} 至 {last} 拍。", ""])
+            if feature:
+                sentences = [diagram["initial_state"], diagram["input_condition"]]
+                lines.extend(["".join(s if s.endswith(("。", "！", ".")) else s + "。" for s in sentences), ""])
+            caption = f"**图 {figure}　{feature or title}**"
+            if diagram.get("effect"):
+                caption += f"\n\n如图 {figure} 所示，" + diagram["effect"]
             write_wave(root, name, scenario, wave, files, lines, caption)
             if diagram.get("model_case") in cases:
                 lines.extend([case_paths[diagram["model_case"]], ""])
             if diagram.get("ascii_waveform"):
                 lines.extend(["", "```text", diagram["ascii_waveform"], "```"])
+        if module.get("verification_cases"):
+            lines.extend(["", "### 验证场景", "", readable_value(module["verification_cases"])])
+        if module.get("constraints") or module.get("corner_cases"):
+            lines.extend(["", "## 边界条件与约束", ""])
+            for key in ("corner_cases", "constraints"):
+                values = module.get(key, [])
+                lines.extend("- " + readable_value(item) for item in (values if isinstance(values, list) else [values]))
+        conclusion = sections.get("结论") or module.get("cycle_behavior") or intro.strip()
+        if conclusion:
+            lines.extend(["", "## 结论", "", readable_value(conclusion)])
+        if sections.get("参考资料"):
+            refs = reference_list(sections["参考资料"], "\n".join(lines))
+            lines.extend(["", "## 参考资料", "", refs])
         path = root / name / (name + "_spec.md")
         path.write_text(center_tables("\n".join(lines)), encoding="utf-8")
         files.append(path.relative_to(root).as_posix())

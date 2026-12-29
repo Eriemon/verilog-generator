@@ -26,9 +26,11 @@
 | repair_interface | edit 按已确认的端口与参数契约修源码，再提交同一源清单。 |
 | diagnose_structure | debug 核实设计或 TB 的编译/展开错误及静态审查诊断，结合直接语句和父实例绑定判断修复范围。 |
 | write_testbench | verify 按 spec 中的同一输入和采样时刻驱动 DUT。 |
+| verify_external | 已指定外部仿真器。宿主按 `next_action.target` 查找工程入口，使用 `inputs` 的源顺序、顶层及标记，对照 `golden` 验收。保留命令、工具版本、日志和逐拍结果。无可用入口时报告阻塞。内置调度不代签外部结果，宿主据实交付。 |
+| synthesize_external | 内置仿真已通过，规格指定的综合尚未验收。按 `next_action.target.tool` 与 `tool_path` 查找工程入口，复用实际源清单、顶层和约束。由宿主运行并核对用户要求的报告。缺少条件时说明阻塞，保持目标未完成。 |
 | diagnose_simulation / diagnose_mismatch | debug 读取 `diagnosis`、仿真现场或首个失配拍。核对直接赋值及父实例实参/驱动；多个实例有歧义时根据波形选择具体实例。再交 edit、verify、model 或 spec。已有综合日志可直接调用 debug。 |
 | design_verified | 设计验收完成，交付源码和 reports/verification.json。 |
-| write_manuals | RTL 对拍已通过。manual 读取 manuals.files，按源码镜像路径补齐或更新说明，完成复现审阅。 |
+| write_manuals | RTL 对拍已通过。manual 对照 spec_files、golden 和 verification_report 独立编写 design_manual.document，核对接口、例化、图表及真实时序。另按 manuals.files 补齐逐源码说明。 |
 | export_manuals | manual 处理资源链接、Word/LibreOffice 或导出失败，保留原有交付，修复后重跑。 |
 | complete | 汇报验证证据、逐源码说明及最终 spec/manual 的 PDF、DOC、Markdown 和回执路径。 |
 
@@ -42,11 +44,19 @@ Windows 或 Linux 上重试出版时，用原命令重进。对自包含仿真�
 & $py -m verilog_generator dispatch --work-dir $work --source $rtl --testbench $tb --top $tbTop --pass-marker CHECK_PASS --fail-marker CHECK_FAIL
 ```
 
-对有完成/失败标记的 TB 显式传入两个标记。完整调度退出 0 表示对拍通过且两个最终手册和逐文件说明均已发布；1 表示需要继续处理 `status`；2 表示调用或运行环境错误。独立 verify 和 run-workflow 返回各自的技术验收结果。最终文档位置见 reports/delivery.json。
+成功标记单独成行。失败标记后可附空格或冒号及诊断，失败优先。编译或运行受阻时默认报告在 `reports/verification-blocked.md`。
+
+使用 `$display`、`$write` 或 `$strobe`，常量格式串以 `RVG_TRACE ` 开头，每拍一条。按场景驱动 DUT，保持当拍输入到约定采样点，打印实际输出后再驱动下一拍。内置仿真仅在临时 TB 副本读取同拍端口。验收要求 `dut_samples_checked` 为真，且同一场景对应同一个 `dut_instance`，配置符合默认值及该场景覆盖。若出现 `repair_trace`，先核对激励、参数、连线和采样时刻。仅当这些都匹配时，输出和 golden 的差异才交给 debug。
+
+同一设计只补 `--keep-layout`、TB、顶层、搜索路径或标记时沿用未指定项。切换顶层后重新指定自定义标记。显式传入 `--source` 时按编译顺序重列完整输入。改变交付目标时重新选源。
+
+确认前后都要保留本版 Markdown、WaveJSON、SVG、场景 JSON 和适用的示例差异文件。摘要不符时先恢复原文件。需要重建时，移走整个受影响的修订目录，重新调度、展示并确认。旧版确认缺少附件摘要时也需重新送审。
+
+完整调度退出 0 表示已满足本次交付条件。退出 1 时按 `status` 继续，退出 2 时核查调用或运行环境。独立 verify 和 run-workflow 返回各自的技术验收结果。最终文档位置见 reports/delivery.json。
 
 由规格主责判断实现目标是否影响本次交付。已知目标可用 `init-spec --target fpga|asic|simulation --module <名字> --out <规格路径>` 建草稿。dispatch 从工程规格读取并返回 implementation_target。平台无关的设计可以省略 kind 并继续确认。更换目标或器件会改变规格摘要，触发新一轮确认。
 
-任务目标用 --goal 登记为可验收的具体交付，工程根的标准产物为 reports/workflow/task.json 和 last-run.json（旧布局用 .readable-verilog）。前者保留目标、交付范围和首次指定的协议，后者给出阶段、当前分派及宿主动作。续跑省略这些参数即可复用；已选择 design-only 的任务恢复完整交付时传 --with-manuals。新设计无需此参数。省略全部源清单和仿真选项时复用上次明确传入的一整组调用，重新检查文件归属。传入新清单或仿真选项时按整组替换。变更目标后重新展示规格并确认，模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
+任务目标用 `--goal` 登记。标准工程的 `reports/workflow/task.json` 保存目标、范围和输入，`last-run.json` 保存当前分派与宿主动作，旧布局使用 `.readable-verilog/`。恢复完整交付时传 `--with-manuals`。变更目标后按原始渲染摘要检查附件，重新展示并确认规格。模型与验证重新取证。宿主实际控制见[宿主 Goal](host-goal.md)。
 
 首次及交付范围变化时，CLI 摘要含完整 stages；普通续跑可省略详表，--brief 每次保留 stage_progress 的阶段名、编号与完整任务清单。详细分工保存在 last-run.json，也可传 --full-report。next_action 中 argv_template / resume_argv_template 需要填写真实模块、参数或文件；argv_after_approval 仅在用户确认后执行。草稿问题按 draft_issues 的字段路径修正，已有草稿原位更新。
 

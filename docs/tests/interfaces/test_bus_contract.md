@@ -1,5 +1,7 @@
 # 总线参考与协作回归
 
+`test_protocol_mentions_select_the_complete_variant_per_occurrence` 比较带连字符、下划线和省略分隔的 AXI4 变体。桥接用例区分独立出现的 AXI4 与内嵌在长名称中的同名片段。普通英文助动词 can 不应选中 CAN 接口。
+
 `test_uart_goal_loads_bus_before_spec_questions_and_rtl` 覆盖中文 UART 目标省略 --protocol 的规格入口、写 RTL 和修复动作的必读项，以及 rx_data 的方向和协议名建议。
 
 逐项验证存储、视频、调试与工业接口的请求拼写，IIS/CAN FD 仍落到原页；用 SSD→NVMe→PCIe、MIPI→CSI-2→D-PHY→Video 和 J-Link→SWD 组合检查调度。BT.656 测试从参考页直接编译 8 位 TRS 检测器，覆盖八种 F/V/H 合法 XY 字、每种保护位错误及无前缀的数据字。

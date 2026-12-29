@@ -6,7 +6,7 @@ Thank you for improving Verilog Generator. This repository is an agent skill fir
 
 - Keep `SKILL.md` concise and operational.
 - Move detailed background, tool behavior, schemas, and long examples into `references/`.
-- Keep deterministic workflow logic under `scripts/python/` and stable host-facing imports under `scripts.python.facade`.
+- Keep each workflow in its owning skill under `skills/readable-verilog-*/scripts/`. The shared CLI starts at `skills/readable-verilog-generator/scripts/verilog_generator/__main__.py`.
 - Generate only synthesizable Verilog-2001 RTL and governed verification-side artifacts.
 - Do not claim Vivado/xsim, VCS, iverilog, or yosys validation passed unless those tools actually ran.
 - Keep generated outputs, temporary reports, local credentials, session traces, and machine-specific paths out of commits.
@@ -22,13 +22,14 @@ Thank you for improving Verilog Generator. This repository is an agent skill fir
 
 Each skill starts at `metadata.version: "v1.0.0"` in its own `SKILL.md`. Each subsequent Git commit that changes its Markdown body increments its version once, independently of the suite release. Both patch and minor digits roll over at ten: the tenth change gives `v1.1.0` and the hundredth gives `v2.0.0`. After committing body edits, run `python tools/install_suite.py --write-source-receipt` in the full checkout and include the refreshed metadata and receipt in the release. Use `python tools/skill_versions.py --check` to check the versions without writing files. See [the counting rules](docs/tools/skill_versions.md).
 
-Useful local commands:
+Use the suite’s configured Python environment from the checkout root. The following checks leave RTL unchanged.
 
 ```powershell
-python -m scripts.python.workflow.cli --version
-python -m scripts.python.workflow.cli scaffold --name rtl_adapter --out .\reports\verilog\spec.json
-python -m scripts.python.workflow.cli quality-gate --path .\assets\examples\readme\axis_packet_meter.v
-python .\scripts\python\validation\validate_verilog_skill.py --no-require-remote
+python -B -m verilog_generator --help
+python -B -m verilog_generator review --check-only .\assets\examples\readme\axis_packet_meter.v
+python -B .\skills\readable-verilog-generator\scripts\check_environment.py --env-dir .venv
+python -B -X utf8 -m unittest discover -s tests/workflows
+python -B tools/skill_versions.py --check
 ```
 
 External HDL tooling is optional for many changes, but required before claiming simulator or implementation-tool acceptance.

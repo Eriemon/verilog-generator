@@ -1,5 +1,6 @@
 """Check module-local documentation using the same header and region vocabulary as format."""
 import re
+from urllib.parse import urlsplit
 
 from verilog_generator.formatting.regions import ALIASES, BANNER, DECLARATIONS, ENGLISH_TITLES, OWNERS, banner, member_regions, needs_region
 from verilog_generator.formatting.render import HEADER_FIELDS
@@ -19,6 +20,27 @@ def leading_comments(token):
             yield from leading_comments(trivia.syntax().getFirstToken())
 
 
+def valid_reference(entry):
+    """Check source locators locally. Titles and attribution still need human review."""
+    kinds = r"开源仓库|开源代码|仓库|repo(?:sitory)?|github|gitlab|gitee"
+    value = re.sub(rf"^(?:论文|文献|paper|article|文章|{kinds})\s*[:：]\s*", "", entry, flags=re.I)
+    if not value or re.fullmatch(r"todo|tbd|n/?a|pending|待确认|待补充|待填写|无|none|github|gitlab|gitee|ieee|google|"
+                                 rf"paper|references?|论文|文献|{kinds}|<[^>]+>", value, re.I):
+        return False
+    url = re.search(r"(?:https?|ssh|git)://[^\s<>]+", value, re.I)
+    if url:
+        try:
+            address = urlsplit(url[0])
+        except ValueError:
+            return False
+        parts = [s for s in address.path.split("/") if s]
+        hosted = address.hostname in {"github.com", "gitlab.com", "gitee.com", "bitbucket.org"}
+        return bool(address.hostname and len(parts) >= (2 if hosted else 1))
+    if re.match(rf"^(?:{kinds})(?=\s|[:：]|$)", entry, re.I):
+        return bool(re.search(r"\bgit@[\w.-]+:[^\s/]+/[^\s]+", value))
+    return not re.match(r"^(?:article|文章)\s*[:：]", entry, re.I)
+
+
 def header_findings(module):
     loc = module.header.moduleKeyword.location
     name = module.header.name.valueText
@@ -35,7 +57,8 @@ def header_findings(module):
                 current = "Referrences"
             fields[current] = match[2].strip()
         elif current and line and not line.endswith("///") and not line.startswith(("Time ", "时间 ")):
-            fields[current] = (fields[current] + " " + line).strip()
+            separator = "\n" if current in {"Referrences", "参考资料"} else " "
+            fields[current] = (fields[current] + separator + line).strip()
     if not fields:
         yield "review", "header.missing", f"模块 {name} 缺少独立的英中双语模块头", loc
         return
@@ -48,6 +71,16 @@ def header_findings(module):
         yield "review", "header.order", f"{name} 模块头按英文段、中文段及各自模板字段顺序填写", loc
     if fields.get("Version") and fields.get("当前版本") and fields["Version"] != fields["当前版本"]:
         yield "review", "header.version", f"{name} 英中模块头的版本不一致", loc
+    refs = [fields.get(k, "") for k in ("Referrences", "参考资料")]
+    counts = []
+    for value in refs:
+        items = [] if value.casefold() in {"none", "无", ""} else [
+            item.strip() for item in re.split(r"\n|\[\d+\]", value) if item.strip()]
+        if (not items and value.casefold() not in {"none", "无", ""}) or any(not valid_reference(item) for item in items):
+            yield "review", "header.references", f"{name} 请补全参考资料，论文写题名或链接，仓库写完整地址", loc
+        counts.append(len(items))
+    if all(refs) and counts[0] != counts[1]:
+        yield "review", "header.references", f"{name} 英中参考资料条目数量不一致", loc
     for key in ("Module Name", "模块名称"):
         if fields.get(key) and fields[key] != name:
             yield "review", "header.name", f"{key} 写作 {fields[key]}，当前模块为 {name}", loc

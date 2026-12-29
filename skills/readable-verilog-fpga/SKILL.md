@@ -2,7 +2,7 @@
 name: readable-verilog-fpga
 description: Use for FPGA vendor confirmation, routing EDA tasks to installed vendor skills, and selecting device families, primitives, IP, simulation libraries, and constraints.
 metadata:
-  version: "v1.0.5"
+  version: "v1.0.6"
 ---
 
 # FPGA 厂商、EDA 工具与器件资源

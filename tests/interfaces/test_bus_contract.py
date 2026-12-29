@@ -12,6 +12,16 @@ from verilog_generator.verification.simulate import verify
 
 
 class BusContract(unittest.TestCase):
+    def test_protocol_mentions_select_the_complete_variant_per_occurrence(self):
+        for text, expected in (("设计 AXI4-Stream 接口", {"AXI4-Stream"}),
+                               ("设计 AXI4_Stream 接口", {"AXI4-Stream"}),
+                               ("AXI4Lite 寄存器", {"AXI4-Lite"}),
+                               ("AXI4-Stream 转 AXI4-Lite", {"AXI4-Stream", "AXI4-Lite"}),
+                               ("AXI4 to AXI4-Lite", {"AXI4", "AXI4-Lite"}),
+                               ("can you implement a counter", set())):
+            with self.subTest(text=text):
+                self.assertEqual({p["protocol"] for p in profiles([], context=text)["profiles"]}, expected)
+
     def test_uart_goal_loads_bus_before_spec_questions_and_rtl(self):
         from verilog_generator.dispatch import assign_skills
         from verilog_generator.orchestration import next_action

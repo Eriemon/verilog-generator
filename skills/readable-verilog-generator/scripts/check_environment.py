@@ -60,6 +60,7 @@ REQUIRED = {
             "references/host-goal.md", "requirements.txt"),
     "readable-verilog-spec": ("scripts/specs/specification.py", "scripts/specs/parameter_names.py", "scripts/specs/templates/module-spec.json"),
     "readable-verilog-model": ("scripts/models/golden.py",),
+    "readable-verilog-precision": ("scripts/precision/search.py", "scripts/precision/replay.py", "references/usage.md"),
     "readable-verilog-rtl-implement": ("scripts/workflows/full.py", "scripts/workflows/specification.py"),
     "readable-verilog-edit": ("scripts/edits/comments.py",),
     "readable-verilog-branch-simplify": (),
@@ -132,7 +133,7 @@ REQUIRED = {
                              *(f"references/profiles/{family}.md" for family in BUS_FAMILIES)),
     "readable-verilog-manual": ("scripts/manuals/delivery.py", "scripts/manuals/export_documents.ps1",
                                "scripts/manuals/export_documents.sh", "scripts/manuals/writer_layout.py",
-                               "references/source-manual.md"),
+                               "references/source-manual.md", "references/design-manual.md"),
 }
 
 

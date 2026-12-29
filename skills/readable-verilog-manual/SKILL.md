@@ -9,8 +9,10 @@ metadata:
 
 ## 从最终源码形成两册
 
-1. **列清单。** 读取确认版 spec、最终源文件、golden 和验证记录。运行 `python -m verilog_generator manual --work-dir <工程根>`，取得各源码的文档路径、摘要和待说明对象。说明镜像源路径，如 `scripts/run.ps1 → docs/scripts/run.ps1.md`。
-2. **写到可复现。** 规格册按“功能 → 不同输入组合 → 逐拍波形 → 输出效果”写。逐文件手册解释所有功能、算法、分支优先级、边界、子模块连接、脚本函数与错误处理。用手册中的参数、初态、激励推演输出，与 golden/TB 对照后登记源码摘要。清单校验覆盖与版本，内容由作者核实；规格和实现矛盾时携反例交[总调度器](../readable-verilog-generator/SKILL.md)；需确认行为交[规格](../readable-verilog-spec/SKILL.md)，缺实测结论交[验证](../readable-verilog-verify/SKILL.md)补证。[逐文件写法与版式](references/source-manual.md)
+按[完整设计手册](references/design-manual.md)独立编写工程 `docs/manual.md`。先使读者能接线、例化和完成一次操作，再解释设计、状态与时序，最后用实际验证场景复核。确认版规格、总册、逐文件说明分别维护。总册和独立说明各自按 IEEE 编号引用。总册不得由源码说明拼接。
+
+1. **列清单。** 运行 `python -m verilog_generator manual --work-dir <工程根>`。读取 design_manual 的文档位置、设计摘要和缺项，files 列出逐源码说明及对象。按当前设计、规格与报告逐项核实后登记摘要。
+2. **独立编写。** 总册按实际设计选用接口图、架构图、状态转移图、波形和输入输出表。按[逐文件规范](references/source-manual.md)另写源码说明，解释所有功能、连接、分支优先级、算法、边界、脚本函数和失败处理。用实际参数、初态和激励推演输出，与 golden 和 TB 核对。冲突交[总调度](../readable-verilog-generator/SKILL.md)，待确认行为交[规格](../readable-verilog-spec/SKILL.md)，实测缺口交[验证](../readable-verilog-verify/SKILL.md)。
 3. **出版。** 完整任务重跑 dispatch；独立导出运行 `python -m verilog_generator manual --work-dir <工程根> --export --spec-md <确认的规格.md>`，多模块重复传 `--spec-md`。默认交付规格册和实现册（spec.md、manual.md 及各自 PDF、Word 97–2003 DOC），含逐文件说明、波形与摘要回执。最新规格同步到 `spec/spec.md`、`spec/spec.doc`、`spec/spec.pdf` 并随附媒体。
 4. **验收。** 核对 `exported` 和实际文件，确认 DOC、PDF 已写入。Windows 默认用 Word；Linux 使用 Pandoc 和 LibreOffice Writer。检查内嵌波形及表格内外边框。表格与表头无底色；涉及启动和完成握手时，按相同采样沿把规格条款、手册描述和连续事务轨迹逐项对照。完整设计将两册路径与交付回执交[总调度器](../readable-verilog-generator/SKILL.md)核实完成；独立导出报告实际验证范围。
 

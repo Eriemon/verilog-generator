@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 from verilog_generator.workspaces.layout import protected
 
 SECTIONS = ("职责与接口", "实现与时序", "边界与失败", "复现与验证")
+FENCE = r"^[ \t]*(?:`{3,}|~{3,})[^\n]*\n.*?^[ \t]*(?:`{3,}|~{3,})[ \t]*$"
 
 
 def fingerprint(path):
@@ -71,6 +72,10 @@ def audit(root, inventory, prepare=False):
             body = dest.read_text(encoding="utf-8-sig")
             if f"<!-- source-sha256: {sha} -->" not in body:
                 problems.append("说明尚未核对当前源码摘要")
+            try:
+                manual_parts(body)
+            except ValueError as error:
+                problems.append(str(error))
             for heading in SECTIONS:
                 section = re.search(rf"^## {heading}[ \t]*\r?\n(.*?)(?=^## |\Z)", body, re.M | re.S)
                 prose = re.sub(r"<!--.*?-->", "", section[1], flags=re.S).strip() if section else ""
@@ -109,10 +114,129 @@ def compile_markdown(path, output, root, staging, *, portable=False):
             src = stored
         relative = Path(os.path.relpath(src, output.parent)).as_posix()
         return f"{image}[{label}](<{relative}{'#'+url.fragment if url.fragment else ''}>)"
-    chunks = re.split(r"(^[ \t]*(?:\x60{3,}|~{3,})[^\n]*\n.*?^[ \t]*(?:\x60{3,}|~{3,})[ \t]*$)", body, flags=re.M|re.S)
+    chunks = re.split(f"({FENCE})", body, flags=re.M|re.S)
     for i in range(0,len(chunks),2):
         chunks[i] = re.sub(r"(!?)\[([^\]\n]*)\]\((<[^>\n]+>|[^()\s]+)\)", replace, chunks[i])
     return "".join(chunks)
+
+
+def manual_parts(body):
+    """Validate per-source references before compiling the combined manual."""
+    from verilog_generator.specs.specification import reference_list
+
+    # A source hash may follow the final reference. Keep it in the published Markdown.
+    marker = re.search(r"(?m)^<!-- source-sha256: [a-f0-9]{64} -->[ \t]*$", body)
+    if marker:
+        body = body[:marker.start()] + body[marker.end():]
+    visible = re.sub(FENCE, lambda m: " " * len(m[0]), body, flags=re.M|re.S)
+    heading = re.search(r"(?m)^## 参考资料[ \t]*$", visible)
+    prose = body[:heading.start()] if heading else body
+    references = body[heading.end():] if heading else ""
+    if heading and not references.strip():
+        raise ValueError("参考资料为空，请补充实际来源或省略该节")
+    entries = reference_list(references.strip(), prose) if heading else ""
+    return prose.rstrip(), entries, marker[0] if marker else ""
+
+
+def manual_audit(root, inventory):
+    """Separate the reader-facing design book from the per-file maintenance records."""
+    check = audit(root, inventory, prepare=True)
+    book = root / "docs/manual.md"
+    if protected(book) or not book.resolve().is_relative_to(root.resolve()):
+        raise ValueError("设计手册必须位于工程 docs 目录内，不能是链接")
+    inputs = {r["source"]: r["sha256"] for r in check["files"]}
+    for rel in ("docs/spec/spec.json", "spec.json"):
+        if (root / rel).is_file():
+            inputs[rel] = fingerprint(root / rel)
+    verification = root / "reports/verification.json"
+    if verification.is_file():
+        report = json.loads(verification.read_bytes())
+        # Ignore runtime timestamps, but bind the design and the actual verification outcome.
+        inputs["verification"] = {k: report.get(k) for k in
+                                  ("revision", "golden_sha256", "cycles", "functional_verdict", "trace_matches")}
+    sha = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    issues = []
+    if not book.is_file():
+        issues.append("请独立编写模块设计与使用手册，不能拼接逐文件说明")
+    else:
+        body = book.read_text(encoding="utf-8-sig")
+        if f"<!-- design-sha256: {sha} -->" not in body:
+            issues.append("请对照当前设计、规格与验证结果复核总册并更新设计摘要")
+        body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+        try:
+            manual_parts(body)
+        except ValueError as error:
+            issues.append(str(error))
+        visible = re.sub(FENCE, lambda m: " " * len(m[0]), body, flags=re.M|re.S)
+        if not re.search(r"^# \S", visible, re.M):
+            issues.append("缺少模块或工程标题")
+        parts = re.split(r"^## ([^\n]+)\n", visible, flags=re.M)
+        sections = {k.strip(): v.strip() for k, v in zip(parts[1::2], parts[2::2])}
+        for heading in ("引言", "功能概述", "模块使用说明", "详细设计", "仿真与功能验证", "设计约束与使用限制", "结论"):
+            prose = re.sub(r"^#.*$", "", sections.get(heading, ""), flags=re.M).strip()
+            if not prose or prose.casefold() in {"todo", "tbd", "待补充", "待填写"}:
+                issues.append(f"缺少实质说明章节: {heading}")
+        def has_picture(section):
+            return bool(re.search(r"!\[[^\]]*\]\([^)]+\)", section))
+        def has_table(section):
+            return bool(re.search(r"^\|[ :|-]*-[ :|-]*\|", section, re.M))
+        usage = sections.get("模块使用说明", "")
+        if not has_picture(usage) or not has_table(usage):
+            issues.append("模块使用说明需有接口图和接口表")
+        if not has_picture(sections.get("功能概述", "")) and not has_picture(sections.get("详细设计", "")):
+            issues.append("功能概述或详细设计需有硬件架构图")
+        start = visible.find("## 模块使用说明")
+        end = visible.find("\n## ", start + 1)
+        example = body[start:end if end >= 0 else None] if start >= 0 else ""
+        if not re.search(r"(?mi)^(?:`{3,}|~{3,})(?:verilog|systemverilog|sv|vhdl)\s*\n[^\n]*\S", example):
+            issues.append("模块使用说明需有可用的 HDL 例化代码")
+        if not (has_picture(sections.get("时序说明", "")) or has_table(sections.get("组合逻辑行为", ""))):
+            issues.append("时序设计需有时序说明和波形，纯组合设计需有组合逻辑行为和输入输出表")
+        for match in re.finditer(r"^### [^\n]*(?:状态机设计|状态转移|状态控制)[^\n]*\n(.*?)(?=^#{2,3} |\Z)",
+                                 visible, re.M|re.S):
+            if not has_picture(match[1]) or not has_table(match[1]):
+                issues.append("状态控制需有状态图及状态编码或转移条件表")
+    check["design_manual"] = {"document": "docs/manual.md", "sha256": sha, "issues": issues,
+                              "document_sha256": fingerprint(book) if book.is_file() else None}
+    check["passed"] = check["passed"] and not issues
+    return check
+
+
+def compile_manuals(root, stage, rows):
+    """Publish the authored book and each independent maintenance document."""
+    manual = stage / "manual.md"
+    text = compile_markdown(root / "docs/manual.md", manual, root, stage, portable=True)
+    text = re.sub(r"(?m)^<!-- design-sha256: [a-f0-9]{64} -->[ \t]*$", "", text)
+    body, entries, _ = manual_parts(text)
+    # The index identifies the chapter instead of guessing page numbers before layout.
+    captions = {"图": [], "表": []}
+    chapter = ""
+    for line in re.sub(FENCE, "", body, flags=re.M|re.S).splitlines():
+        if line.startswith("## "):
+            chapter = line[3:].strip()
+        caption = re.fullmatch(r"\*\*([图表]) (\d+)　(.+)\*\*", line)
+        if caption:
+            captions[caption[1]].append((line[2:-2], chapter))
+    if sum(map(len, captions.values())) >= 4:
+        title, _, rest = body.partition("\n")
+        index = [title, ""]
+        for kind, items in captions.items():
+            if items:
+                index.extend([f"| {'插图' if kind == '图' else '表格'}目录 | 所在章节 |", "|---|---|"])
+                for label, where in items:
+                    index.append("| " + label.replace("|", "\\|") + " | " + where.replace("|", "\\|") + " |")
+                index.append("")
+        body = "\n".join(index) + "\n" + rest.lstrip()
+    if entries:
+        body += "\n\n## 参考资料\n\n" + entries
+    manual.write_text(body + "\n", encoding="utf-8")
+    for row in rows:
+        original = root / row["document"]
+        individual = stage / (row["source"] + ".md")
+        individual.parent.mkdir(parents=True, exist_ok=True)
+        body, entries, marker = manual_parts(compile_markdown(original, individual, root, stage))
+        local = body + ("\n\n## 参考资料\n\n" + entries if entries else "")
+        individual.write_text(local + "\n\n" + marker + "\n", encoding="utf-8")
 
 
 def publish_final_spec(root, archive, hashes):
@@ -179,7 +303,7 @@ def publish_final_spec(root, archive, hashes):
 
 
 def publish(root, spec_files, inventory):
-    check = audit(root, inventory, prepare=True)
+    check = manual_audit(root, inventory)
     if not check["passed"]:
         return {"passed": False, "status": "write_manuals", **check}
     if not spec_files:
@@ -193,21 +317,11 @@ def publish(root, spec_files, inventory):
         stage = Path(tmp)/"delivery"
         stage.mkdir()
         spec = stage/"spec.md"
-        manual = stage/"manual.md"
         for p in spec_files:
             if not p.resolve().is_relative_to(root) or not p.is_file():
                 raise ValueError(f"规格文档缺失或越界: {p}")
         spec.write_text("# RTL 设计规格\n\n" + "\n\n".join(compile_markdown(p,spec,root,stage,portable=True) for p in spec_files), encoding="utf-8")
-        chapters = []
-        contents = []
-        for row in check["files"]:
-            original = root/row["document"]
-            individual = stage/(row["source"]+".md")
-            individual.parent.mkdir(parents=True, exist_ok=True)
-            individual.write_text(compile_markdown(original,individual,root,stage), encoding="utf-8")
-            chapters.append(compile_markdown(original,manual,root,stage))
-            contents.append("- " + row["source"])
-        manual.write_text("# 工程源码实现与复现手册\n\n## 源文件清单\n\n"+"\n".join(contents)+"\n\n"+"\n\n".join(chapters), encoding="utf-8")
+        compile_manuals(root, stage, check["files"])
         inputs = {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()}
         linux = sys.platform.startswith("linux")
         script = Path(__file__).with_name("export_documents.sh" if linux else "export_documents.ps1")
@@ -258,6 +372,8 @@ def publish(root, spec_files, inventory):
             for row in check["files"]:
                 if fingerprint(root/row["source"]) != row["sha256"] or fingerprint(root/row["document"]) != row["document_sha256"]:
                     raise ValueError(f"导出期间源码或手册已更新，请重跑: {row['source']}")
+            if fingerprint(root / "docs/manual.md") != check["design_manual"]["document_sha256"]:
+                raise ValueError("导出期间设计手册已更新，请重跑")
             stage.rename(dest)
     finals = publish_final_spec(root, dest, manifest["files"])
     return {"passed": True, "status":"exported", "directory":str(dest), "final_spec":finals,

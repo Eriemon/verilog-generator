@@ -79,7 +79,7 @@ def targets(expr):
     return [sym.hierarchicalPath] if isinstance(sym, ast.ValueSymbol) else []
 
 
-def index_design(files, includes, top):
+def index_design(files, includes, top, *, trace_reads=None):
     manager, tree = parse_files(files, includes)
     options = ast.CompilationOptions()
     if top:
@@ -190,7 +190,23 @@ def index_design(files, includes, top):
                         owner = body.parentInstance.parentScope.containingInstance.hierarchicalPath
                     record(path, "parameter" if isinstance(n, ast.ParameterSymbol) else "initializer", owner,
                            init.sourceRange.start, names(init), value=str(n.value) if isinstance(n, ast.ParameterSymbol) else None)
-    comp.getRoot().visit(visit)
+    root = comp.getRoot()
+    root.visit(visit)
+    if trace_reads is not None:
+        # Trace arguments only. A DUT mentioned by a diagnostic or an if guard is not a sample.
+        def trace_call(node):
+            if not isinstance(node, ast.CallExpression):
+                return
+            if node.subroutineName in ("$display", "$write", "$strobe") and node.arguments:
+                text = node.arguments[0]
+                if isinstance(text, ast.StringLiteral) and text.value.startswith("RVG_TRACE "):
+                    trace_reads.update(names(node))
+            elif not node.isSystemCall and isinstance(node.subroutine, ast.SubroutineSymbol):
+                for arg, value in zip(node.subroutine.arguments, node.arguments):
+                    if arg.direction == ast.ArgumentDirection.In:
+                        record(arg.hierarchicalPath, "argument", node.subroutine.hierarchicalPath,
+                               node.sourceRange.start, names(value))
+        root.visit(trace_call)
     engine = pyslang.DiagnosticEngine(manager)
     errors = [{"message": engine.formatMessage(d), "location": site(d.location)} for d in comp.getAllDiagnostics() if d.isError()]
     return symbols, drivers, errors, sources, instances, monitors

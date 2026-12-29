@@ -2,7 +2,7 @@
   "name": "dsh-readable-verilog",
   "version": "3.7.0",
   "author": "eriemon",
-  "description": "Readable Verilog skill suite and session-aware RTL runtime lookup for DeepSeek Harness.",
+  "description": "AI-powered Verilog design and verification with precision analysis, bit-width optimization, RTL generation, cycle-accurate simulation, and automated engineering documentation.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./index.js",

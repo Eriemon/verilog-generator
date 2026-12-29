@@ -39,3 +39,9 @@ generate-block、function、task 是三个仅含 Markdown 的专项，列入 REQ
 Linux 调用 Bash 入口的 --check-dependencies，返回系统已存在的 Pandoc 与 Writer 或缺失项。Windows 仍探测 PowerShell 和选定的 Office 后端。
 
 REQUIRED 将完整模块实现登记为 rtl-implement，核对其 workflows 脚本；generate-block 作为 Verilog 展开块规范单独检查。
+
+REQUIRED 登记 readable-verilog-precision 的 scripts/precision/search.py，复用 layout_issues 的入口与文件检查。tools/install_suite.py 读取同一清单，打包时能定位新技能。环境检查不执行搜索，也不写入全局技能。
+
+精度技能还要求 scripts/precision/replay.py 和 references/usage.md。前者提供候选模型适配与计分接口，后者给出精度输入和模型调用模板。缺少其中任一文件都应在套件布局检查中报告。
+
+REQUIRED 同时登记 references/design-manual.md 和 references/source-manual.md。手册技能的完整设计说明与单文件维护规范随套件共同检查，避免缺失任一入口。

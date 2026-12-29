@@ -16,6 +16,88 @@ from verilog_generator.specs.specification import create_draft, load_spec
 
 
 class DesignDispatch(unittest.TestCase):
+    def test_review_window_excludes_later_manual_samples(self):
+        from verilog_generator.dispatch import review_section
+        case = {"id": "hold", "inputs": [{"en": 0}, {"en": 1}],
+                "checks": [{"cycle": 0, "outputs": {"q": 0}}, {"cycle": 1, "outputs": {"q": 7}}],
+                "illustrate_cycle": 1}
+        diagram = {"id": "reset", "model_case": "hold", "start_cycle": 0, "samples": [{"q": 0}]}
+        text = review_section("reg", {"model_cases": [case], "timing_diagrams": [diagram]},
+                              [{"name": "q", "direction": "output"}], Path("reg/reg_spec.md"))
+        self.assertIn("q=0", text)
+        self.assertNotIn("q=7", text)
+
+    def test_partial_resume_retains_source_order_and_bench(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dispatch(root, goal="设计校验逻辑")
+            files = [root / rel for rel in ("rtl/b.v", "rtl/a.v", "tb/check.v")]
+            for file in files:
+                file.write_text(f"module {file.stem}; endmodule")
+            initial = dispatch(root, sources=files[:2], bench=files[2:], top="check", includes=[root],
+                               pass_marker="OK", fail_marker="BAD")
+            inputs = initial["task"]["inputs"]
+            resumed = dispatch(root, keep_layout="retain layout")
+            self.assertEqual(resumed["task"]["inputs"], dict(inputs, keep_layout="retain layout"))
+            self.assertEqual(dispatch(root, top="check")["task"]["inputs"]["pass_marker"], "OK")
+            switched = dispatch(root, top="other")["task"]["inputs"]
+            self.assertEqual(switched["sources"], inputs["sources"])
+            self.assertEqual((switched["pass_marker"], switched["fail_marker"]), (None, None))
+            replaced = dispatch(root, sources=[files[0]])["task"]["inputs"]
+            self.assertEqual(replaced["bench"], [])
+            self.assertIsNone(replaced["top"])
+            self.assertNotIn("inputs", dispatch(root, goal="另一个设计")["task"])
+
+    def test_conflicting_fpga_target_is_not_sent_for_approval(self):
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = json.loads(template.read_bytes())
+            for vendor, family, part in (("xilinx", "Artix-7", "GW1N-1"), ("xilinx", "Artix-7", "xc7k325t"),
+                                         ("gowin", "Artix-7", "")):
+                with self.subTest(vendor=vendor, part=part):
+                    doc["implementation_target"].update(vendor=vendor, family=family, part=part)
+                    Path(tmp, "spec.json").write_text(json.dumps(doc))
+                    result = dispatch(tmp)
+                    self.assertEqual(result["status"], "draft")
+                    self.assertIn("冲突", result["problem"])
+            doc["implementation_target"].update(vendor="xilinx", part="custom-part")
+            Path(tmp, "spec.json").write_text(json.dumps(doc))
+            self.assertTrue(load_spec(Path(tmp, "spec.json")))
+
+    @unittest.skipUnless(shutil.which("wavedrom"), "需要 WaveDrom CLI")
+    @patch("verilog_generator.dispatch.approve_revision", return_value=None)
+    def test_review_assets_must_stay_bound_after_confirmation(self, decision):
+        from verilog_generator.dispatch import require_model_approval
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp, "spec.json")
+            spec.write_bytes(template.read_bytes())
+            pending = dispatch(tmp)
+            folder = Path(pending["documents"]) / "capture"
+            assets = [folder / name for name in ("architecture-1.svg", "waveforms/hold.svg", "waveforms/hold.json", "model_cases/hold.json")]
+            for asset in assets:
+                with self.subTest(before=asset.name):
+                    original = asset.read_bytes()
+                    try:
+                        asset.write_bytes(b"changed")
+                        with self.assertRaises(ValueError):
+                            dispatch(tmp, confirm=pending["revision"])
+                    finally:
+                        asset.write_bytes(original)
+            self.assertEqual(dispatch(tmp, confirm=pending["revision"])["status"], "write_model")
+            for asset in [*assets, Path(pending["spec_files"][0])]:
+                with self.subTest(after=asset.name):
+                    original = asset.read_bytes()
+                    try:
+                        asset.write_bytes(b"stale")
+                        with self.assertRaises(ValueError):
+                            require_model_approval(spec)
+                        with self.assertRaises(ValueError):
+                            dispatch(tmp)
+                    finally:
+                        asset.write_bytes(original)
+            self.assertEqual(require_model_approval(spec), pending["revision"])
+
     def test_review_tables_bind_each_modules_own_wave_window(self):
         from verilog_generator.dispatch import review_section
         pins = [{"name": "q", "direction": "output"}]
@@ -63,6 +145,12 @@ class DesignDispatch(unittest.TestCase):
             spec.write_text(json.dumps(doc), encoding="utf8")
             pending = dispatch(root)
             self.assertIn("model-cases.diff", pending["question"])
+            diff = Path(pending["documents"]) / "model-cases.diff"
+            saved = diff.read_bytes()
+            diff.write_bytes(b"stale")
+            with self.assertRaises(ValueError):
+                dispatch(root, confirm=pending["revision"])
+            diff.write_bytes(saved)
             with self.assertRaises(ValueError):
                 require_model_approval(spec)
             with self.assertRaises(ValueError):
@@ -265,6 +353,8 @@ class DesignDispatch(unittest.TestCase):
                 dep.write_text("0")
                 pending = dispatch(root)
                 ready = dispatch(root, confirm=pending["revision"])
+                self.assertEqual(ready["status"], "await_precision_choice")
+                ready = dispatch(root, precision_search=("no", ready["token"]))
                 golden = Path(ready["golden"])
                 baseline = golden.read_bytes()
                 if declared:
@@ -486,7 +576,7 @@ class DesignDispatch(unittest.TestCase):
             markdown = Path(pending["documents"]) / "toggle/toggle_spec.md"
             self.assertEqual(ask["spec_files"], [str(markdown)])
             self.assertIn("[toggle_spec.md]", ask["question"])
-            self.assertIn("## 模块功能", markdown.read_text(encoding="utf8"))
+            self.assertIn("## 模块概述", markdown.read_text(encoding="utf8"))
             shown = markdown.read_bytes()
             markdown.write_bytes(shown + b"\nChanged after presentation\n")
             with self.assertRaisesRegex(ValueError, "正文与上次展示"):
@@ -537,7 +627,9 @@ class DesignDispatch(unittest.TestCase):
             self.assertFalse(list((root / ".readable-verilog").glob("golden-*")))
             model.write_text('import sys,json\nc=json.load(sys.stdin)["case"]\n'
                              'assert "checks" not in c\nprint(json.dumps([{"y":1-x["a"]} for x in c["inputs"]]))')
-            frozen = dispatch(root)
+            choice = dispatch(root)
+            self.assertEqual(choice["status"], "await_precision_choice")
+            frozen = dispatch(root, precision_search=("no", choice["token"]))
             self.assertEqual(frozen["status"], "write_rtl")
             cli = subprocess.run([sys.executable, "-m", "verilog_generator", "dispatch", "--work-dir", str(root),
                                   "--brief"], capture_output=True, text=True)
@@ -674,14 +766,38 @@ end''')
             self.assertEqual(default["plan"]["stages"][-1]["skill"], "readable-verilog-manual")
             self.assertEqual(default["next_skill"], "readable-verilog-manual")
             self.assertEqual(default["status"], "write_manuals")
+            self.assertEqual(default["next_action"]["design_manual"]["document"], "docs/manual.md")
+            self.assertTrue(default["next_action"]["design_manual"]["issues"])
+            self.assertTrue(Path(default["next_action"]["verification_report"]).is_file())
+            self.assertTrue(Path(default["next_action"]["spec_files"][0]).is_file())
             self.assertTrue(default["design_verified"])
             self.assertTrue(default["tb_comments"]["passed"])
             self.assertTrue(default["trace_matches"])
             self.assertEqual(default["simulation"]["self_check"], {"pass_seen": True, "fail_seen": False})
             original = tb.read_bytes()
+            rtl.write_bytes(correct.replace(b"~a;", b"a;"))
+            self.assertIn(b"= a;", rtl.read_bytes())
+            for replacement in ("", "toggle dut(a, y);"):
+                with self.subTest(disconnected=replacement):
+                    write_bench("// Drive input.\nreg a;\n// Result.\nwire y;\n"
+                                + ("// Connect the device.\n" + replacement + "\n" if replacement else "")
+                                + '// Compute reference.\nwire ref_y = ~a;\n// Count samples.\ninteger i;\n'
+                                  '// Print only the reference.\ninitial begin '
+                                  'for(i=0;i<2;i=i+1) begin a=i; #1; '
+                                  '$display("RVG_TRACE {\\"case\\":\\"switch\\",\\"cycle\\":%0d,\\"outputs\\":{\\"y\\":%0d}}",i,ref_y);'
+                                  'end $display("PASS"); $finish; end')
+                    rejected = dispatch(root, sources=[rtl], bench=[tb], top="witness", design_only=True)
+                    self.assertEqual(rejected["status"], "repair_trace")
+                    self.assertIn("DUT", rejected["problem"])
+                    self.assertFalse(rejected["passed"])
+            rtl.write_bytes(correct)
+            tb.write_bytes(original)
+            dispatch(root, design_only=False)
             for old, new, expected_status in (
                     (b"// Drive and report two transactions.", b"", "document_testbench"),
                     (b'$display("PASS");', b"", "repair_self_check"),
+                    (b'$display("PASS");', b'$display("PASS still checking");', "repair_self_check"),
+                    (b'$display("PASS");', b'$display("PASS");$display("FAIL: mismatch");', "repair_self_check"),
                     (b'$display("PASS");', b'$display("FAIL");$display("PASS");', "repair_self_check")):
                 self.assertIn(old, original)
                 tb.write_bytes(original.replace(old, new))
@@ -753,3 +869,14 @@ end''')
             self.assertEqual(dispatch(root, reopen="clarify sample edge")["status"], "revise")
             self.assertTrue(Path(frozen["golden"]).exists())
             self.assertFalse(dispatch(root, sources=[rtl], bench=[tb], top="witness")["passed"])
+            rtl.write_bytes(correct)
+            doc["implementation_target"].update(simulator="XSim", simulator_path="Z:/missing/xsim")
+            spec.write_text(json.dumps(doc))
+            pending = dispatch(root)
+            external = dispatch(root, confirm=pending["revision"], sources=[rtl], bench=[tb], top="witness",
+                                design_only=True, host_observation=native)
+            external = dispatch(root, precision_search=("no", external["token"]), host_observation=native)
+            self.assertFalse(external["passed"])
+            self.assertNotIn("design_verified", external)
+            self.assertNotEqual(external["host_goal"]["action"], "update_goal_complete")
+            self.assertIn("XSim", external["next_action"]["instruction"])

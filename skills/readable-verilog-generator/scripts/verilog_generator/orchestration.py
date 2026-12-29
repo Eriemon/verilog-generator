@@ -90,7 +90,7 @@ def workspace_handoff(action, lead_entry):
 
 def next_action(result, task):
     action = _stage_action(result, task)
-    if result["status"] == "await_confirmation":
+    if result["status"] in {"await_confirmation", "await_precision_choice", "review_precision"}:
         return action
     if action["kind"] == "organize_workspace" and task.get("dsh_session"):
         action["resume_after_work"].extend(["--dsh-session", task["dsh_session"]])
@@ -120,6 +120,26 @@ def _stage_action(result, task):
     status = result["status"]
     root = result.get("workspace_check", result.get("layout", {})).get("root")
     cli = [sys.executable, "-B", "-m", "verilog_generator"]
+    if status in {"await_precision_choice", "prepare_precision", "review_precision"}:
+        command = [*cli, "dispatch", "--work-dir", root]
+        option = [*command, "--precision-search"]
+        token = result["token"]
+        if status == "await_precision_choice":
+            return {"kind": "ask_user", "wait_for_user_reply": True,
+                    "question": "是否在编写 RTL 前搜索精度与量化位宽，评估减少计算资源的机会？",
+                    "options": ["不搜索，沿用确认规格", "搜索，按输入范围和误差限比较候选"],
+                    "instruction": "等待用户明确答复。仅同意时执行 argv_yes，拒绝时执行 argv_no。不得代选。",
+                    "argv_yes": [*option, "yes", token], "argv_no": [*option, "no", token]}
+        if status == "prepare_precision":
+            return {"kind": status, "required_entries": ["../readable-verilog-precision/SKILL.md", WORKSPACE_ENTRY],
+                    "instruction": "单信号定点用 signals，多级或自定义算法用模型回放 candidates。按技能模板核对误差限，写入 path 后执行 resume_after_work。",
+                    "path": result["path"], "golden": result["golden"], "golden_sha256": result["baseline"],
+                    "resume_after_work": [*option, "run", token], "argv_cancel": [*option, "no", token]}
+        return {"kind": "ask_user", "wait_for_user_reply": True, "report": result["precision_report"],
+                "question": "保留现有规格继续，还是根据搜索结果修订规格并重新确认？",
+                "instruction": "展示范围、误差、资源估算和失败样本。没有合格候选时说明原因。保留原规格才执行 argv_keep。更改数值行为先退回规格。",
+                "argv_keep": [*option, "keep", token],
+                "argv_revise": [*command, "--reopen", "按精度报告修订位宽与数值行为，重新确认并建模"]}
     if status == "select_spec_questions":
         return {"kind": status, "required_entries": [result["active_skills"][0]["entry"]],
                 "instruction": "本步只登记要问用户的问题。需求与验收条件已明确时，直接运行 argv_if_scope_known。"
@@ -181,6 +201,17 @@ def _stage_action(result, task):
     if result["next_skill"] is None:
         return {"kind": "deliver", "evidence": "reports/delivery.json" if status == "complete" else "reports/verification.json"}
     action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
+    if status in ("verify_external", "synthesize_external"):
+        return {**action, "instruction": result["problem"], "inputs": result["invocation"],
+                "target": result["implementation_target"], "golden": result["golden"]}
+    if status == "write_manuals":
+        action.update(design_manual=result["manuals"]["design_manual"], spec_files=result["spec_files"],
+                      verification_report=result["verification_report"], golden=result["golden"])
+        if result.get("precision_report"):
+            action["precision_report"] = result["precision_report"]
+        action["instruction"] = ("按手册技能的 design-manual.md 独立编写 docs/manual.md。先讲如何连接、例化和操作，再解释"
+                                 "硬件结构、控制、时序与验证。逐项处理 design_manual.issues，复核后登记设计摘要。"
+                                 "另按 manuals.files 维护逐文件说明，不得拼接作为总册。")
     if status == "write_testbench" and "testbench_inputs" in result:
         action.update(result["testbench_inputs"])
         action["instruction"] = ('在 tb_file 编写自检台，顶层使用 tb_top；tb_manual 是手册阶段的对应说明路径。'
@@ -193,7 +224,7 @@ def _stage_action(result, task):
     if status == "repair_self_check":
         action["instruction"] = f"核对自检台的成功、失败和超时分支，按原场景重放。{result['problem']}"
     if status == "repair_trace":
-        action["instruction"] = f"修复 testbench 的轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
+        action["instruction"] = f"核对 testbench 采样路径和轨迹序列化后重放原激励，保持 DUT 契约。{result['problem']}"
     if status == "write_rtl":
         action["instruction"] += " 每个模块随代码填写英中头，按接口与内部职责划区；写全端口尾注、声明和 assign 组说明及各过程用途。交回源码前逐项对照实际行为。"
     if status == "document_always":
@@ -266,6 +297,8 @@ def attach_plan(result, task, observation):
     finished = result["passed"] and result["status"] == terminal
     # A debug or edit handoff changes the owner without advancing the design phase.
     current = (result["next_skill"] or "").removeprefix("readable-verilog-") or None
+    if current == "precision" or result["status"] == "await_precision_choice":
+        current = "model"
     if result["status"] == "select_sources" or current == "edit":
         current = "rtl-implement"
     if current == "debug":

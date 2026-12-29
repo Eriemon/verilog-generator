@@ -40,6 +40,7 @@ def assign_skills(result):
             ("workspace", "", "确定基线、工具工程与交付报告的位置"),
         ]),
         "generator": ("核对本次交付目标和宿主 Goal 状态", []),
+        "precision": ("按确认的范围和误差限搜索定点格式，逐信号复核后交用户选择", []),
         "workspace": ("核对工程布局、文件归属与本次源清单", []),
         "spec": ("按模块选取规格确认事项，展示本次约定、验收示例和波形，取得用户明确确认", [
             ("workspace", "", "定位规格版本、端口来源和波形目录"),
@@ -70,7 +71,7 @@ def assign_skills(result):
             ("review", "需要追踪直接驱动和父实例连接时", "复核控制依赖、位宽和跨层连接"),
             ("verify", "需从原始日志或失败波形区分 DUT 与 TB 责任时", "独立核实 TB 驱动时刻和首次失配"),
         ]),
-        "manual": ("撰写逐文件说明，检查版式并出版规格册和实现册", [
+        "manual": ("从最终设计独立编写使用与详细设计手册，另交逐文件说明，核对两册后出版", [
             ("workspace", "", "核对源码与 docs 镜像覆盖及发布目录"),
             ("spec", "引用批准的接口、波形与功能示例时", "复核功能示例、波形与确认版本"),
             ("verify", "写入通过、失败、覆盖范围等结论时", "核对手册引用的实际验证结果"),
@@ -118,6 +119,7 @@ def assign_skills(result):
             result["fpga_reference"] = lookup(*(target.get(k, "") for k in ("vendor", "family", "part")), detail=False)
         duties = {
             "generator": "沿用已确认的厂商，按本步操作查 FPGA 技能目录",
+            "precision": "核对目标器件的运算单元位宽，不把寄存字位数等同于实测资源",
             "spec": "记录已确认的厂商、目标器件与工具流程，核对推断、原语或 IP 的选择依据",
             "model": "对照器件文档核对读写冲突、复位和流水延迟等可观察行为",
             "workspace": "核对目标工程、器件型号、工具版本和 IP 生成物来源",
@@ -134,6 +136,7 @@ def assign_skills(result):
                                         "task": duties[lead], "handoff_to": owner})
     if result.get("bus_contracts"):
         duties = {"spec": "先读协议设计页，按 port_prefix 确定端口全名、方向、角色与采样边沿；落实到端口表、波形和检查点",
+                  "precision": "保持已确认的总线和载荷位宽",
                   "model": "核对模型逐事务计数及等待、错误、恢复的周期约定",
                   "rtl-implement": "按同版 spec 的协议端口全名实现并绑定，核对通道分工、缓冲、CDC 和反压策略",
                   "edit": "核对变更影响的接口时序和对端兼容性",
@@ -207,11 +210,23 @@ def approval_folder(spec):
     return spec.parent / ".readable-verilog"
 
 
+def check_review_files(work, state):
+    """Check the same reviewed files before accepting or reusing a decision."""
+    if not state.get("review_hashes") or not state.get("asset_hashes"):
+        raise ValueError("缺少本版送审文件摘要，请重新调度并确认")
+    for name, sha in {**state["review_hashes"], **state["asset_hashes"]}.items():
+        path = work / name
+        if (not path.is_relative_to(work) or path.resolve() != path
+                or not path.is_file() or digest(path) != sha):
+            raise ValueError(f"规格正文与上次展示的文件不一致或附件已变更：{path}。请恢复文件或移走该版目录后重新送审")
+
+
 def require_model_approval(spec):
     path = approval_folder(spec) / "state.json"
     state = json.loads(path.read_bytes()) if path.is_file() else {}
     if state.get("confirmed") != digest(spec) or not (state.get("approval_call_id") or state.get("human_approved")):
         raise ValueError("需要当前规格的用户确认；请从本工程 dispatch 展示并确认该版")
+    check_review_files(path.parents[1] if path.parent.name == ".readable-verilog" else path.parents[2], state)
     return state["confirmed"]
 
 
@@ -227,7 +242,8 @@ def acceptance_examples(document):
 
 def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, includes=(),
              keep_layout=None, pass_marker=None, fail_marker=None, protocols=(), design_only=None, goal=None,
-             host_observation=None, task_type=None, spec_questions=None, spec_answered=False, dsh_session=None):
+             host_observation=None, task_type=None, spec_questions=None, spec_answered=False, dsh_session=None,
+             precision_search=None):
     work = Path(work).resolve()
     if (spec_questions is not None or spec_answered) and (confirm is not None or reopen is not None):
         raise ValueError("规格问答与正式规格确认或退回须分别执行")
@@ -237,6 +253,8 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
     safe_snapshot = not any(protected(p) for p in (folder.parent, folder, snapshot))
     previous = json.loads(snapshot.read_bytes()) if safe_snapshot and snapshot.is_file() else {}
     kind = select_task_type(task_type, goal, previous)
+    if precision_search is not None and (kind != "design" or confirm or reopen or spec_questions or spec_answered):
+        raise ValueError("精度选择只用于新设计模型阶段，须与规格问答分开")
     if kind in FLOWS:
         if spec_questions or spec_answered:
             raise ValueError("规格问题用于 design 路线")
@@ -325,13 +343,19 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             elif session and spec_answered and prior:
                 require_dsh_answer(artifacts, session, previous.get("question_challenge"), None)
         handoff = host_handoff(task["objective"], host_observation)
-        if sources or bench or top or includes or keep_layout or pass_marker or fail_marker:
-            task["inputs"] = {"sources": [str(Path(p).resolve()) for p in sources],
-                              "bench": [str(Path(p).resolve()) for p in bench],
-                              "includes": [str(Path(p).resolve()) for p in includes],
-                              "top": top, "keep_layout": keep_layout, "pass_marker": pass_marker, "fail_marker": fail_marker}
-        elif previous.get("task_type", "design") == "design" and task["objective"] == previous.get("objective") and previous.get("inputs"):
-            inputs = task["inputs"] = previous["inputs"]
+        same = previous.get("task_type", "design") == "design" and task["objective"] == previous.get("objective")
+        # Explicit --source starts a complete source selection. Modifiers alone amend the current one.
+        prior_inputs = previous.get("inputs", {}) if same and not sources else {}
+        if prior_inputs or sources or bench or top or includes or keep_layout or pass_marker or fail_marker:
+            if top and prior_inputs.get("top") not in (None, top):
+                prior_inputs = {**prior_inputs, "pass_marker": None, "fail_marker": None}
+            inputs = {}
+            for key, paths in (("sources", sources), ("bench", bench), ("includes", includes)):
+                inputs[key] = [str(Path(p).resolve()) for p in paths] if paths else prior_inputs.get(key, [])
+            for key, value in (("top", top), ("keep_layout", keep_layout),
+                               ("pass_marker", pass_marker), ("fail_marker", fail_marker)):
+                inputs[key] = prior_inputs.get(key) if value is None else value
+            task["inputs"] = inputs
             sources, bench, includes = inputs["sources"], inputs["bench"], inputs["includes"]
             top, keep_layout = inputs["top"], inputs["keep_layout"]
             pass_marker, fail_marker = inputs["pass_marker"], inputs["fail_marker"]
@@ -348,7 +372,8 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
                 save(task_file, task)
             result = advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes,
                              keep_layout, pass_marker, fail_marker, task["design_only"], task["objective"],
-                             task.get("spec_questions", []), session, scope_pending=task.get("scope_questions_pending", False))
+                             task.get("spec_questions", []), session, scope_pending=task.get("scope_questions_pending", False),
+                             precision_search=precision_search)
         result["workspace_check"] = {"passed": layout["passed"], "root": layout["root"],
                                      "spec": layout["spec"], "model": layout["model"],
                                      "source_count": len(layout["sources"])}
@@ -528,7 +553,7 @@ def review_section(name, module, ports, path):
         if case_id in cases:
             linked.add(case_id)
             start = d.get("start_cycle", 0)
-            stop = start + len(d["samples"]) if "signals" in d else None
+            stop = start + len(d["samples"]) if d.get("samples") else None
             check = check_example(cases[case_id], start, stop, d.get("signals", ()))
             example = " ".join(filter(None, [example, check]))
         row(title, d.get("input_condition") or d.get("initial_state") or title, example)
@@ -545,8 +570,8 @@ def review_section(name, module, ports, path):
     return "\n".join(lines)
 
 
-def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False):
-    from .workflows.full import check_ports, deliver, first_mismatch
+def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False, precision_search=None):
+    from .workflows.full import check_ports, deliver, dut_probe, first_mismatch, trace_binding
     from .models.golden import validated_cases
     from .specs import specification as spec_renderer
     from .specs.specification import interface_summary, load_spec
@@ -654,6 +679,13 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
             return step("spec", "revise", question=str(error))
     layout_hash = digest(Path(spec_renderer.__file__))[:12]
     confirmed = drafts / f"spec-{revision}-{layout_hash}-svg"
+    if revision in (state.get("presented"), state.get("confirmed")):
+        if not state.get("asset_hashes") or not confirmed.is_dir() or state.get("layout_hash") != layout_hash:
+            # Old receipts cannot authorize a regenerated review bundle.
+            state = {}
+            save_state(state)
+        else:
+            check_review_files(work, state)
     if state.get("confirmed") != revision or not confirmed.is_dir():
         preview = "svg" if shutil.which("wavedrom") else "wavejson"
         draft = drafts / f"spec-{revision}-{layout_hash}-{preview}"
@@ -671,7 +703,17 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                         documents=str(draft) if draft.exists() else None)
         if digest(spec) != revision:
             raise ValueError("讨论稿生成期间规格已变更")
-        missing = json.loads((draft / "report.json").read_text(encoding="utf-8"))["wavejson_without_svg"]
+        preview_report = json.loads((draft / "report.json").read_text(encoding="utf-8"))
+        # A change of goal/session discards the decision, not the original rendering hashes.
+        rendered = preview_report.get("rendered_sha256", {})
+        if not rendered or set(rendered) != set(preview_report["documents"]):
+            raise ValueError(f"缺少完整的渲染摘要，请移走该版目录后重新送审：{draft}")
+        for name, sha in rendered.items():
+            path = draft / name
+            if (not path.is_relative_to(draft) or path.resolve() != path or
+                    not path.is_file() or digest(path) != sha):
+                raise ValueError(f"规格产物与生成时不一致：{path}。请恢复原件或移走该版目录后重新送审")
+        missing = preview_report["wavejson_without_svg"]
         if missing:
             return step("spec", "render_waveform", documents=str(draft), pending_waveforms=missing,
                         problem="请使用已有 WaveDrom CLI 渲染必需时序图后重新调度")
@@ -692,9 +734,16 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                 old, new = (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True).splitlines(True)
                             for value in (previous, cases))
                 case_diff.write_text("".join(difflib.unified_diff(old, new, prior["revision"], revision)), encoding="utf-8")
+        assets = [draft / rel for rel in preview_report["documents"] if not rel.endswith(".md")]
+        if case_diff:
+            assets.append(case_diff)
+        if any(not p.is_relative_to(draft) or p.resolve() != p or not p.is_file() for p in assets):
+            raise ValueError("送审波形、激励或差异文件缺失或路径异常")
+        bundle = {"review_hashes": review_hashes, "layout_hash": layout_hash,
+                  "asset_hashes": {p.relative_to(work).as_posix(): digest(p) for p in assets}}
         if confirm is None and state.get("confirmed") != revision:
-            if state.get("presented") != revision or state.get("review_hashes") != review_hashes:
-                state = {"presented": revision, "review_hashes": review_hashes}
+            if state.get("presented") != revision or any(state.get(k) != v for k, v in bundle.items()):
+                state = {"presented": revision, **bundle}
             if dsh_session and not state.get("challenge"):
                 state["challenge"] = uuid.uuid4().hex
             save_state(state)
@@ -709,15 +758,16 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         if state.get("confirmed") != revision:
             if state.get("presented") != revision or confirm != revision:
                 raise ValueError("请先展示并确认当前版本的规格和波形")
-            if state.get("review_hashes") != review_hashes:
+            if any(state.get(k) != v for k, v in bundle.items()):
                 raise ValueError("规格正文与上次展示的文件不一致，请重新展示后确认")
-            confirmed_state = {"confirmed": revision}
+            confirmed_state = {"confirmed": revision, **bundle}
             if dsh_session:
                 confirmed_state["approval_call_id"] = require_dsh_answer(artifacts, dsh_session, state.get("challenge"), revision)
             else:
                 approve_revision(revision, spec_files, case_diff)
                 confirmed_state["human_approved"] = True
-            if digest(spec) != revision or any(digest(work / name) != sha for name, sha in review_hashes.items()):
+            check_review_files(work, confirmed_state)
+            if digest(spec) != revision:
                 raise ValueError("等待用户期间规格或正文已变更，请重新展示当前版本")
             save(anchor, {"revision": revision, "cases": cases})
             state = confirmed_state
@@ -758,6 +808,63 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         state["golden_sha256"] = digest(golden)
         save_state(state)
     evidence = {"revision": revision, "golden": str(golden)}
+    # Only a positive answer for this baseline can enable loading the search engine.
+    baseline = state["golden_sha256"]
+    choice = state.get("precision", {})
+    if choice.get("baseline") != baseline and choice.get("phase") != "no":
+        choice = {"phase": "ask", "baseline": baseline, "token": uuid.uuid4().hex}
+        state["precision"] = choice
+        save_state(state)
+    phase = choice["phase"]
+    if precision_search is not None:
+        action, token = precision_search
+        allowed = {"ask": ("yes", "no"), "yes": ("run", "no"), "review": ("keep", "no")}
+        if token != choice["token"] or action not in allowed.get(phase, ()):
+            raise ValueError("精度答复与当前模型或阶段不符，请按最新调度结果操作")
+        if action == "run":
+            from .precision.search import search
+            config = artifacts / f"precision-input-{baseline}.json"
+            if protected(config) or not config.is_file():
+                raise ValueError("请提供当前模型的精度输入文件")
+            raw = config.read_bytes()
+            data = json.loads(raw, parse_float=str)
+            if not isinstance(data, dict) or data.get("golden_sha256") != baseline:
+                raise ValueError("精度输入不属于当前模型")
+            try:
+                modules = load_spec(spec)
+                top_name = document.get("model_top") or next(iter(modules))
+                module, pins = modules[top_name]
+                outputs = {p["name"]: p for p in pins if p["direction"] in ("output", "inout")}
+                checked = {(case["id"], check["cycle"], pin) for case in module["model_cases"]
+                           for check in case["checks"] for pin in check["outputs"]}
+                report = search(data, json.loads(golden.read_bytes()), ports=outputs, checked=checked)
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"缺少或无效的精度输入或输出字段：{exc}") from exc
+            if (digest(golden) != baseline or digest(model) != model_hash or digest(spec) != revision
+                    or dependency_hashes(document, model) != dependencies or config.read_bytes() != raw):
+                raise ValueError("精度分析期间输入发生变化，请重新调度")
+            key = hashlib.sha256(raw).hexdigest()
+            path = artifacts / f"precision-report-{key}.json"
+            save(path, {**report, "spec_sha256": revision, "golden_sha256": baseline, "input_sha256": key})
+            choice.update(report=path.name, report_sha256=digest(path))
+            action = "review"
+        choice.update(phase=action, token=uuid.uuid4().hex)
+        save_state(state)
+        phase = action
+    if phase == "ask":
+        return step("generator", "await_precision_choice", token=choice["token"], **evidence)
+    if phase == "yes":
+        return step("precision", "prepare_precision", token=choice["token"], baseline=baseline,
+                    path=str(artifacts / f"precision-input-{baseline}.json"), **evidence)
+    if phase in ("review", "keep"):
+        path = artifacts / choice["report"]
+        if protected(path) or path.parent != artifacts or not path.is_file() or digest(path) != choice["report_sha256"]:
+            raise ValueError("精度报告缺失或已变化，请核对原报告")
+        evidence["precision_report"] = str(path)
+        if phase == "review":
+            return step("precision", "review_precision", token=choice["token"], **evidence)
+    if phase not in ("no", "keep"):
+        raise ValueError("当前精度选择记录无效")
     if not sources:
         candidates = [p for p in layout["sources"] if Path(p).parts[0] in ("rtl", "ip")
                       and Path(p).suffix.lower() in (".v", ".sv")]
@@ -769,16 +876,24 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     from .verification.simulate import verify
     from .debugging.locate import diagnose
     def finish(verified):
+        check_review_files(work, state)
+        tool = spec_renderer.synthesis_tool(target)
+        if tool:
+            return step("verify", "synthesize_external", problem=f"功能仿真已通过。请使用 {tool} 的工程入口完成综合，"
+                        "核对目标器件、约束和所要求的资源或时序报告后由宿主交付。缺工具时报告阻塞。",
+                        **{k: v for k, v in verified.items() if k != "design_verified"})
         if design_only:
             return step(None, "design_verified", **verified)
         from .manuals.delivery import publish
         specification = [confirmed / name / (name + "_spec.md") for name in load_spec(spec)]
         try:
             manuals = publish(work, specification, layout["sources"])
+            check_review_files(work, state)
         except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as error:
             return step("manual", "export_manuals", problem=str(error), **verified)
         if not manuals["passed"]:
-            return step("manual", "write_manuals", manuals=manuals, **verified)
+            return step("manual", "write_manuals", manuals=manuals, spec_files=[str(p) for p in specification],
+                        verification_report=str(report_path), **verified)
         if any(digest(Path(p)) != sha for p, sha in verified["verified_sources"].items()) or (digest(spec), digest(model), dependency_hashes(document, model)) != (revision, model_hash, dependencies):
             raise ValueError("出版期间设计输入已更新，请重新验收")
         save(work/"reports/delivery.json", {"spec_revision": revision, "model_sha256": model_hash, **manuals})
@@ -808,9 +923,11 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                 set(re.findall(r"\$(\w+)", code)) - safe_tasks):
             reusable = False
             break
-    if reusable and not design_only and report_path.is_file() and state.get("verification_sha256") == digest(report_path):
+    simulator = spec_renderer.external_simulator(target)
+    if reusable and not simulator and not design_only and report_path.is_file() and state.get("verification_sha256") == digest(report_path):
         prior = json.loads(report_path.read_text(encoding="utf-8"))
-        if (prior.get("design_verified") and prior.get("review", {}).get("comments_passed") is True
+        if (prior.get("design_verified") and prior.get("dut_samples_checked") and prior.get("dut_instance")
+                and prior.get("review", {}).get("comments_passed") is True
                 and prior.get("tb_comments", {}).get("passed") is True
                 and prior["tb_comments"].get("files") == tb_hashes
                 and prior.get("simulation", {}).get("self_check") == {"pass_seen": True, "fail_seen": False}
@@ -892,6 +1009,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("edit", "repair_interface", problem=str(error), **evidence)
     model_top = document.get("model_top") or next(iter(modules))
     if not bench or not top:
+        check_review_files(work, state)
         module, ports = modules[model_top]
         tb_file = Path(bench[0]).resolve() if bench else work / "tb" / f"tb_{model_top}.v"
         return step("verify", "write_testbench", review=review_report, testbench_inputs={
@@ -915,8 +1033,16 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("verify", "document_testbench", missing_comments=comment_issues, **evidence)
     if not evidence["tb_comments"]["passed"]:
         return step("debug", "diagnose_structure", review=tb_review, problem="TB 语法解析失败，尚未完成注释验收", **evidence)
+    if simulator:
+        synthesis = spec_renderer.synthesis_tool(target)
+        return step("verify", "verify_external", invocation=invocation, functional_verdict="not_checked",
+                    problem=f"正式验收指定 {simulator}，请使用工程入口运行并核对真实 DUT、自检标记和 golden。"
+                            + (f"还须用 {synthesis} 综合并检查报告。" if synthesis else "")
+                            + "保留命令、日志与逐拍结果，由宿主核实并交付。缺工具时报告阻塞。", **evidence)
     observed = []
-    sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker, observed_trace=observed)
+    probe = dut_probe(bench, model_top, modules[model_top][1])
+    sim = verify([*sources, *bench], top, includes, True, 120, pass_marker, fail_marker,
+                 observed_trace=observed, exact_pass=True, probe=probe)
     reference = json.loads(golden.read_text(encoding="utf-8"))["trace"]
     compared = len(sim["stages"]) == 2 and sim["stages"][-1]["returncode"] == 0 and not sim.get("trace_error")
     mismatch = first_mismatch(sim, reference, modules[model_top], observed=observed) if compared else None
@@ -927,7 +1053,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                         functional_verdict="fail", **evidence)
         failed = sim["stages"][-1]
         if compared and sim["self_check"] != {"pass_seen": True, "fail_seen": False}:
-            reason = f"观察到失败标记 {fail_marker}" if sim["self_check"]["fail_seen"] else f"缺少成功标记 {pass_marker}"
+            reason = f"观察到失败行 {sim['failure_line']}" if sim["self_check"]["fail_seen"] else f"缺少成功标记 {pass_marker}"
             return step("verify", "repair_self_check", simulation=sim, functional_verdict="fail",
                         problem=reason, first_mismatch=mismatch, **evidence)
         log = (failed["stderr"] + "\n" + failed["stdout"]).strip() or "未观察到自检通过标记"
@@ -939,6 +1065,12 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("debug", status, simulation=sim, functional_verdict=sim["functional_verdict"], diagnosis=detail, **evidence)
     if (digest(spec), digest(model), dependency_hashes(document, model)) != (revision, model_hash, dependencies):
         raise ValueError("验收期间规格或模型已变更，请重新调度")
+    try:
+        evidence["dut_instance"] = trace_binding([*sources, *bench], includes, top, modules[model_top],
+                                                 probe, sim, observed)
+        evidence["dut_samples_checked"] = True
+    except ValueError as error:
+        return step("verify", "repair_trace", simulation=sim, problem=str(error), functional_verdict="fail", **evidence)
     if mismatch:
         expected, actual = mismatch["expected"], mismatch["actual"]
         pin = None
@@ -955,6 +1087,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     verified = dict(cycles=len(reference), review=review_report, simulation=sim, design_verified=True, process_comments_checked=True, port_comments_checked=True, functional_verdict="pass",
                     verified_sources=verified_sources, **evidence)
     verified.update(invocation=invocation, golden_sha256=state["golden_sha256"])
+    if spec_renderer.synthesis_tool(target):
+        verified["design_verified"] = False
     save(report_path, verified)
     state["verification_sha256"] = digest(report_path)
     save_state(state)

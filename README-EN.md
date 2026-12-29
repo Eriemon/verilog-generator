@@ -26,6 +26,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | --- | --- |
+| **v3.7.0** | New precision analysis and quantization search compare candidate bit widths and errors before RTL implementation. The Spec now covers calculations, pipeline pseudocode and architecture diagrams. The Manual explains how to integrate, implement and verify the design. Both PDFs improve navigation, figures, tables, equations and citations. |
 | **v3.7.0**<br>Pre-release | At users’ request, this release adds independently installable EDA skills for FPGA tools from Anlogic, Gowin, eHiway, Efinix, Pango, Hercules Microelectronics, Lattice and Microchip, covering project creation, IP configuration, simulation, timing and board-level debug. The agent can also invoke AMD/Xilinx Ross AI and Altera QuartusIQ skills on demand. Users can ask the agent to install the skills they need from the official AMD/Xilinx repository or the official Altera skills package. |
 | **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
 | **v3.4.0** | **FPGA vendors (10)** — AMD/Xilinx, Altera, Pango Micro, Anlogic, Gowin, Hercules Microelectronics, Efinix, Ehiway, Lattice, and Microchip/Microsemi. Expanded FPGA design support for these vendors. The skill guides selection of **vendor-specific primitives** by device family, such as `DSP48E1` for AMD/Xilinx 7 Series and `MULT18X18` for Gowin GW2A, and helps check **pin and timing constraints** for the target interface. |
@@ -70,7 +71,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Orchestrator](skills/readable-verilog-generator/SKILL.md) | Coordinate the skills from specification through verification and delivery. |
 | [Specification](skills/readable-verilog-spec/SKILL.md) | Define ports and cycle behavior with WaveDrom timing diagrams. |
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
-| Precision analysis and bit-width search | With your approval, search fixed-point widths under error limits or compare candidate models cycle by cycle before writing RTL. |
+| [Precision analysis and bit-width search](skills/readable-verilog-precision/SKILL.md) | With your approval, search fixed-point widths under error limits or compare candidate models cycle by cycle before writing RTL. |
 | [RTL implementation](skills/readable-verilog-rtl-implement/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
@@ -98,9 +99,11 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Microchip / Microsemi Libero SoC](skills/readable-verilog-libero/README.md) | 14 skills including reference-kit generation, SmartDesign assembly, Identify capture, SmartDebug, DDR and PCIe. |
 | [Hercules Microelectronics Fuxi](skills/readable-verilog-fuxi/README.md) | 8 independent skills including Debug Insert on an AMV and live Debugware capture. |
 | [Workspace](skills/readable-verilog-workspace/SKILL.md) | Set up project directories and organize source files. |
-| [Manuals](skills/readable-verilog-manual/SKILL.md) | Publish the specification and implementation manual. |
+| [Manuals](skills/readable-verilog-manual/SKILL.md) | Write a standalone design and user manual and publish it alongside the specification and individual source guides. |
 
 For a complete design, the main skill coordinates specification discussion, WaveDrom diagrams, an independent Python model, golden traces, RTL implementation, format, review and simulation. Reopening a specification invalidates its approval. See the [dispatcher guide](skills/readable-verilog-generator/references/dispatch.md) and [signal contract with timing example](skills/readable-verilog-spec/references/contract.md). Complete specification review uses a local WaveDrom CLI to render SVG.
+
+After the independent model passes, the orchestrator asks whether to run [precision analysis and bit-width search](skills/readable-verilog-precision/references/usage.md). With your approval, it can search fixed-point formats under range and error limits or replay complete candidate models. The report distinguishes worst-case error for one signal from measured error on replayed samples. The sum of bit widths estimates storage only. Adopting a candidate requires a revised specification, approval and a new model run.
 
 ## Install
 
@@ -207,7 +210,8 @@ New module designs start with an approved specification and deliver the spec, RT
 ![What you receive after the task](assets/readme/rule-rendering.png)
 
 - readable Verilog-2001 source (`.v`);
-- the published specification (`spec/spec.md`) and per-source design manual (`manual.md` in the release directory), each with DOC and PDF copies;
+- the specification (`spec/spec.md`) and a standalone [design and user manual](skills/readable-verilog-manual/references/design-manual.md) authored in `docs/manual.md` and published as `manual.md`, each with DOC and PDF copies
+- separate source guides covering interfaces, timing, edge cases and reproduction steps
 - WaveDrom behavior files (`.json` and rendered `.svg`);
 - a testbench scaffold or updated testbench when requested;
 - review, repair, static-check, simulation, or tool reports showing only checks that actually ran;

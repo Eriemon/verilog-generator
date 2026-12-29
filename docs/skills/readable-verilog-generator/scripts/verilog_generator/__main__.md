@@ -1,5 +1,9 @@
 # 命令入口
 
+`main` 将默认受阻记录放在工作区允许的 `reports/verification-blocked.md`。dispatch 从工程根定位，独立 verify 和 run-workflow 从当前调用目录定位。编译诊断和异常处理共用同一约定。显式 `--blocked-markdown` 仍优先，修复编译错误后可在原目录直接续跑。
+
+`run-workflow` 将可选的 `--pass-marker` 和 `--fail-marker` 成对传给 `deliver`，旧向量流程可同时省略。独立 `verify` 的 `verification_summary` 复用与判定相同的 `failure_line`，保留失败标记后的拍号和期望值，以免摘要丢掉冒号后的诊断。
+
 fpga 子命令将可选的 vendor、family、part 和 resource 交给器件目录解析。目录浏览和唯一命中退出 0，有歧义、组合矛盾或未知输入返回结构化说明并退出 1。
 
 init-spec 的 JSON 回执用单行输出，让完整示例和字段约定在同一个工具结果中可见。回执中的示例可以单独保存并校验，实际写入工程的文件使用命令参数和待填写模板。
@@ -26,7 +30,7 @@ DSH 首次派发携带 --dsh-session。`compact_report` 对有错误的草稿保
 
 `bus` 无参数列出协议，重复传 `--protocol` 查询多个端点。dispatch 接受同名选项，在尚未形成规格时即可协作；后续从模块 bus_interfaces 读取。未收录协议返回待补的规范名称。
 
-`workspace --work-dir` 检查目录与源清单，`--init` 初始化或补齐。 `manual --work-dir` 返回逐文件说明清单，`--export --spec-md` 消费一份或多份确认稿，输出规格册、实现册和逐文件 DOC/PDF。完整 dispatch 只在对拍与手册交付都通过时返回 complete。
+`workspace --work-dir` 检查目录与源清单，`--init` 初始化或补齐。 `manual --work-dir` 通过 manual_audit 返回独立总册位置、对应设计摘要、缺项及逐文件说明清单，`--export --spec-md` 消费一份或多份确认稿，输出规格册、实现册和逐文件 DOC/PDF。完整 dispatch 只在对拍与手册交付都通过时返回 complete。
 
 `diagnose` 接受仿真或综合阶段、输入日志或问题描述、源清单和可选实例信号。它返回报告位置、直接驱动、父层候选和工作范围。退出 0 表示找到可报告的定位证据，1 表示需要消除歧义或补输入，2 表示调用错误，退出码不表示设计已修复。
 
@@ -67,3 +71,5 @@ run-model、run-workflow 在运行模型或写入结果前调用 require_model_a
 compact_report 的 brief 回执保留 stage_progress（当前阶段和编号）；任务清单在非 DSH 回执的 todos 或 DSH 的 next_action.stage_update.arguments.todos 中、当前主责以及 active_skills 的 role、when、entry、handoff_to。阶段显示沿用原生 todo_write，与规格批准分别处理。
 
 review 默认写回可定位的标题和尾注对齐，随后报告剩余问题。--check-only 用于只读分析；两种模式均输出 always 多目标建议。
+
+dispatch 的 `--precision-search ACTION TOKEN` 接收当前交接中的动作和一次性标识。yes、no 为用户选择，run 在有授权并准备好输入时执行，keep 表示保留当前规格。main 仅转交参数，授权状态和基准核对由 dispatch 负责。brief 输出保留 next_action 的命令和输入位置。

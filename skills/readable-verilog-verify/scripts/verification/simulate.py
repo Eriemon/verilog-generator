@@ -27,9 +27,70 @@ def trace_values(stdout):
                              "TB 须输出合法 JSON，四态值用字符串，无效载荷可输出 null。") from error
 
 
-def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=None, *, observed_trace=None):
+def failure_line(lines, marker):
+    """Explicit failure wins even when vvp exits normally after $finish."""
+    pattern = re.compile(r"^(?:" + re.escape(marker or "FAIL") + r"|(?i:\w+_FAIL|FAIL|ERROR|FATAL))(?=[:\s]|$)")
+    return next((line.strip() for line in lines if pattern.match(line.strip())), None)
+
+
+def probe_sources(files, top, includes, directory, probe):
+    """Prefix each executed trace with a simultaneous read of the DUT's actual port values."""
+    import pyslang
+    from pyslang import ast
+    from verilog_generator.rtl.parse import parse_files
+    manager, tree = parse_files(files, includes)
+    options = ast.CompilationOptions()
+    options.topModules = {top}
+    comp = ast.Compilation(pyslang.Bag([options]))
+    comp.addSyntaxTree(tree)
+    benches = {Path(p).resolve() for p in probe["bench"]}
+    sites = {}
+    instances = {}
+
+    def collect(node):
+        if isinstance(node, ast.GenerateBlockSymbol) and node.isUninstantiated:
+            return ast.VisitAction.Skip
+        if isinstance(node, ast.InstanceSymbol) and node.definition.name == probe["dut"]:
+            if node.parentScope.containingInstance is not None:
+                instances[node.hierarchicalPath] = {p.name: p.value for p in node.body.parameters}
+        if not isinstance(node, ast.CallExpression) or node.subroutineName not in ("$display", "$write", "$strobe"):
+            return
+        if not node.arguments or not isinstance(node.arguments[0], ast.StringLiteral):
+            return
+        literal = node.arguments[0]
+        if literal.value.startswith("RVG_TRACE "):
+            start, end = literal.sourceRange.start, literal.sourceRange.end
+            path = Path(manager.getFullPath(start.buffer)).resolve()
+            if path in benches and start.buffer == end.buffer:
+                sites.setdefault(path, set()).add((start.offset, end.offset))
+
+    comp.getRoot().visit(collect)
+    probe["instances"] = instances
+    signals = [f"{path}.{pin}" for path in instances for pin in probe["pins"]]
+    if not signals or not sites:
+        return files  # Preserve the original compiler/trace diagnostic, then fail the binding check.
+    prefix = ('"RVG_DUT ' + " ".join(["%b"] * len(signals)) + '\\n').encode()
+    suffix = (", " + ", ".join(signals)).encode()
+    compiled = list(files)
+    for i, file in enumerate(files):
+        source = Path(file).resolve()
+        if source not in sites:
+            continue
+        data = source.read_bytes()
+        for start, end in sorted(sites[source], reverse=True):
+            literal = data[start:end]
+            if not literal.startswith(b'"RVG_TRACE ') or not literal.endswith(b'"'):
+                continue
+            data = data[:start] + prefix + literal[1:] + suffix + data[end:]
+        compiled[i] = Path(directory, f"tb_{i}.v")
+        compiled[i].write_bytes(data)
+    return compiled
+
+
+def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=None, *,
+           observed_trace=None, exact_pass=False, probe=None):
     if pass_marker is not None or fail_marker is not None:
-        if not run or not pass_marker or not fail_marker or pass_marker == fail_marker:
+        if not run or not (pass_marker or "").strip() or not (fail_marker or "").strip() or pass_marker == fail_marker:
             raise ValueError("自检须指定 --run 以及两个不同的非空 --pass-marker / --fail-marker")
     native = Path(sys.prefix, "tools", "iverilog")
     if (native / "Library/bin").is_dir():
@@ -39,6 +100,8 @@ def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=Non
     if not compiler or (run and not runtime):
         raise ValueError("当前虚拟环境缺少 Icarus，请运行总技能下的 scripts/setup_environment.py；源码仓库入口为 tools/setup_environment.py")
     with tempfile.TemporaryDirectory(prefix="readable-verilog-") as directory:
+        if probe is not None:
+            files = probe_sources(files, top, includes, directory, probe)
         output = str(Path(directory, "simulation.vvp"))
         argv = [compiler, "-g2001", "-Wall", "-s", top, "-o", output]
         backend = native / "lib/ivl"
@@ -65,16 +128,24 @@ def verify(files, top, includes, run, timeout, pass_marker=None, fail_marker=Non
                 break
     passed = len(results) == len(commands) and results[-1]["returncode"] == 0
     self_check = None
-    if pass_marker and len(results) == len(commands):
+    if (pass_marker or observed_trace is not None) and run and len(results) == 2:
         lines = (results[-1]["stdout"] + "\n" + results[-1]["stderr"]).splitlines()
-        def observed(marker):
-            return any(line.strip() == marker or line.strip().startswith(marker + " ") for line in lines)
-        self_check = {"pass_seen": observed(pass_marker), "fail_seen": observed(fail_marker)}
-        passed = passed and self_check["pass_seen"] and not self_check["fail_seen"]
+        failed = failure_line(lines, fail_marker)
+        # The legacy vector runner allows a trace without any success banner.
+        if pass_marker or failed:
+            success = False
+            if pass_marker:
+                suffix = "" if exact_pass else r"(?:\s+[A-Za-z_]\w*=\d+)*"
+                pattern = re.compile(re.escape(pass_marker) + suffix)
+                success = any(pattern.fullmatch(line.strip()) for line in lines)
+            self_check = {"pass_seen": success, "fail_seen": bool(failed)}
+            passed = passed and success and not failed
     verdict = "not_checked"
     if self_check is not None and (self_check["fail_seen"] or results[-1]["returncode"] == 0):
         verdict = "pass" if passed else "fail"
     report = {"passed": passed, "functional_verdict": verdict, "self_check": self_check, "stages": results, "trace_rows": 0}
+    if self_check and self_check["fail_seen"]:
+        report["failure_line"] = failed[:500]
     if run and len(results) == 2:
         try:
             for row in trace_values(results[-1]["stdout"]):

@@ -16,6 +16,20 @@ VENDORS = ("td", "gowin", "elinx", "efinity", "lattice", "libero", "fuxi")
 
 
 class StandaloneSkills(unittest.TestCase):
+    def test_failure_overrides_pass_with_zero_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tb = Path(tmp, "tb.v")
+            for vendor in (*VENDORS, "pds"):
+                group = "readable-verilog-" + vendor
+                script = ROOT / "skills" / group / (group + "-simulate-rtl") / "scripts/run_simulation.py"
+                for marker in ("FAIL", "TB_FAIL", "fail"):
+                    with self.subTest(vendor=vendor, marker=marker):
+                        tb.write_text(f'module tb; initial begin $display("PASS"); $display("{marker}: wrong data"); '
+                                      '$finish; end endmodule')
+                        result = self.run_command(tmp, sys.executable, "-IB", script, "--top", "tb",
+                                                  "--pass-line", "PASS", tb, success=False)
+                        self.assertIn(f"{marker}: wrong data", result.stdout)
+
     def run_command(self, cwd, *command, success=True):
         result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=60)
         self.assertEqual(result.returncode == 0, success, (command, result.stdout, result.stderr))

@@ -25,7 +25,7 @@ dependencies = {file = ["skills/readable-verilog-generator/requirements.txt"]}
 [tool.setuptools]
 packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.formatting",
             "verilog_generator.checks", "verilog_generator.verification", "verilog_generator.workflows",
-            "verilog_generator.edits", "verilog_generator.specs", "verilog_generator.models",
+            "verilog_generator.edits", "verilog_generator.specs", "verilog_generator.models", "verilog_generator.precision",
             "verilog_generator.debugging", "verilog_generator.workspaces", "verilog_generator.manuals",
             "verilog_generator.interfaces", "verilog_generator.interfaces.references",
             "verilog_generator.devices", "verilog_generator.devices.references"]
@@ -38,6 +38,7 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
 "verilog_generator.workflows" = "skills/readable-verilog-rtl-implement/scripts/workflows"
 "verilog_generator.specs" = "skills/readable-verilog-spec/scripts/specs"
 "verilog_generator.models" = "skills/readable-verilog-model/scripts/models"
+"verilog_generator.precision" = "skills/readable-verilog-precision/scripts/precision"
 "verilog_generator.debugging" = "skills/readable-verilog-debug/scripts/debugging"
 "verilog_generator.workspaces" = "skills/readable-verilog-workspace/scripts/workspaces"
 "verilog_generator.manuals" = "skills/readable-verilog-manual/scripts/manuals"

@@ -24,7 +24,7 @@ def simulate(args):
             proc = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=args.timeout)
             output = proc.stdout + "\n" + proc.stderr
             lines = [line.strip() for line in output.splitlines()]
-            if proc.returncode or any(re.match(r"^(?:FATAL|ERROR|FAIL)(?=[:\s]|$)", line, re.I) for line in lines):
+            if proc.returncode or any(re.match(r"^(?:\w+_FAIL|FAIL|ERROR|FATAL)(?=[:\s]|$)", line, re.I) for line in lines):
                 return {"status": "failed", "stage": stage, "code": proc.returncode, "output": output}
         if args.pass_line not in lines:
             return {"status": "no_completion_marker", "stage": stage, "expected": args.pass_line, "output": output}

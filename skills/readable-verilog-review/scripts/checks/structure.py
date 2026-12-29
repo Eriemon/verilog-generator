@@ -206,24 +206,50 @@ def module_findings(module, specialized):
                 yield "review", "parameter.prefix", f"模块头参数 {name} 应采用 C_<大写功能名>", item.name.location
             elif not header_parameter and name.startswith("C_"):
                 yield "review", "parameter.prefix", f"内部参数 {name} 应去掉 C_ 前缀，并同步核对引用", item.name.location
+    processes = nodes(module, {"AlwaysBlock"})
+    yield from fsm_findings(processes, constants, specialized)
+    for process in processes:
+        timing = process.statement
+        if timing.kind.name != "TimingControlStatement":
+            continue
+        if timing.timingControl.kind.name == "ImplicitEventControl":
+            definite, possible = coverage(timing.statement)
+            for name in sorted(possible - definite):
+                yield "warning", "comb.incomplete", f"{name} 在部分组合路径保留原值，请核对锁存意图", timing.sourceRange.start
+
+
+def continuous_findings(compilation, specialized):
+    """Use bound symbols from the selected generate branches, including net initializers."""
     graph, work, locations = {}, {}, {}
-    for assign in nodes(module, {"ContinuousAssign"}):
-        for expr in assign.assignments:
-            if not isinstance(expr, syntax.SyntaxNode) or expr.left.kind.name != "IdentifierName":
-                continue
-            name = expr.left.identifier.valueText
-            names = {n.identifier.valueText for n in nodes(expr.right, {"IdentifierName"})} - constants
-            graph.setdefault(name, set()).update(names)
-            operations = []
-            expr.right.visit(lambda n: operations.append(n) if isinstance(n, syntax.SyntaxNode) and
-                             (hasattr(n, "operatorToken") or n.kind.name == "ConditionalExpression") else None)
-            work[name] = work.get(name, 0) + len(operations)
-            locations[name] = expr
+    def collect(symbol):
+        if isinstance(symbol, ast.GenerateBlockSymbol) and symbol.isUninstantiated:
+            return ast.VisitAction.Skip
+        if isinstance(symbol, ast.NetSymbol) and symbol.initializer is not None:
+            target, rhs = symbol, symbol.initializer
+        elif isinstance(symbol, ast.ContinuousAssignSymbol):
+            expr = symbol.assignment
+            if not isinstance(expr, ast.AssignmentExpression) or not isinstance(expr.left, ast.NamedValueExpression):
+                return
+            target, rhs = expr.left.symbol, expr.right
+        else:
+            return
+        name = target.hierarchicalPath
+        reads = graph.setdefault(name, set())
+        locations[name] = rhs.sourceRange.start
+        work.setdefault(name, 0)
+        def inspect(node):
+            if isinstance(node, (ast.NamedValueExpression, ast.HierarchicalValueExpression)):
+                if not isinstance(node.symbol, ast.ParameterSymbol):
+                    reads.add(node.symbol.hierarchicalPath)
+            if specialized and isinstance(node, (ast.UnaryExpression, ast.BinaryExpression, ast.ConditionalExpression)):
+                work[name] += 1
+        rhs.visit(inspect)
+    compilation.getRoot().visit(collect)
     try:
         order = list(TopologicalSorter(graph).static_order())
     except CycleError as error:
         cycle = error.args[1]
-        yield "error", "comb.feedback", "组合赋值环路 " + " → ".join(cycle), locations[cycle[0]].sourceRange.start
+        yield "error", "comb.feedback", "组合赋值环路 " + " → ".join(cycle), locations[cycle[0]]
         order = []
     if specialized:
         inputs, cone = {}, {}
@@ -236,17 +262,7 @@ def module_findings(module, specialized):
             count = sum(work[x] for x in cone[target])
             if len(inputs[target]) > 3 or count > 3:
                 yield ("finding", "architecture.comb", f"{target} 的模块内组合锥有 {len(inputs[target])} 个来源和 {count} 个运算",
-                       locations[target].sourceRange.start)
-    processes = nodes(module, {"AlwaysBlock"})
-    yield from fsm_findings(processes, constants, specialized)
-    for process in processes:
-        timing = process.statement
-        if timing.kind.name != "TimingControlStatement":
-            continue
-        if timing.timingControl.kind.name == "ImplicitEventControl":
-            definite, possible = coverage(timing.statement)
-            for name in sorted(possible - definite):
-                yield "warning", "comb.incomplete", f"{name} 在部分组合路径保留原值，请核对锁存意图", timing.sourceRange.start
+                       locations[target])
 
 
 def fsm_findings(processes, constants, specialized):
@@ -309,11 +325,21 @@ def fsm_findings(processes, constants, specialized):
 
 
 def output_has_driver(target, analyzer, within=None):
+    if isinstance(target, ast.NetSymbol) and target.initializer is not None:
+        return True
+    spans = []
     for driver in analyzer.getDrivers(target):
         owner = driver.containingSymbol
         if within is None or (owner is not None and
                               (owner.hierarchicalPath == within or owner.hierarchicalPath.startswith(within + "."))):
-            return True
+            spans.append(sorted(driver.bounds))
+    covered = 0
+    for low, high in sorted(spans):
+        if low > covered:
+            break
+        covered = max(covered, high + 1)
+    if covered >= target.type.bitWidth:
+        return True
     # An identical hierarchy can have analysis records only on its canonical body.
     body = target.parentScope.containingInstance
     while body is not None:
@@ -337,10 +363,30 @@ def drivers(compilation, analyzer):
     results = []
     process_targets = {}
     def inspect(symbol):
+        if isinstance(symbol, ast.GenerateBlockSymbol) and symbol.isUninstantiated:
+            return ast.VisitAction.Skip
         if isinstance(symbol, ast.PortSymbol) and symbol.direction.name == "Out":
             target = symbol.internalSymbol
             if isinstance(target, ast.ValueSymbol) and not output_has_driver(target, analyzer):
-                results.append(("error", "port.undriven", f"输出 {symbol.hierarchicalPath} 无驱动", symbol.location))
+                results.append(("error", "port.undriven", f"输出 {symbol.hierarchicalPath} 存在未驱动位", symbol.location))
+        if isinstance(symbol, ast.NetSymbol) and symbol.netType.name == "wire":
+            # Check ordinary wire drivers. Explicit high-impedance branches need bus ownership review.
+            spans = []
+            if symbol.initializer is not None:
+                spans.append((0, symbol.type.bitWidth - 1))
+            for driver in analyzer.getDrivers(symbol):
+                owner = driver.containingSymbol
+                if not isinstance(owner, ast.ContinuousAssignSymbol):
+                    continue
+                rhs = owner.assignment.right
+                if re.search(r"'s?[bodh][0-9a-fx_]*[z?]", str(rhs.syntax), re.I):
+                    continue
+                a, b = sorted(driver.bounds)
+                if any(max(a, low) <= min(b, high) for low, high in spans):
+                    results.append(("error", "net.multiple_drivers", f"{symbol.hierarchicalPath} 存在重叠连续驱动",
+                                    driver.sourceRange.start))
+                    break
+                spans.append((a, b))
         if not isinstance(symbol, ast.VariableSymbol):
             return
         ranges = []

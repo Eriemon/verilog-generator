@@ -1,5 +1,11 @@
 # 完整设计调度回归
 
+`test_review_window_excludes_later_manual_samples` 让读图焦点落在手写波形窗口外，要求送审表只显示窗口内检查值。`test_partial_resume_retains_source_order_and_bench` 先设置逆字母顺序的 RTL 和自定义标记，仅追加排版原因，检查顺序和 TB 仍在。再切换顶层、重选源码和改变目标，检查旧标记及旧清单的失效边界。
+
+`test_conflicting_fpga_target_is_not_sent_for_approval` 逐对构造厂商、系列和料号冲突，并用目录外的自定义料号作对照。`test_review_assets_must_stay_bound_after_confirmation` 在临时工程替换 SVG、WaveJSON、场景文件和已批准的 Markdown，要求确认与独立建模拒绝变化，恢复原字节后可继续。已有示例变更的测试还检查差异文件在审批前被替换的情况。
+
+`test_revision_model_retry_and_rtl_trace` 将反相器改为直通，让 TB 独立计算正确的参考值。分别移除和保留 DUT 实例，两次均须因无法追溯采样而退回。恢复真实采样后，检查进行中的成功提示和带冒号的失败行均不能通过。指定 XSim 时只返回外部验收动作，不能给出完成目标的建议。测试仅替代人工窗口，实际执行 Icarus 与 WaveDrom。
+
 在已生成 golden 的设计中，对带 `localparam C_MASK` 的 RTL 排版后续跑，断言调度返回 `repair_interface` 并指明 `C_MASK`。换为符合命名要求的 RTL 后，按原流程进入 testbench 阶段。
 
 正式送审阶段只派发 spec 展示正文。篡改 Markdown 的测试验证确认仍绑定展示版本，修订后须再次展示。
@@ -79,3 +85,9 @@ brief 回执须保留当前阶段编号、任务清单及协作角色；确认�
 送审测试直接断言 question 中存在三列表，并比较 brief 与完整回执的正文。多模块用例复核明确关联的观察窗口、场景隔离与改版后的内容。
 
 回归检查新 TB 的实际源路径、顶层、镜像说明路径和成功/失败标记；已有自定义文件和顶层沿用原传入值。用于测试结构错误或轨迹错误的自检台先提供有效注释，使各用例能到达目标阶段。
+
+`test_revision_model_retry_and_rtl_trace` 在确认阶段打开实际生成的模块 Markdown，核对“模块概述”入口，再沿用原测试对当前文件内容和确认版本的绑定检查。
+
+送审资产用例同时修改并还原架构 SVG，检查确认与建模会拒绝错版图片。涉及 golden、外部工具交接与 RTL 实现的用例模拟用户对精度问题答复 no，确保拒绝后既有工作流照常进行。
+
+真实对拍完成后，test_revision_model_retry_and_rtl_trace 断言 write_manuals 的下一步明确给出 docs/manual.md、缺项、存在的规格正文和验证报告路径。

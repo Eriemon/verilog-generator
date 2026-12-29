@@ -94,8 +94,8 @@ def verification_summary(report, directory, fail_marker):
     if not report["passed"]:
         lines = [line.strip() for line in stages[-1]["stderr"].splitlines() + stdout
                  if line.strip() and not line.startswith("RVG_TRACE ")]
-        marker = next((line for line in lines if fail_marker and
-                       (line == fail_marker or line.startswith(fail_marker + " "))), None)
+        from .verification.simulate import failure_line
+        marker = failure_line(lines, fail_marker)
         error = next((line for line in lines if "error" in line.lower() or "fatal" in line.lower()), None)
         fallback = (lines[0] if lines else "工具以非零状态退出") if stages[-1]["returncode"] else "未观察到通过标记"
         result["diagnostic"] = (report.get("trace_error") or marker or error or fallback)[:500]
@@ -172,6 +172,8 @@ def main(argv=None):
     flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
     flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
     discussion = flow.add_mutually_exclusive_group()
+    discussion.add_argument("--precision-search", nargs=2, metavar=("ACTION", "TOKEN"),
+                            help="按当前模型交接执行精度选择 yes/no、搜索 run 或保留原规格 keep")
     discussion.add_argument("--spec-question", action="append", nargs="+", metavar="TEXT",
                             help="一道选择题：题干、可点击的答案依次作为独立参数传入；可重复")
     flow.add_argument("--spec-input", dest="spec_question", action="append", metavar="QUESTION",
@@ -208,6 +210,8 @@ def main(argv=None):
             workflow.add_argument("--testbench", type=Path, action="append", required=True)
             workflow.add_argument("--top", required=True)
             workflow.add_argument("--expected", type=Path, required=True)
+            workflow.add_argument("--pass-marker", help="自检成功的完整标记行，与 --fail-marker 配对")
+            workflow.add_argument("--fail-marker", help="自检失败行的标记")
     display = flow.add_mutually_exclusive_group()
     display.add_argument("--brief", action="store_true", help="只回显当前阶段交接、证据和续跑动作")
     for command in (display, model, sub.choices["run-workflow"]):
@@ -252,11 +256,12 @@ def main(argv=None):
                     raise ValueError("宿主 Goal 回读应为 JSON 对象")
             report = dispatch(args.work_dir, args.confirm, args.reopen, args.source, args.testbench,
                               args.top, args.include, args.keep_layout, args.pass_marker, args.fail_marker, args.protocol, args.design_only,
-                              args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session)
+                              args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session,
+                              precision_search=args.precision_search)
             if "simulation" in report and not report["simulation"]["passed"]:
                 from .blocked_report import record_simulation_blocker
                 record_simulation_blocker(report, report["simulation"], args.blocked_markdown or
-                                          args.work_dir / "output/verification-blocked.md")
+                                          args.work_dir / "reports/verification-blocked.md")
             if not args.full_report and (args.brief or report["status"] != "organize_workspace"):
                 root = args.work_dir.resolve()
                 folder = root / (".readable-verilog" if (root / "spec.json").is_file() or
@@ -279,11 +284,11 @@ def main(argv=None):
             from .workspaces.layout import workspace
             report = workspace(args.work_dir, initialize=getattr(args, "init", False))
             if args.command == "manual" and report["passed"]:
-                from .manuals.delivery import audit, publish
+                from .manuals.delivery import manual_audit, publish
                 root = args.work_dir.resolve()
                 inventory = report["sources"]
                 report = (publish(root, args.spec_md, inventory) if args.export else
-                          audit(root, inventory, prepare=True))
+                          manual_audit(root, inventory))
         elif args.command == "init-spec":
             from .specs.specification import create_draft
             report = create_draft(args.module, args.out, args.target, args.comment_language, args.simulator, args.synthesis_tool)
@@ -317,13 +322,14 @@ def main(argv=None):
                     raise ValueError("--fix-parameter-names 仅用于新草稿，请选择新输出目录并省略已有 RTL 源清单")
                 renames = normalize_draft(args.spec)
             report = deliver(args.spec, args.out_dir, args.source, getattr(args, "testbench", ()),
-                             getattr(args, "top", None), getattr(args, "expected", None), args.include)
+                             getattr(args, "top", None), getattr(args, "expected", None), args.include,
+                             pass_marker=getattr(args, "pass_marker", None), fail_marker=getattr(args, "fail_marker", None))
             if renames:
                 report["parameter_renames"] = renames
             if args.command == "run-workflow" and "simulation" in report:
                 from .blocked_report import record_simulation_blocker
                 record_simulation_blocker(report, report["simulation"],
-                                          args.blocked_markdown or Path("output/verification-blocked.md"))
+                                          args.blocked_markdown or Path("reports/verification-blocked.md"))
             if args.command == "run-workflow" and not args.full_report:
                 report = compact_report(report, args.out_dir / "report.json")
         elif args.command == "comment-check":
@@ -343,7 +349,7 @@ def main(argv=None):
             report = verify(args.files, args.top, args.include, args.run, args.timeout,
                             args.pass_marker, args.fail_marker)
             from .blocked_report import record_simulation_blocker
-            record_simulation_blocker(report, report, args.blocked_markdown or Path("output/verification-blocked.md"))
+            record_simulation_blocker(report, report, args.blocked_markdown or Path("reports/verification-blocked.md"))
             if args.report_dir is not None:
                 report = verification_summary(report, args.report_dir, args.fail_marker)
         print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.command == "init-spec" else 2))
@@ -352,7 +358,7 @@ def main(argv=None):
         if args.command == "verify" or (args.command in {"dispatch", "run-workflow"} and
                 (isinstance(error, (subprocess.SubprocessError, ImportError, FileNotFoundError)) or "Icarus" in str(error))):
             from .blocked_report import write_blocked
-            dest = args.blocked_markdown or Path(getattr(args, "work_dir", "."), "output/verification-blocked.md")
+            dest = args.blocked_markdown or Path(getattr(args, "work_dir", "."), "reports/verification-blocked.md")
             path = write_blocked(dest, [sys.executable, "-m", "verilog_generator", *(sys.argv[1:] if argv is None else argv)], error)
             print(f"> ERR: [Verification] {path}", file=sys.stderr)
         print(f"> ERR: [Verilog] {error}", file=sys.stderr)

@@ -6,11 +6,125 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from verilog_generator.manuals.delivery import SECTIONS, audit, fingerprint, publish, publish_final_spec
+from verilog_generator.manuals.delivery import SECTIONS, audit, compile_manuals, fingerprint, manual_audit, publish, publish_final_spec
 from verilog_generator.workspaces.layout import DIRECTORIES, workspace
 
 
 class WorkspaceDelivery(unittest.TestCase):
+    def design_guide(self, root, inventory):
+        stamp = manual_audit(root, inventory)["design_manual"]["sha256"]
+        picture = root / "docs/path.svg"
+        picture.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text x="2" y="12">a,b → AND → y</text></svg>',
+                           encoding="utf8")
+        book = root / "docs/manual.md"
+        book.write_text(f"""# 与门
+<!-- design-sha256: {stamp} -->
+## 引言
+本例用于说明组合接口。
+## 功能概述
+两个输入均为高时输出为高。
+![逻辑图](path.svg)
+## 模块使用说明
+![接口](path.svg)
+| 信号 | 用途 |
+|---|---|
+| a,b | 输入 |
+| y | 输出 |
+```verilog
+gate u_gate(.a(a), .b(b), .y(y));
+```
+## 详细设计
+用按位与计算结果，不含寄存器。
+## 组合逻辑行为
+| a | b | y |
+|---|---|---|
+| 1 | 1 | 1 |
+| 0 | 1 | 0 |
+## 仿真与功能验证
+遍历四种输入并在输出稳定后逐项比较。
+## 设计约束与使用限制
+仅对确定的二值输入定义。
+## 结论
+接收方在组合结果稳定后采样。
+""", encoding="utf8")
+        return book
+
+    def test_design_book_is_independent_and_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace(root, initialize=True)
+            inventory = ["rtl/gate.v"]
+            source = root / inventory[0]
+            source.write_text("module gate(input a,b,output y); assign y=a&b; endmodule")
+            (root / "docs/rtl").mkdir(exist_ok=True)
+            (root / "docs/rtl/gate.v.md").write_text(
+                f"# rtl/gate.v\n<!-- source-sha256: {fingerprint(source)} -->\n"
+                + "".join(f"## {section}\ngate 的 a 和 b 驱动 y。\n" for section in SECTIONS), encoding="utf8")
+            check = manual_audit(root, inventory)
+            self.assertFalse(check["passed"])
+            self.assertFalse(check["files"][0]["issues"])
+            book = self.design_guide(root, inventory)
+            self.assertTrue(manual_audit(root, inventory)["passed"])
+            original = book.read_text(encoding="utf8")
+            for changed in (original.replace("## 组合逻辑行为", "## 时序说明"),
+                            original.replace("![接口](path.svg)", ""),
+                            original.replace("```verilog", "```text"),
+                            original.replace("## 详细设计", "## 详细设计\n### 状态机设计")):
+                book.write_text(changed, encoding="utf8")
+                self.assertTrue(manual_audit(root, inventory)["design_manual"]["issues"])
+            book.write_text(original.replace("## 组合逻辑行为", "### 状态机设计\n![状态转移](path.svg)")
+                            + "\n## 时序说明\n![时序](path.svg)\n", encoding="utf8")
+            self.assertTrue(manual_audit(root, inventory)["passed"])
+            book.write_text(original, encoding="utf8")
+            source.write_text(source.read_text() + "\n")
+            self.assertTrue(manual_audit(root, inventory)["design_manual"]["issues"])
+
+    def test_manual_chapters_and_reference_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace(root, initialize=True)
+            stage = root / "delivery"
+            stage.mkdir()
+            library = "WaveDrom contributors, *WaveDrom*, ver. 3.6.1, GitHub. Accessed: Dec. 29, 2026. [Online]. Available: <https://github.com/wavedrom/wavedrom>"
+            article = "G. A. Constantinides, P. Y. K. Cheung, and W. Luk, “Wordlength optimization for linear digital signal processing,” *IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.*, vol. 22, no. 10, pp. 1432–1442, Oct. 2003, doi: [10.1109/TCAD.2003.818119](https://doi.org/10.1109/TCAD.2003.818119)."
+            inventory = ["tools/first.py", "tools/second.py"]
+            for i, rel in enumerate(inventory):
+                source = root / rel
+                source.write_text("value = 1\n")
+                target = root / "docs" / (rel + ".md")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                body = f"# {rel}\n" + "".join(f"## {heading}\n说明。\n" for heading in SECTIONS)
+                body += "实际使用 [1]。\n\n```python\n# 保持原注释 [1]\nx = a[1]\n```\n"
+                body += "信号 a[1] 与 `x[1]`。\n"
+                if i:
+                    body += "另一来源 [2]。\n## 参考资料\n[1] " + article + "\n[2] " + library
+                else:
+                    body += "## 参考资料\n[1] " + library
+                target.write_text(body + f"\n<!-- source-sha256: {fingerprint(source)} -->", encoding="utf8")
+            checked = audit(root, inventory)
+            self.assertTrue(checked["passed"], checked)
+            book_path = self.design_guide(root, inventory)
+            with book_path.open("a", encoding="utf8") as f:
+                f.write("\n**图 1　逻辑图**\n\n**图 2　接口图**\n\n**表 1　输入输出**\n\n**表 2　例表**\n")
+                f.write("\n波形工具 [1]。\n\n## 参考资料\n[1] " + library + "\n")
+            compile_manuals(root, stage, checked["files"])
+            book = (stage / "manual.md").read_text(encoding="utf8")
+            second = (stage / "tools/second.py.md").read_text(encoding="utf8")
+            self.assertIn("## 模块使用说明", book)
+            self.assertIn("| 插图目录 |", book)
+            self.assertIn("| 表格目录 |", book)
+            self.assertNotIn("tools/second.py", book)
+            self.assertNotIn("Constantinides", book)
+            self.assertEqual(book.count("https://github.com/wavedrom/wavedrom"), 1)
+            self.assertIn("# 保持原注释 [1]\nx = a[1]", second)
+            self.assertIn("信号 a[1] 与 `x[1]`", second)
+            self.assertIn("[1] " + article, second)
+            self.assertIn("[2] " + library, second)
+            self.assertIn(fingerprint(source), second)
+            target.write_text(body.replace(library, "GitHub") + f"\n<!-- source-sha256: {fingerprint(source)} -->",
+                              encoding="utf8")
+            self.assertFalse(audit(root, inventory)["passed"])
+
     def test_tool_projects_are_preserved_outside_the_source_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -43,6 +157,7 @@ class WorkspaceDelivery(unittest.TestCase):
             manual.write_text(f"<!-- source-sha256: {fingerprint(source)} -->\n" +
                               "".join(f"## {heading}\nRun the script.\n" for heading in SECTIONS),
                               encoding="utf-8")
+            self.design_guide(root, [source.name])
             attempted = []
 
             def hung(command, **kwargs):

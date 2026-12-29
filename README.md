@@ -26,6 +26,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v3.7.0** | 新增精度分析与量化位宽搜索，可在编写 RTL 前比较候选位宽和误差。Spec 补充计算推导、流水线伪代码和架构图，Manual 按模块使用、详细设计和验证流程独立编写。优化两册 PDF 的目录导航、图表、公式和参考资料。 |
 | **v3.7.0**<br>测试版 | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
 | **v3.4.0** | **FPGA 厂商（10 家）**：AMD/Xilinx（赛灵思）、Altera（阿尔特拉）、紫光同创、安路科技、高云、京微齐力、易灵思、中科亿海微、Lattice（莱迪思）、Microchip/Microsemi（微芯/美高森美）。增强了对这些厂商的 FPGA 设计适配。可按器件系列选择**厂商专用原语**，如 AMD/Xilinx 7 系列的 `DSP48E1` 和高云 GW2A 的 `MULT18X18`，并按目标接口核对**引脚和时序约束**。 |
@@ -70,7 +71,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [总调度](skills/readable-verilog-generator/SKILL.md) | 从规格确认到验证交付，按阶段调度各技能。 |
 | [规格](skills/readable-verilog-spec/SKILL.md) | 定义端口和逐周期行为，用 WaveDrom 展示时序。 |
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
-| 精度分析与量化位宽搜索 | 经用户确认后，在编写 RTL 前按误差限搜索定点位宽，或逐拍比较候选模型。 |
+| [精度分析与量化位宽搜索](skills/readable-verilog-precision/SKILL.md) | 经用户确认后，在编写 RTL 前按误差限搜索定点位宽，或逐拍比较候选模型。 |
 | [RTL 实现](skills/readable-verilog-rtl-implement/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
@@ -98,7 +99,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [Microchip / Microsemi Libero SoC](skills/readable-verilog-libero/README.md) | 14 项。含参数化参考工程、SmartDesign、Identify、SmartDebug、DDR 与收发器/PCIe 诊断。 |
 | [京微齐力 Fuxi](skills/readable-verilog-fuxi/README.md) | 8 项。HPR 工程、Debug Insert 自动插核和 Real Time Debug 采集。 |
 | [工作区](skills/readable-verilog-workspace/SKILL.md) | 建立工程目录，整理源文件。 |
-| [手册](skills/readable-verilog-manual/SKILL.md) | 导出规格说明和实现手册。 |
+| [手册](skills/readable-verilog-manual/SKILL.md) | 独立编写模块设计与使用手册，出版规格书、设计手册及逐文件说明。 |
 
 ## 完整设计调度
 
@@ -109,6 +110,8 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 规格明确每种输入组合对应的功能、波形与输出效果；调度器列出同阶段主责和协作技能，workspace 按阶段负责版本、源清单或交付路径。
 
 总技能统筹规格讨论、WaveDrom、独立 Python 模型、golden、RTL 实现或编辑、排版、审查与逐周期对拍。规格矛盾退回用户讨论并重新确认；简单修改和专项检查保留轻量路径。见[调度说明](skills/readable-verilog-generator/references/dispatch.md)和[逐信号规格模板说明及波形示例](skills/readable-verilog-spec/references/contract.md)。完整规格验收使用本机 WaveDrom CLI 渲染 SVG。
+
+独立模型通过检查后，调度器会询问是否进行[精度分析与量化位宽搜索](skills/readable-verilog-precision/references/usage.md)。同意后可按合法范围和误差上限搜索定点格式，或回放多组候选模型。报告区分单信号全范围误差与整机样本误差，位宽之和只用于估算存储需求。采用候选前需重新确认规格并建模。
 
 ## 安装
 
@@ -211,7 +214,8 @@ dsh plugin --profile web add ./dsh-readable-verilog-3.7.0.tgz
 ![Verilog 任务完成后得到的结果](assets/readme/rule-rendering-cn.png)
 
 - 可读的 Verilog-2001 源文件（`.v`）；
-- 正式规格书（`spec/spec.md`）和逐源码设计手册（发布目录下的 `manual.md`），两册均附 DOC 和 PDF；
+- 规格书（`spec/spec.md`）与独立的[设计与使用手册](skills/readable-verilog-manual/references/design-manual.md)（工程源稿 `docs/manual.md`，发布目录中的 `manual.md`），两册均附 DOC 和 PDF。
+- 按源码路径单独交付的维护说明，包含接口、时序、边界条件和复现方法。
 - WaveDrom 行为文件（`.json` 和渲染后的 `.svg`）；
 - 按需生成或更新的 testbench；
 - 只包含实际运行检查结果的审查、修复、静态检查、仿真或工具报告；

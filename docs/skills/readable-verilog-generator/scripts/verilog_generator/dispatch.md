@@ -60,7 +60,7 @@ assign_skills 保留原 next_skill，并在所有待处理阶段输出 active_sk
 
 调度器按实际源清单预览排版、静态审查、核对接口、调用验证器，并比较同一场景及拍号的输出。预览有差异时交给 format；保留原布局须提供原因。仿真或检查点失配保留首个反例。`save` 先写同目录临时文件再替换，避免暴露半写入的状态和 golden。人机协作时由总技能执行返回的专项任务，用户确认来自对话。
 
-`advance` 按规格及规格渲染器摘要定位讨论稿，版式更新后可为同一已确认规格重建展示文档。通过仿真后记录输入顺序、文件与 golden 摘要、顶层和自检标记，并在状态中保存完整回执摘要。出版重试逐项匹配这些证据，仅对自包含的 RTL/TB 复用。含 include 路径、外部文件访问或未识别系统任务时重新执行。内部 `finish` 根据请求交付设计验收或核对并出版手册；显式 design-only 请求会重新验收。
+`advance` 按规格和渲染器摘要定位讨论稿。版式变更、原目录缺失或旧确认没有附件摘要时，重新送审并等待批准。通过仿真后保存输入顺序、文件摘要、golden、顶层、自检标记和实际 DUT 实例。仅为自包含仿真复用这些记录，缺少实例记录的旧报告需重新验收。显式 design-only 请求也重新验收。
 
 advance 在首次阶段读取规格顶层 implementation_target，允许与平台无关的规格省略 kind，由宿主决定是否需咨询用户。assign_skills 对 kind=fpga 的进行中阶段增加器件专项协作，已有总线分工可并存。规格文件参与原有 revision 摘要，因此器件选择变更后旧确认与 golden 自动失配。
 
@@ -68,7 +68,7 @@ TB 编译和展开失败时，verify 仅有 Icarus 编译记录。advance 将阶
 
 dispatch 在同一调度锁内维护 task.json 的目标、范围、协议。每次输出当前计划与宿主交接动作。不同目标的确认状态不可互用；目标冲突或暂停时由总技能处理。RTL 实现或编辑阶段由现有 advance 的证据判断实际推进。
 
-task.json 的 inputs 记录最近一次显式调用的有序源码、TB、顶层、include、排版说明与标记。省略整组参数可恢复，重新核对实际文件归属；任意显式输入表示替换整组。
+`dispatch` 将相同目标下的补充参数逐项合并到 task.json 的 inputs。只传排版原因时保留源顺序、TB、顶层、搜索目录和标记，切换顶层后清空旧标记。显式重传源码、切换目标或从其他路线转入设计时重新选取整组输入。合并后再次核对实际文件归属。
 
 首次讨论同时询问实现平台与代码注释语言。advance 的阶段回执携带 comment_language；正式确认问题展示实际取值，排版与区域检查复用该规格的标题映射。
 
@@ -94,4 +94,22 @@ design、debug、optimize 的 last-run.json 同时记录 stage_progress；已有
 
 正式送审在 revision 校验后按模块调用 `review_section`。表中使用该模块的条款、接口、明确绑定的模型场景与观察窗口。独立检查点来自实际 outputs；场景说明与未绑定条款分别标明。波形和正文链接在本机使用绝对路径，在 DSH 使用工作区相对路径。生成的同一份 Markdown 进入 question 及 next_action.question。
 
-完整设计预先交付 TB 路径、顶层、说明及成对标记；缺省采用 PASS/FAIL。仿真前只对自维护 TB 运行语法与注释检查；缺说明退回 verify。tb_comments.files 记录对齐后的文件摘要。缓存复用还要求这份证据、标记通过及 trace_matches 为真。可比较的仿真独立输出 trace_matches；两类判据均通过才发布。
+完整设计预先交付 TB 路径、顶层、说明及成对标记，缺省采用 PASS/FAIL。仿真前核对自维护 TB 的语法与注释。`tb_comments.files` 保存对齐后的文件摘要。指定外部仿真器时交给 `verify_external`，禁止复用 Icarus 的结果。内置仿真先检查自检标记，再由 `trace_binding` 核对打印时同一实例的参数、实际输入和输出。采样问题转 `repair_trace`，此时即使打印值与 golden 相同也不能交付。实际采样一致后才将数值失配送交 debug。
+
+`advance` 复用旧讨论稿时逐项匹配生成时的 `rendered_sha256` 和文件集合，独立于目标与会话。目标发生变化会清空审批状态，但不能将已修改的激励、波形或正文登记为新基准。文件缺失或变化时停止送审，等待恢复或移走整版目录后重新生成。
+
+`finish` 仅复用带有 `dut_samples_checked` 的成功验证。指定综合工具时，仿真结果仍保留在 verification.json，`design_verified` 为假，返回 `synthesize_external` 并交出已验证的源顺序和工程目标。宿主需在实际工具中完成综合、确认指标，随后处理剩余交付。外部仿真与综合同时指定时一并交接。
+
+`check_review_files` 以工程根为基准逐项核对路径、真实文件和 SHA-256。正文存于 `review_hashes`，渲染器列出的 WaveJSON、SVG、场景文件及本轮差异存于 `asset_hashes`。调度续跑、确认窗口返回、独立建模、TB 文件交接和出版前后均复核。发现变化时保留现场。恢复原字节后可继续，移走整版目录则触发重建和重新批准。
+
+`review_section` 以起始拍和实际 samples 长度限制检查点区间。手写样本与场景派生的样本使用同一上界，读图焦点在窗口外时回退到窗口内的首个检查点。
+
+## 模型通过后的精度选择
+
+`dispatch` 将精度操作限制在 design 路线，禁止与规格批准、问答或退回混用。`advance` 在独立模型检查通过且 golden 已保存后、读取 RTL 前发出 await_precision_choice。state.json 中的 precision 保存本次基准摘要、阶段和一次性答复标识。答复只对当前阶段有效。未答不读取候选文件。no 继续当前规格，yes 转交 prepare_precision。已同意的基准变化时重新提问，规格修订、目标或会话改变时沿用既有状态失效机制。
+
+run 从工作流目录的 precision-input-<基准摘要>.json 读取显式范围和误差限，确认输入绑定、无链接和有效样本后才调用搜索。再次核对规格、模型、依赖、golden 和精度输入，原子写出 precision-report-<输入摘要>.json。报告带输入、规格和基准摘要，后续读取校验报告内容。review_precision 等待用户选择，keep 继续使用原模型，采用候选走原有 reopen 与规格批准流程。`assign_skills` 在准备和审阅时分派精度技能，平台与协议约束随原交接保留。
+
+精度 run 先用 load_spec 读取与当前 golden 绑定的规格，按 model_top 选择模块。由该模块提取 output 和 inout 端口，并把独立检查点展开为场景、拍号、输出名三元组集合。search 的两条分析路径共用这一契约。调度器只接收候选轨迹数据，不从配置执行回调。
+
+在 advance.finish 的正式交付路径，publish 发现缺少独立手册或逐源说明时，write_manuals 保留本轮 verification_report 和经确认的 spec_files。assign_skills 将总册写作交给 manual。原有工作区和验证回执检查仍然生效，design-only 路径保持不变。

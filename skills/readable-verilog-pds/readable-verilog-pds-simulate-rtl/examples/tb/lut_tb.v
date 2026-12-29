@@ -49,7 +49,7 @@ module lut_tb;
 		for(i = 0; i < 4; i = i + 1)begin
 			ab = i[1:0];
 			#1;
-			if(y !==(& ab))$fatal(1, "ab=%b y=%b", ab, y);
+			if(y !== (& ab))$fatal(1, "ab=%b y=%b", ab, y);
 		end
 		$display("PASS LUT2: 4 comparisons");
 		$finish;

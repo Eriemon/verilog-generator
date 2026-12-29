@@ -12,6 +12,23 @@ from verilog_generator.verification.simulate import verify
 
 @unittest.skipUnless((Path(sys.prefix) / "tools/iverilog").is_dir(), "需要套件虚拟环境的 Icarus Verilog")
 class ToolResults(unittest.TestCase):
+    def test_nonzero_self_check_failure_is_not_an_environment_blocker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tb = Path(tmp, "tb.v")
+            tb.write_text('module tb; initial begin $display("FAIL: cycle=2 expected=1 actual=0"); '
+                          '$finish_and_return(1); end endmodule')
+            cmd = [sys.executable, "-B", "-m", "verilog_generator", "verify", tb, "--top", "tb",
+                   "--run", "--pass-marker", "PASS", "--fail-marker", "FAIL", "--report-dir", tmp]
+            proc = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["functional_verdict"], "fail")
+            self.assertNotIn("blocked_markdown", report)
+            self.assertIn("cycle=2", report["diagnostic"])
+            tb.write_text("module tb; missing u(); endmodule")
+            blocked = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True)
+            self.assertTrue(Path(json.loads(blocked.stdout)["blocked_markdown"]).is_file())
+
     def test_documented_self_check_returns_nonzero_on_unknown_output(self):
         entry = Path(__file__).resolve().parents[2] / "skills/readable-verilog-verify/SKILL.md"
         example, = re.findall(r"^```verilog\n(.*?)^```", entry.read_text(encoding="utf8"), re.M | re.S)
@@ -122,7 +139,9 @@ end endmodule''')
     def test_self_check_markers_control_the_verdict(self):
         with tempfile.TemporaryDirectory() as work:
             rtl = Path(work, "self_test.v")
-            for output, passed in [("DONE checks=1", True), ("DONEISH", False), ("DONE\\nBAD timeout", False)]:
+            for output, passed in [("DONE checks=1", True), ("DONEISH", False), ("DONE\\nBAD timeout", False),
+                                   ("DONE still checking", False), ("DONE\\nBAD: mismatch", False),
+                                   ("DONE\\nTB_FAIL: mismatch", False), ("DONE\\nfail: timeout", False)]:
                 with self.subTest(output=output):
                     rtl.write_text(f'module witness; initial begin $display("{output}"); $finish; end endmodule')
                     result = verify([rtl], "witness", [], True, 10, "DONE", "BAD")

@@ -11,6 +11,64 @@ from verilog_generator.specs.specification import diagram_wave, load_spec, wave_
 
 
 class FullWorkflow(unittest.TestCase):
+    def test_all_case_values_checked_before_review(self):
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spec.json")
+            for key, value in (("en", "7"), ("d", "256"), ("d", 1.5), ("d", None), ("d", {"raw": 1}),
+                               ("q", 999), ("q", None)):
+                with self.subTest(key=key, value=value):
+                    doc = json.loads(template.read_bytes())
+                    doc["timing_diagrams"] = doc["timing_diagrams"][:1]
+                    case = doc["model_cases"][-1]
+                    row = case["checks"][-1]["outputs"] if key == "q" else case["inputs"][-1]
+                    row[key] = value
+                    path.write_text(json.dumps(doc))
+                    with self.assertRaisesRegex(ValueError, key):
+                        load_spec(path)
+
+    def test_declared_model_helper_import_is_isolated(self):
+        from verilog_generator.models.golden import run_model
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            spec, model = Path(tmp, "spec.json"), Path(tmp, "model.py")
+            helper = Path(tmp, "capture_math.py")
+            helper.write_text("def capture(q, r):\n    return 0 if r['reset'] else r['d'] if r['en'] else q\n")
+            model.write_text("import json, sys\nfrom capture_math import capture\nq=0\nrows=[]\n"
+                             "for row in json.load(sys.stdin)['case']['inputs']:\n"
+                             "    q=capture(q,row)\n    rows.append({'q':q})\nprint(json.dumps(rows))\n")
+            doc = json.loads(template.read_bytes())
+            doc["model_dependencies"] = []
+            spec.write_text(json.dumps(doc))
+            self.assertFalse(run_model(spec, model)["passed"])
+            doc["model_dependencies"] = [helper.name]
+            spec.write_text(json.dumps(doc))
+            result = run_model(spec, model)
+            self.assertTrue(result["passed"], result.get("error"))
+            self.assertIn(helper.name, result["model_dependencies"])
+
+    def test_unillustrated_stimuli_obey_actual_port_names_and_widths(self):
+        example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "spec.json")
+            doc = json.loads(example.read_bytes())
+            doc["timing_diagrams"] = doc["timing_diagrams"][:1]
+            for pin, value in (("nen", 1), ("en", 7), ("d", 256), ("q", 1)):
+                for sparse in (False, True):
+                    with self.subTest(pin=pin, sparse=sparse):
+                        case = {"id": "extra", "checks": [{"cycle": 0, "outputs": {"q": 0}}]}
+                        if sparse:
+                            case.update(cycles=1, input_changes=[{"cycle": 0, "set": {pin: value}}])
+                        else:
+                            case["inputs"] = [{pin: value}]
+                        doc["model_cases"][-1] = case
+                        path.write_text(json.dumps(doc))
+                        with self.assertRaisesRegex(ValueError, pin):
+                            load_spec(path)
+            case.update(parameters={"C_WIDTH": 9}, input_changes=[{"cycle": 0, "set": {"d": 256}}])
+            path.write_text(json.dumps(doc))
+            self.assertTrue(load_spec(path))
+
     def test_init_spec_guide_drives_a_multimodule_wave(self):
         from verilog_generator.models.golden import cases_for
         from verilog_generator.specs.specification import create_draft
@@ -22,6 +80,8 @@ class FullWorkflow(unittest.TestCase):
             self.assertEqual(doc["model_top"], "")
             self.assertNotIn("sample_en", path.read_text())
             example = report["authoring"]["example"]
+            for term in ("公式", "分解", "伪代码", "总级数", "逐级注释"):
+                self.assertIn(term, report["authoring"]["implementation"])
             standalone = Path(tmp, "example.json")
             standalone.write_text(json.dumps(example))
             self.assertEqual(cases_for(standalone)[2], {"o_valid"})
@@ -217,13 +277,106 @@ class FullWorkflow(unittest.TestCase):
                 if name == "ws":
                     self.assertEqual(set(segments), {"#000"})
 
+    def test_pipeline_behavior_preserves_math_and_indentation(self):
+        from verilog_generator.specs.specification import center_tables, prose_points
+        behavior = (
+            "$y = a \\times b + c$\n\n```text\n// 共 2 级流水线\n"
+            "// 第 1 级：相乘和加数对齐\n    p, c_s1 ← a × b, c\n"
+            "// 第 2 级：相加\n    y ← p + c_s1\n```"
+        )
+        self.assertEqual(center_tables("\n".join(prose_points(behavior))), behavior + "\n")
+
+    def test_formal_spec_sections_are_bound_to_module(self):
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        modules = load_spec(template)
+        module, _ = modules["capture"]
+        module["description"] = ("# 采样寄存器\n## 修订记录\n明确复位与写使能的优先级。\n"
+                                 "## 引言\n时序图使用 WaveDrom [1]。\n## 模块概述\n存储一个字。\n"
+                                 "## 结论\n复位优先。\n## 参考资料\n[1] WaveDrom contributors, *WaveDrom*, ver. 3.6.1, GitHub. Accessed: Dec. 29, 2026. [Online]. Available: <https://github.com/wavedrom/wavedrom>")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = write_specs(modules, root)
+            self.assertIn("capture/architecture-1.svg", files)
+            text = (root / "capture/capture_spec.md").read_text(encoding="utf8")
+            headings = [line for line in text.splitlines() if line.startswith("## ")]
+            self.assertEqual(headings[:3], ["## 修订记录", "## 引言", "## 模块概述"])
+            self.assertEqual(headings[-2:], ["## 结论", "## 参考资料"])
+            self.assertEqual(text.count("复位优先。"), 1)
+            self.assertIn("https://github.com/wavedrom/wavedrom", text)
+            wave = json.loads((root / "capture/waveforms/hold.json").read_bytes())
+            self.assertEqual(wave["head"]["tick"], 0)
+
+    def test_ieee_reference_validation(self):
+        from verilog_generator.specs.specification import reference_list
+        paper = "[1] G. A. Constantinides, P. Y. K. Cheung, and W. Luk, “Wordlength optimization for linear digital signal processing,” *IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.*, vol. 22, no. 10, pp. 1432–1442, Oct. 2003, doi: [10.1109/TCAD.2003.818119](https://doi.org/10.1109/TCAD.2003.818119)."
+        repo = "[2] WaveDrom contributors, *WaveDrom*, ver. 3.6.1, GitHub. Accessed: Dec. 29, 2026. [Online]. Available: <https://github.com/wavedrom/wavedrom>"
+        standard = "[3] *IEEE Standard for Verilog Hardware Description Language*, IEEE Std 1364-2005, IEEE, 2006."
+        body = "位宽 [1]，绘图 [2]，再次引用 [1]，标准 [3]。a[7] 与 `wire [9]`。"
+        self.assertEqual(reference_list("\n".join([paper, repo, standard]), body),
+                         "\n\n".join([paper, repo, standard]))
+        bare = repo.replace("<", "").replace(">", "").replace("[2]", "[1]")
+        self.assertIn("<https://github.com/wavedrom/wavedrom>", reference_list(bare, "时序图 [1]。"))
+        for bad in ("GitHub", "[1] Paper: title", "[1] DOI: 10.1109/TCAD.2003.818119",
+                    repo.replace("[2]", "[1]").replace("/wavedrom/wavedrom", "/wavedrom"),
+                    paper.replace("“", ""), paper.replace("2003,", "TBD,")):
+            with self.subTest(entry=bad), self.assertRaises(ValueError):
+                reference_list(bad, "资料 [1]。")
+        for wrong in ("只引用 [1]", "倒序 [2]、[1]", "多余 [1]、[2]、[3]"):
+            with self.assertRaises(ValueError):
+                reference_list(paper + "\n" + repo, wrong)
+
+    def test_spec_preserves_per_pin_conditions_and_declared_metrics(self):
+        template = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
+        modules = load_spec(template)
+        module, ports = modules["capture"]
+        module["description"] = ("# 数据寄存器\n\n采入数据。\n\n### 主要技术指标\n\n"
+                                 "| 项目 | 技术指标 |\n|---|---|\n| 采入间隔 | 1 拍 |")
+        module["parameters"] = []
+        for port in ports:
+            if port["width"] == "C_WIDTH":
+                port["width"] = 8
+        ports.extend([dict(ports[0], name="wclk", domain="wclk"),
+                      dict(ports[2], name="load_n", domain="wclk", event="negedge", active="low",
+                           role="写使能", condition="写入时保持为低"),
+                      dict(ports[3], name="bypass", domain="comb", event="level",
+                           role="旁路", condition="随输入变化")])
+        ports[4]["valid_when"] = {"port": "empty", "equals": 0}
+        ports.append(dict(ports[4], name="empty", kind="status", width=1, active="high",
+                          role="空标志", condition="为空时置位"))
+        del ports[-1]["valid_when"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_specs(modules, root)
+            text = (root / "capture/capture_spec.md").read_text(encoding="utf8")
+            self.assertIn("# 数据寄存器　capture", text)
+            self.assertIn("| 采入间隔 | 1 拍 |", text)
+            self.assertNotIn("### 配置参数", text)
+            self.assertIn("写使能（wclk 下降沿，低电平有效）。写入时保持为低", text)
+            self.assertIn("旁路（组合逻辑）。随输入变化", text)
+            self.assertIn("仅在 empty == 0 时比较载荷", text)
+            self.assertNotIn("模型场景 ", text)
+            self.assertIn("**表 2　模块信号接口**", text)
+
     def test_examples_link_input_combinations_to_visible_results(self):
         example = Path(__file__).resolve().parents[2] / "skills/readable-verilog-spec/references/capture-spec.json"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write_specs(load_spec(example), root)
             md = (root/"capture/capture_spec.md").read_text(encoding="utf-8")
-            self.assertEqual(md.count("**读图与效果**"), 3)
+            self.assertEqual(md.count("**图 "), 4)
+            self.assertIn("## 引言", md)
+            self.assertIn("## 结论", md)
+            self.assertNotIn("## 修订记录", md)
+            drawing = ElementTree.parse(root / "capture/architecture-1.svg")
+            self.assertIn("数据保持寄存器", "".join(drawing.getroot().itertext()))
+            self.assertIn("如图 2 所示", md)
+            self.assertIn("| 信号名称 | 方向 | 位宽（bit） | 功能说明与采样条件 |", md)
+            self.assertIn("|:---:|:---:|:---:|:---|", md)
+            self.assertIn("| d | Input | C_WIDTH（默认 8 位） | 待采数据（上升沿）。满足接受条件的边沿采样。 |", md)
+            self.assertIn("观察沿后结果，持续到下一次更新", md)
+            self.assertIn("### 主要技术指标", md)
+            self.assertNotIn("代码注释语言", md)
+            self.assertNotIn("（sequential）", md)
             self.assertIn("冲突沿后 q=0", md)
             self.assertNotIn('<div', md)
             self.assertNotIn('</div>', md)
@@ -300,5 +453,28 @@ class FullWorkflow(unittest.TestCase):
             result = deliver(spec, root / "good", [rtl], [tb], "witness", expected)
             self.assertTrue(result["passed"], result)
             self.assertTrue((root / "good/choose/choose_spec.md").is_file())
+            original = tb.read_text()
+            for index, marker in enumerate(("FAIL", "PASS\\nFAIL: mismatch")):
+                with self.subTest(marker=marker):
+                    tb.write_text(original.replace("$finish;", f'$display("{marker}");$finish;'))
+                    refused = deliver(spec, root / f"mixed-{index}", [rtl], [tb], "witness", expected)
+                    self.assertFalse(refused["passed"])
+                    self.assertEqual(refused["functional_verdict"], "fail")
+            tb.write_text(original.replace("choose dut(a,b,s,y);", "assign y=s;"))
+            self.assertFalse(deliver(spec, root / "unbound", [rtl], [tb], "witness", expected)["passed"])
+            tb.write_text(original.replace("$finish;", '$display("GOOD");$finish;'))
+            self.assertTrue(deliver(spec, root / "custom", [rtl], [tb], "witness", expected,
+                                    pass_marker="GOOD", fail_marker="BAD")["passed"])
+            tb.write_text(original.replace("$finish;", '$display("GOOD");$display("BAD: data");$finish;'))
+            self.assertFalse(deliver(spec, root / "custom-fail", [rtl], [tb], "witness", expected,
+                                     pass_marker="GOOD", fail_marker="BAD")["passed"])
+            tb.write_text(original)
             expected.write_text("[1,1]")
             self.assertFalse(deliver(spec, root / "bad", [rtl], [tb], "witness", expected)["passed"])
+            expected.write_text("[0,1]")
+            doc = json.loads(spec.read_bytes())
+            doc["implementation_target"] = {"simulator": "XSim", "simulator_path": "Z:/missing/xsim"}
+            spec.write_text(json.dumps(doc))
+            external = deliver(spec, root / "external", [rtl], [tb], "witness", expected)
+            self.assertFalse(external["passed"])
+            self.assertNotIn("simulation", external)

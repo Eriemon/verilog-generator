@@ -1,6 +1,7 @@
 """Compile the requested top and run its self-check using Icarus on PATH."""
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,8 @@ def main():
     parser.add_argument("--timeout", type=int, default=60, help="seconds per stage")
     parser.add_argument("sources", nargs="+")
     args = parser.parse_args()
+    if not args.pass_line.strip():
+        parser.error("--pass-line cannot be empty")
     try:
         with tempfile.TemporaryDirectory() as work:
             executable = str(Path(work) / "bench.vvp")
@@ -25,6 +28,9 @@ def main():
                 print(run.stderr, file=sys.stderr, end="")
                 if run.returncode:
                     raise ValueError(f"{stage} exited with {run.returncode}")
+                lines = (run.stdout + "\n" + run.stderr).splitlines()
+                if any(re.match(r"^\s*(?:\w+_FAIL|FAIL|ERROR|FATAL)(?=[:\s]|$)", line, re.I) for line in lines):
+                    raise ValueError(f"{stage} reported failure")
             if args.pass_line not in run.stdout.splitlines():
                 raise ValueError("simulation ended without the expected terminal line")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:

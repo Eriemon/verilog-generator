@@ -29,3 +29,9 @@ format_file、format_text、region_text 和预处理分支共用标题映射，�
 双语模板的英文、中文字段及历史表头集中在 `HEADER_FIELDS`。排版通过 `_header` 输出骨架，review 独立检查实际填写的内容。
 
 `replace_source` 供排版和审查共用。候选先写入同目录临时文件，继承原权限，核对原件字节后原子替换。
+
+## 二元运算右操作数
+
+`format_text` 在已有的 `record_layout` 遍历中检查 pyslang 的 `BinaryExpressionSyntax`。赋值和非阻塞赋值也属于该语法类，先排除名称以 `AssignmentExpression` 结尾的节点。右子节点是 `ParenthesizedExpression` 时，记录其首 token 的字节位置。打印左括号时，仅这些位置请求一个分隔空格，行首仍由缩进规则处理。
+
+这使 `a - (b + c)` 与 `-(b + c)` 采用不同间距。比较与非阻塞赋值共用 `<=` 拼写时按父节点区分。函数调用、实例映射和控制条件不会因字符相邻被误判。候选仍经过原有的重新解析、结构等价和二次格式化检查。

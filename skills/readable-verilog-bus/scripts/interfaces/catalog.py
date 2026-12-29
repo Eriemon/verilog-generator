@@ -74,16 +74,24 @@ def profiles(requested, *, context=""):
                          "family_reference": str(path), "sources": parts[0].strip()}
                 choices.append(names[0])
                 for name in names:
-                    if context and not requested and re.search(
-                        r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])",
-                        context, flags=0 if name.upper() == "CAN" else re.I | re.ASCII
-                    ):
-                        mentions.append(names[0])
+                    if context and not requested:
+                        variant = r"[\s_-]*".join(map(re.escape, re.split(r"[\s_-]+", name)))
+                        pattern = r"(?<![A-Za-z0-9])" + variant + r"(?![A-Za-z0-9])"
+                        flags = 0 if name.upper() == "CAN" else re.I | re.ASCII
+                        for match in re.finditer(pattern, context, flags):
+                            mentions.append((match.start(), match.end(), names[0]))
                     if key(name) in index and index[key(name)] is not entry:
                         raise ValueError(f"重复协议别名: {name}")
                     index[key(name)] = entry
     matched, unknown = {}, []
-    for name in requested or dict.fromkeys(mentions):
+    # Suppress embedded family names only within that occurrence, preserving explicit bridge endpoints.
+    selected = []
+    end = 0
+    for start, stop, name in sorted(mentions, key=lambda m: (m[0], -m[1])):
+        if start >= end:
+            selected.append(name)
+            end = stop
+    for name in requested or dict.fromkeys(selected):
         item = index.get(key(name))
         if item:
             if item["protocol"] not in matched:

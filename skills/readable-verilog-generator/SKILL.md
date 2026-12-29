@@ -2,7 +2,7 @@
 name: readable-verilog-generator
 description: Route RTL requests before starting work. Use for new designs, debugging existing RTL from source and failure evidence, or optimizing existing RTL against a baseline. Coordinate the host Goal and verified delivery.
 metadata:
-  version: "v1.4.1"
+  version: "v1.4.2"
 ---
 
 # RTL 设计调度器
@@ -46,6 +46,10 @@ DSH 首次读取 `verilog_runtime` 的版本与构建指纹。环境准备后使
 debug 和 optimize 在原工程布局中工作，交给当前宿主按 `next_action.steps` 逐步完成。先看已有工程文件清单定位源码，只有源码或目标确实无法确定时再询问。用户同时要求修错和优化时先恢复正确行为，再以修复版为优化基线。
 
 ### 新设计流程
+
+验证通过后按[手册主线](../readable-verilog-manual/references/design-manual.md)独立编写工程的 `docs/manual.md`。逐文件说明只用于单独交付和源码维护。总册不按文件拼接。
+
+模型通过后、进入 RTL 前，`await_precision_choice` 必须由总调度提问是否需要精度和量化位宽搜索。只在用户明确选择搜索后执行 `argv_yes` 并按返回动作装载[精度分析](../readable-verilog-precision/SKILL.md)。拒绝执行 `argv_no`，未答复等待。精度问答不调用规格批准工具。展示分析报告后，保留原方案用 `argv_keep`，改变位宽或数值行为用 `argv_revise` 退回规格重新确认。
 
 总调度器 `readable-verilog-generator` 按下表交接；点击主责名进入该技能。自动执行的阶段直接使用 dispatch 已生成的证据。
 

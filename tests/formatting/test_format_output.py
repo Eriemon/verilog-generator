@@ -7,6 +7,20 @@ from verilog_generator.formatting.regions import banner, display_width
 
 
 class FormatOutput(unittest.TestCase):
+    def test_parenthesized_binary_operands(self):
+        for op in ("+", "-", "*", "/", "%", "**", "<<", ">>", "<<<", ">>>", "&", "|", "^", "~^",
+                   "&&", "||", "<", "<=", ">", ">=", "==", "!=", "===", "!=="):
+            with self.subTest(op=op):
+                rhs = "(stage < REMAINDER ? 1:0)"
+                result = format_text(f"module m; localparam N = base {op}{rhs}; endmodule")
+                self.assertIn(f"base {op} {rhs}", result)
+                self.assertEqual(format_text(result), result)
+        for expr in ("-(a + b)", "+(a + b)", "~(a | b)", "!(a == b)", "&(a | b)", "^(a & b)",
+                     "$signed(a)", "f(a + (b * c))"):
+            self.assertIn(expr, format_text(f"module m; assign q = {expr}; endmodule"))
+        text = format_text("module m; always @(posedge clk) q <= (a + (b * c)); endmodule")
+        self.assertIn("always@(posedge clk) q <=(a + (b * c))", text)
+
     def test_nested_banner_column_does_not_leak_to_the_next_function(self):
         src = """module m;
 //--局部函数区域--//

@@ -2,8 +2,10 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 
 from verilog_generator.specs.specification import identifier, load_spec, validate_contract
 
@@ -76,10 +78,21 @@ def run_model(spec, model, timeout=60):
     for case in cases:
         label = case["id"]
         stimulus = {k: v for k, v in case.items() if k != "checks"}
-        result = subprocess.run([sys.executable, "-IB", "-X", "utf8", str(Path(model).resolve())],
-                                cwd=Path(model).resolve().parent,
-                                input=json.dumps({"spec": contract, "case": stimulus}),
-                                capture_output=True, encoding="utf-8", timeout=timeout)
+        entry = Path(model).resolve()
+        # Keep -I and expose only explicitly declared Python helpers, never the whole workspace.
+        with tempfile.TemporaryDirectory() as directory:
+            command = [sys.executable, "-IB", "-X", "utf8"]
+            helpers = [name for name in dependencies or () if name.endswith(".py")]
+            for name in helpers:
+                dest = Path(directory, name)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(entry.parent / name, dest)
+            if helpers:
+                command.extend(["-c", "import runpy, sys\nsys.path.append(sys.argv.pop(1))\n"
+                                "runpy.run_path(sys.argv[1], run_name='__main__')", directory])
+            result = subprocess.run([*command, str(entry)], cwd=entry.parent,
+                                    input=json.dumps({"spec": contract, "case": stimulus}),
+                                    capture_output=True, encoding="utf-8", timeout=timeout)
         if result.returncode:
             return {"passed": False, "case": label, "error": result.stderr.strip() or f"model exit {result.returncode}"}
         rows = json.loads(result.stdout)

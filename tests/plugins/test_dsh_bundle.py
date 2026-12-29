@@ -42,16 +42,20 @@ class HarnessBundle(unittest.TestCase):
             self.assertIn("package/skills/readable-verilog-generator/scripts/check_environment.py", names)
             self.assertTrue(any(n.startswith("package/assets/offline/") and n.endswith(".whl") for n in names))
 
-    def test_pack_uses_repository_readme_with_versioned_links(self):
-        source = (ROOT / "README.md").read_text(encoding="utf8")
+    def test_pack_uses_plugin_readme_with_versioned_links(self):
+        source = (ROOT / "plugins/deepseek-harness/README.md").read_text(encoding="utf8")
         with tarfile.open(self.archive) as bundle:
-            version = json.load(bundle.extractfile("package/package.json"))["version"]
+            manifest = json.load(bundle.extractfile("package/package.json"))
+            version = manifest["version"]
             readme = bundle.extractfile("package/README.md").read().decode("utf8")
         repo = f"https://github.com/Eriemon/verilog-generator/blob/v{version}/"
         raw = f"https://raw.githubusercontent.com/Eriemon/verilog-generator/v{version}/"
         self.assertEqual(readme.replace(repo, "").replace(raw, ""), source)
-        self.assertIn(f'href="{repo}README-EN.md"', readme)
-        self.assertIn(f'src="{raw}assets/readme/hero-overview-cn.png"', readme)
+        self.assertIn("precision analysis", manifest["description"])
+        self.assertIn("dsh plugin --profile web add " + manifest["name"], readme)
+        self.assertIn("readable-verilog-precision", readme)
+        self.assertIn("## v" + version, readme)
+        self.assertIn("https://github.com/Eriemon/verilog-generator#视频演示", readme)
         self.assertIn(f"]({raw}assets/readme/i2s-harness-session.gif)", readme)
         self.assertIn(f"]({repo}skills/readable-verilog-generator/SKILL.md)", readme)
         self.assertEqual(re.findall(r"(?ms)^```.*?^```$", readme), re.findall(r"(?ms)^```.*?^```$", source))
