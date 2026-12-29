@@ -24,13 +24,42 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 ## 预告
 
-| 功能 | 主要变化 | 研发进度 |
-| --- | --- | --- |
-| **原理图设计** | AI 编写 RTL 时，用户可在网页上查看任务进度和实时更新的原理图，并手动调整原理图。该功能也将以插件形式接入 DeepSeek Harness。 | 正在加紧研发<br>预计 2027 年 1 月上线 |
-| **自进化设计** | 自动分析用户的操作习惯，持续微调 Skill，使其逐步适应个人需求，并在本地数据库中记录每次调整。 | 正在加紧研发<br>预计 2027 年 1 月上线 |
-| **板卡支持设计** | 优先为广泛使用的板卡提供板级支持包，根据目标板卡自动生成 XDC、SDC 等约束文件。 | 正在加紧研发<br>预计 2027 年 2 月上线 |
-| **架构设计** | 在编写 Spec 前引入架构师流程，结合架构设计知识库制定方案。架构图可由用户手绘或由 AI 根据提示词生成，用于指导多份 Spec 和多个 RTL 模块的设计。 | 正在加紧研发<br>预计 2027 年 3 月上线 |
-| **时序调优设计** | Agent 根据时序报告定位未满足时序要求的路径，针对这些路径微调设计，帮助实现时序收敛。 | 正在加紧研发<br>预计 2027 年 4 月上线 |
+<table>
+  <thead>
+    <tr>
+      <th width="136">功能</th>
+      <th>主要变化</th>
+      <th width="200">研发进度</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center"><strong>原理图设计</strong></td>
+      <td>AI 编写 RTL 时，用户可在网页上查看任务进度和实时更新的原理图，并手动调整原理图。该功能也将以插件形式接入 DeepSeek Harness。</td>
+      <td align="center">正在加紧研发<br>预计 2027 年 1 月上线</td>
+    </tr>
+    <tr>
+      <td align="center"><strong>自进化设计</strong></td>
+      <td>自动分析用户的操作习惯，持续微调 Skill，使其逐步适应个人需求，并在本地数据库中记录每次调整。</td>
+      <td align="center">正在加紧研发<br>预计 2027 年 1 月上线</td>
+    </tr>
+    <tr>
+      <td align="center"><strong>板卡支持设计</strong></td>
+      <td>优先为广泛使用的板卡提供板级支持包，根据目标板卡自动生成 XDC、SDC 等约束文件。</td>
+      <td align="center">正在加紧研发<br>预计 2027 年 2 月上线</td>
+    </tr>
+    <tr>
+      <td align="center"><strong>架构设计</strong></td>
+      <td>在编写 Spec 前引入架构师流程，结合架构设计知识库制定方案。架构图可由用户手绘或由 AI 根据提示词生成，用于指导多份 Spec 和多个 RTL 模块的设计。</td>
+      <td align="center">正在加紧研发<br>预计 2027 年 3 月上线</td>
+    </tr>
+    <tr>
+      <td align="center"><strong>时序调优设计</strong></td>
+      <td>Agent 根据时序报告定位未满足时序要求的路径，针对这些路径微调设计，帮助实现时序收敛。</td>
+      <td align="center">正在加紧研发<br>预计 2027 年 4 月上线</td>
+    </tr>
+  </tbody>
+</table>
 
 ## History
 
