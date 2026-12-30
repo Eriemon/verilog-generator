@@ -16,6 +16,27 @@ from verilog_generator.specs.specification import create_draft, load_spec
 
 
 class DesignDispatch(unittest.TestCase):
+    def test_coverage_requests_review_without_changing_verdict(self):
+        from verilog_generator.orchestration import next_action
+
+        reports = [{"path": "reports/coverage.json"}]
+        evidence = {"reports": reports, "simulation": {"functional_verdict": "pass"}}
+        result = {"status": "write_manuals", "next_skill": "readable-verilog-manual",
+                  "manuals": {"design_manual": {"evidence": evidence}}, "spec_files": [],
+                  "active_skills": [{"skill": "readable-verilog-manual", "entry": "manual", "task": "write"},
+                                    {"skill": "readable-verilog-verify", "entry": "verify"}],
+                  "verification_report": "verification.json", "golden": "golden"}
+        default = next_action(result, {})
+        self.assertNotIn("coverage_review", default["instruction"])
+        self.assertNotIn("verify", default["required_entries"])
+        reports[0]["coverage_review"] = [{"metric":"branch", "reasons":["零命中"]}]
+        action = next_action(result, {})
+        self.assertIn("verify", action["required_entries"])
+        self.assertTrue(set(default["required_entries"]).issubset(action["required_entries"]))
+        self.assertIn("coverage_review", action["instruction"])
+        self.assertEqual(action["kind"], "write_manuals")
+        self.assertEqual(action["design_manual"]["evidence"]["simulation"]["functional_verdict"], "pass")
+
     def test_review_window_excludes_later_manual_samples(self):
         from verilog_generator.dispatch import review_section
         case = {"id": "hold", "inputs": [{"en": 0}, {"en": 1}],
@@ -767,6 +788,11 @@ end''')
             self.assertEqual(default["next_skill"], "readable-verilog-manual")
             self.assertEqual(default["status"], "write_manuals")
             self.assertEqual(default["next_action"]["design_manual"]["document"], "docs/manual.md")
+            inputs = default["next_action"]["design_manual"]["evidence"]
+            self.assertIn(tb.name, [Path(path).name for path in inputs["testbenches"]])
+            self.assertEqual(inputs["simulation"]["top"], "witness")
+            self.assertEqual(inputs["simulation"]["functional_verdict"], "pass")
+            self.assertFalse(inputs["issues"])
             self.assertTrue(default["next_action"]["design_manual"]["issues"])
             self.assertTrue(Path(default["next_action"]["verification_report"]).is_file())
             self.assertTrue(Path(default["next_action"]["spec_files"][0]).is_file())

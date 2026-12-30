@@ -91,3 +91,7 @@ brief 回执须保留当前阶段编号、任务清单及协作角色；确认�
 送审资产用例同时修改并还原架构 SVG，检查确认与建模会拒绝错版图片。涉及 golden、外部工具交接与 RTL 实现的用例模拟用户对精度问题答复 no，确保拒绝后既有工作流照常进行。
 
 真实对拍完成后，test_revision_model_retry_and_rtl_trace 断言 write_manuals 的下一步明确给出 docs/manual.md、缺项、存在的规格正文和验证报告路径。
+
+test_revision_model_retry_and_rtl_trace 在自检通过、手册未完成的交接处核对实际测试台路径、仿真顶层、功能判定及来源问题清单，保证完整调度能把已有结果交给作者。
+
+test_coverage_requests_review_without_changing_verdict 比较有无分支覆盖疑点时的 next_action，确认核查时加入验证技能且保留既有工作区、手册和仿真判定。

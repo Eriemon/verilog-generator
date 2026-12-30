@@ -77,3 +77,9 @@ write_testbench 的 resume_argv_template 使用具体路径、顶层和两个标
 prepare_precision 在原授权动作中提示按任务选择 signals 或 candidates。两者共用当前令牌、golden 摘要和输入文件位置。review_precision 要求同时展示失败样本和误差范围。若候选均未通过，必须说明原因，不把空结果当作成功缩位。
 
 `_stage_action` 将 write_manuals 的 design_manual、spec_files、golden 及 verification_report 提升到 next_action。存在已绑定精度报告时同时给出 precision_report。指导作者先按读者使用顺序独立完成设计手册，再单独核对 manuals.files 清单。
+
+## 结果交接
+
+`_stage_action` 将外部工具已有的候选路径放到 existing_reports，供宿主先确认是否已有可用的结果。write_manuals 在 design_manual.evidence 内交接测试台、仿真摘要和报告清单，要求按阶段写入实际数据并注明来源。缺项或矛盾先核实，不能通过重新运行工具覆盖历史记录。
+
+write_manuals 检查 design_manual.evidence.reports 中的 coverage_review。非空时把手册和验证技能同时加入 required_entries，workspace_handoff 继续补充工作区技能。作者按报告中的指标和原因核对来源、统计范围、计算规则与设计行为。没有数值提示时仍按技能规范核对语义。不会触发重跑或用覆盖目标改写功能仿真判定。

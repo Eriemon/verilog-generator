@@ -68,12 +68,12 @@ function New-Object($ComObject) {
                     $section = $saved.PageSetup
                     $bodyWidth = $section.PageWidth - $section.LeftMargin - $section.RightMargin
                     $columns = $saved.Tables.Item(2).Columns
-                    $signal = $saved.Tables.Item(2).Cell(2, 1)
-                    if ($signal.Range.ParagraphFormat.Alignment -ne 1 -or $signal.VerticalAlignment -ne 1 -or
-                        $saved.Tables.Item(2).Cell(2, 2).Range.ParagraphFormat.Alignment -ne 1 -or
-                        $saved.Tables.Item(2).Cell(2, 3).Range.ParagraphFormat.Alignment -ne 1 -or
-                        $saved.Tables.Item(2).Cell(2, 4).Range.ParagraphFormat.Alignment -ne 0) {
-                        throw 'unexpected signal table alignment'
+                    foreach ($table in $saved.Tables) {
+                        foreach ($cell in $table.Range.Cells) {
+                            if ($cell.Range.ParagraphFormat.Alignment -ne 1 -or $cell.VerticalAlignment -ne 1) {
+                                throw 'unexpected table alignment'
+                            }
+                        }
                     }
                     $total = ($columns | Measure-Object -Property Width -Sum).Sum
                     if ($total -lt $bodyWidth * 0.95 -or $columns.Item(4).Width -lt $bodyWidth * 0.55) {

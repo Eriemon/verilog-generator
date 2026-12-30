@@ -12,6 +12,8 @@ import tempfile
 from urllib.parse import unquote, urlsplit
 
 from verilog_generator.workspaces.layout import protected
+from verilog_generator.manuals.metrics import expand_metrics
+from verilog_generator.manuals.evidence import evidence_issues, inventory_reports, verification_note
 
 SECTIONS = ("职责与接口", "实现与时序", "边界与失败", "复现与验证")
 FENCE = r"^[ \t]*(?:`{3,}|~{3,})[^\n]*\n.*?^[ \t]*(?:`{3,}|~{3,})[ \t]*$"
@@ -145,34 +147,39 @@ def manual_audit(root, inventory):
     if protected(book) or not book.resolve().is_relative_to(root.resolve()):
         raise ValueError("设计手册必须位于工程 docs 目录内，不能是链接")
     inputs = {r["source"]: r["sha256"] for r in check["files"]}
+    evidence = inventory_reports(root, inputs)
     for rel in ("docs/spec/spec.json", "spec.json"):
         if (root / rel).is_file():
             inputs[rel] = fingerprint(root / rel)
-    verification = root / "reports/verification.json"
-    if verification.is_file():
-        report = json.loads(verification.read_bytes())
-        # Ignore runtime timestamps, but bind the design and the actual verification outcome.
-        inputs["verification"] = {k: report.get(k) for k in
-                                  ("revision", "golden_sha256", "cycles", "functional_verdict", "trace_matches")}
+    if evidence["reports"] or evidence["testbenches"] or evidence["issues"]:
+        inputs["manual_evidence"] = evidence
     sha = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     issues = []
     if not book.is_file():
+        issues.extend(evidence["issues"])
         issues.append("请独立编写模块设计与使用手册，不能拼接逐文件说明")
     else:
         body = book.read_text(encoding="utf-8-sig")
+        raw = body
         if f"<!-- design-sha256: {sha} -->" not in body:
             issues.append("请对照当前设计、规格与验证结果复核总册并更新设计摘要")
         body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+        generated = set()
         try:
+            body, generated = expand_metrics(body, evidence)
             manual_parts(body)
         except ValueError as error:
             issues.append(str(error))
         visible = re.sub(FENCE, lambda m: " " * len(m[0]), body, flags=re.M|re.S)
+        issues.extend(evidence_issues(evidence, visible, raw, generated))
         if not re.search(r"^# \S", visible, re.M):
             issues.append("缺少模块或工程标题")
         parts = re.split(r"^## ([^\n]+)\n", visible, flags=re.M)
         sections = {k.strip(): v.strip() for k, v in zip(parts[1::2], parts[2::2])}
-        for heading in ("引言", "功能概述", "模块使用说明", "详细设计", "仿真与功能验证", "设计约束与使用限制", "结论"):
+        required = ["引言", "功能概述", "模块使用说明", "详细设计", "设计约束与使用限制", "结论"]
+        if evidence["testbenches"] or evidence["simulation"]:
+            required.append("仿真与功能验证")
+        for heading in required:
             prose = re.sub(r"^#.*$", "", sections.get(heading, ""), flags=re.M).strip()
             if not prose or prose.casefold() in {"todo", "tbd", "待补充", "待填写"}:
                 issues.append(f"缺少实质说明章节: {heading}")
@@ -196,18 +203,24 @@ def manual_audit(root, inventory):
                                  visible, re.M|re.S):
             if not has_picture(match[1]) or not has_table(match[1]):
                 issues.append("状态控制需有状态图及状态编码或转移条件表")
-    check["design_manual"] = {"document": "docs/manual.md", "sha256": sha, "issues": issues,
+    check["design_manual"] = {"document": "docs/manual.md", "sha256": sha, "issues": issues, "evidence": evidence,
                               "document_sha256": fingerprint(book) if book.is_file() else None}
     check["passed"] = check["passed"] and not issues
     return check
 
 
-def compile_manuals(root, stage, rows):
+def compile_manuals(root, stage, rows, evidence=None):
     """Publish the authored book and each independent maintenance document."""
     manual = stage / "manual.md"
     text = compile_markdown(root / "docs/manual.md", manual, root, stage, portable=True)
     text = re.sub(r"(?m)^<!-- design-sha256: [a-f0-9]{64} -->[ \t]*$", "", text)
     body, entries, _ = manual_parts(text)
+    if evidence:
+        body, _ = expand_metrics(body, evidence)
+        note = verification_note(evidence)
+        if note:
+            body = re.sub(r"(?m)^## 仿真与功能验证[ \t]*$", lambda m: m[0] + "\n\n" + note, body, count=1)
+    body = re.sub(r"(?m)^<!-- report-excluded: .*?-->[ \t]*$", "", body)
     # The index identifies the chapter instead of guessing page numbers before layout.
     captions = {"图": [], "表": []}
     chapter = ""
@@ -321,7 +334,8 @@ def publish(root, spec_files, inventory):
             if not p.resolve().is_relative_to(root) or not p.is_file():
                 raise ValueError(f"规格文档缺失或越界: {p}")
         spec.write_text("# RTL 设计规格\n\n" + "\n\n".join(compile_markdown(p,spec,root,stage,portable=True) for p in spec_files), encoding="utf-8")
-        compile_manuals(root, stage, check["files"])
+        design = check["design_manual"]
+        compile_manuals(root, stage, check["files"], design["evidence"])
         inputs = {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()}
         linux = sys.platform.startswith("linux")
         script = Path(__file__).with_name("export_documents.sh" if linux else "export_documents.ps1")
@@ -329,7 +343,7 @@ def publish(root, spec_files, inventory):
         backend = os.environ.get("READABLE_VERILOG_DOC_BACKEND", default_backend).lower()
         if backend == "auto":
             backend = default_backend
-        renderer_inputs = [inputs, fingerprint(script), backend]
+        renderer_inputs = [inputs, fingerprint(script), backend, design["sha256"]]
         if linux:
             renderer_inputs.append(fingerprint(script.with_name("writer_layout.py")))
         digest = hashlib.sha256(json.dumps(renderer_inputs,sort_keys=True).encode()).hexdigest()
@@ -366,17 +380,21 @@ def publish(root, spec_files, inventory):
                     raise ValueError(f"无效 Word DOC: {name}")
                 if not p.with_suffix(".pdf").read_bytes().startswith(b"%PDF-"):
                     raise ValueError(f"无效 PDF: {name}")
-            manifest = {"files": {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()},
+            manifest = {"design_sha256": design["sha256"],
+                        "files": {f.relative_to(stage).as_posix():fingerprint(f) for f in sorted(stage.rglob("*")) if f.is_file()},
                         "sources": {r["source"]:r["sha256"] for r in check["files"]}}
             (stage/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
             for row in check["files"]:
                 if fingerprint(root/row["source"]) != row["sha256"] or fingerprint(root/row["document"]) != row["document_sha256"]:
                     raise ValueError(f"导出期间源码或手册已更新，请重跑: {row['source']}")
-            if fingerprint(root / "docs/manual.md") != check["design_manual"]["document_sha256"]:
-                raise ValueError("导出期间设计手册已更新，请重跑")
+        if (fingerprint(root / "docs/manual.md") != design["document_sha256"]
+                or inventory_reports(root, {r["source"]: r["sha256"] for r in check["files"]}) != design["evidence"]):
+            raise ValueError("导出期间手册或报告已变化，请先核对来源并更新总册")
+        if not dest.exists():
             stage.rename(dest)
     finals = publish_final_spec(root, dest, manifest["files"])
     return {"passed": True, "status":"exported", "directory":str(dest), "final_spec":finals,
+            "manual_evidence": design["evidence"],
             "documents":sorted(manifest["files"])}
 
 

@@ -113,3 +113,7 @@ run 从工作流目录的 precision-input-<基准摘要>.json 读取显式范围
 精度 run 先用 load_spec 读取与当前 golden 绑定的规格，按 model_top 选择模块。由该模块提取 output 和 inout 端口，并把独立检查点展开为场景、拍号、输出名三元组集合。search 的两条分析路径共用这一契约。调度器只接收候选轨迹数据，不从配置执行回调。
 
 在 advance.finish 的正式交付路径，publish 发现缺少独立手册或逐源说明时，write_manuals 保留本轮 verification_report 和经确认的 spec_files。assign_skills 将总册写作交给 manual。原有工作区和验证回执检查仍然生效，design-only 路径保持不变。
+
+## 手册阶段复用报告
+
+`advance` 在外部仿真交接、`finish` 在外部综合交接时列出本工程已有的报告候选路径。路径本身不证明验收成功，原有 verify_external、synthesize_external 仍由宿主验收。内置流程通过后向 publish 传递本版确认的规格和源码清单，缺少资料说明时返回 write_manuals。单独补充已有文档时使用 manual 命令，避免为写手册重复调用仿真器。

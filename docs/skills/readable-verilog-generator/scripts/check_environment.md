@@ -45,3 +45,9 @@ REQUIRED 登记 readable-verilog-precision 的 scripts/precision/search.py，复
 精度技能还要求 scripts/precision/replay.py 和 references/usage.md。前者提供候选模型适配与计分接口，后者给出精度输入和模型调用模板。缺少其中任一文件都应在套件布局检查中报告。
 
 REQUIRED 同时登记 references/design-manual.md 和 references/source-manual.md。手册技能的完整设计说明与单文件维护规范随套件共同检查，避免缺失任一入口。
+
+手册技能注册表要求 `scripts/manuals/evidence.py` 与出版入口同时存在。套件复制或独立打包遗漏盘点实现时，现有布局检查会报告缺失文件。
+
+手册运行文件清单包含 metrics.py，缺少指标读取与表格展开模块时，环境自查在出版前报告安装不完整。
+
+验证技能的必备文件包含 references/coverage-review.md。环境自查据此发现独立安装中缺少覆盖率判读规范的情况。

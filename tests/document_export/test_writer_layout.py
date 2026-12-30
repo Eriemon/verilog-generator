@@ -46,12 +46,13 @@ class WriterLayout(unittest.TestCase):
                 self.assertIsNotNone(doc.find(f".//{w}tblHeader"))
                 cells = doc.findall(f".//{w}tr")[1].findall(w+"tc")
                 self.assertEqual([cell.find(f".//{w}jc").get(w+"val") for cell in cells],
-                                 ["center", "center", "center", "left"])
+                                 ["center"] * 4)
                 self.assertEqual(cells[-1].find(f"{w}tcPr/{w}tcW").get(w+"w"), "6123")
                 self.assertIn("y(1)", "".join(paragraphs[3].itertext()))
                 self.assertEqual(paragraphs[4].find(f".//{w}jc").get(w+"val"), "center")
                 self.assertIsNotNone(paragraphs[4].find(f".//{w}keepNext"))
-                self.assertEqual(cells[0].find(f"{w}tcPr/{w}vAlign").get(w+"val"), "center")
+                for cell in cells:
+                    self.assertEqual(cell.find(f"{w}tcPr/{w}vAlign").get(w+"val"), "center")
                 self.assertEqual(doc.find(f".//{w}pgSz").get(w+"w"), "11906")
                 links = ElementTree.fromstring(z.read("word/_rels/document.xml.rels"))
                 for rel in links:

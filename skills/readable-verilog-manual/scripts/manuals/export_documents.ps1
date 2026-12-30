@@ -195,11 +195,16 @@ function Add-BookFrontMatter($doc, $manual) {
     $toc.Range.Font.NameAscii = 'Times New Roman'
     $toc.Range.Font.Size = 11
     $toc.Range.Font.Color = 0
-    $toc.Range.ParagraphFormat.SpaceAfter = 3
+    $compactToc = $manual -and $toc.Range.Paragraphs.Count -ge 30
+    $toc.Range.ParagraphFormat.SpaceAfter = if ($compactToc) { 0 } else { 3 }
+    if ($compactToc) {
+        $toc.Range.ParagraphFormat.LineSpacingRule = 4
+        $toc.Range.ParagraphFormat.LineSpacing = 16.5
+    }
     foreach ($item in $toc.Range.Paragraphs) {
         if ($item.Range.Text -match '^\d+\s') {
             $item.Range.Font.Bold = -1
-            $item.Range.ParagraphFormat.SpaceBefore = 6
+            $item.Range.ParagraphFormat.SpaceBefore = if ($compactToc) { 3 } else { 6 }
         }
     }
     $doc.Repaginate()
@@ -351,6 +356,8 @@ try {
                     $body = $body -replace '<h2>(?=1　)', '<h2 style="page-break-before:always">'
                 }
                 $body = $body -replace '<h2>(?=([3-9]|[1-9]\d+)　(?!参考资料|结论))', '<h2 style="page-break-before:always">'
+                # Keep paired coverage tables and the timing summary with their analysis.
+                $body = $body -replace '<h3>(?=\d+\.[2-9]\d*　(?:代码覆盖率|静态时序分析)</h3>)', '<h3 style="page-break-before:always">'
                 # Keep a long instantiation with its heading and wiring instructions.
                 $body = $body -replace '(?s)<h3>(?=[^<]*(?:例化|实例化)[^<]*</h3>\s*(?:<p>.*?</p>\s*)?<pre><code[^>]*>[^<]{320})', '<h3 style="page-break-before:always">'
             }
@@ -423,7 +430,7 @@ body,p,li,table,th,td,h1,h2,h3,h4,a {font-family:"Times New Roman","Microsoft Ya
 body,p,li {font-size:11pt;line-height:17pt;margin:0 0 4pt 0}
 h1,h2,h3,h4 {font-weight:bold;page-break-after:avoid;margin:11pt 0 5pt 0}
 h1 {font-size:22pt;margin-top:0} h2 {font-size:16pt;margin-top:9pt} h3 {font-size:13pt;margin:6pt 0 3pt} h4 {font-size:12pt}
-table {width:100%;border-collapse:collapse} th,td {font-size:10.5pt;vertical-align:middle;padding:2pt 4pt}
+table {width:100%;border-collapse:collapse} th,td {text-align:center;font-size:10.5pt;vertical-align:middle;padding:2pt 4pt}
 th {text-align:center;font-weight:bold} pre,code {font-family:Consolas,"Microsoft YaHei";font-size:10pt}
 pre {margin:4pt 0 4pt 10pt;padding:6pt 8pt;line-height:14pt;background:#f4f4f4;page-break-inside:avoid}
 .caption {text-align:center;font-size:10.5pt;margin:0 0 3pt}
@@ -487,6 +494,7 @@ pre {margin:4pt 0 4pt 10pt;padding:6pt 8pt;line-height:14pt;background:#f4f4f4;p
                 $table.PreferredWidth = $bodyWidth
                 $table.Rows.Alignment = 1 # wdAlignRowCenter
                 $table.Range.ParagraphFormat.Alignment = 1
+                $table.Range.Cells.VerticalAlignment = 1
                 $first = $table.Cell(1, 1).Range.Text.TrimEnd([char]13, [char]7)
                 $specTable = $first -in @('信号', '参数', '对应功能') -and $table.Rows.First.Cells.Count -eq 3
                 $weights = @()
@@ -526,16 +534,7 @@ pre {margin:4pt 0 4pt 10pt;padding:6pt 8pt;line-height:14pt;background:#f4f4f4;p
                         $table.Range.ParagraphFormat.LineSpacing = 14.5
                         $table.Range.ParagraphFormat.SpaceAfter = 0
                         $table.Range.ParagraphFormat.SpaceBefore = 0
-                        $table.Range.Cells.VerticalAlignment = 1
                         $table.Rows.First.Range.Font.Bold = -1
-                        foreach ($column in $table.Columns) {
-                            if ($signals -and $column.Index -le 3) { continue }
-                            if ($first -in @('项目','寄存器') -and $column.Index -eq 1) { continue }
-                            if ($column.Index -eq 1 -and $first -eq '信号') { continue }
-                            if ($column.Index -eq 2 -and $specTable) { continue }
-                            foreach ($cell in $column.Cells) { $cell.Range.ParagraphFormat.Alignment = 0 }
-                        }
-                        $table.Rows.First.Range.ParagraphFormat.Alignment = 1
                     }
                     $table.Rows.First.HeadingFormat = -1
                     $table.Rows.First.Range.ParagraphFormat.KeepWithNext = -1

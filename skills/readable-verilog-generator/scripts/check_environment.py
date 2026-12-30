@@ -75,7 +75,7 @@ REQUIRED = {
     "readable-verilog-task": (),
     "readable-verilog-format": ("scripts/formatting/render.py", "scripts/formatting/regions.py"),
     "readable-verilog-review": ("scripts/checks/design.py", "scripts/checks/structure.py", "scripts/checks/procedural_paths.py", "scripts/checks/comments.py"),
-    "readable-verilog-verify": ("scripts/verification/simulate.py",),
+    "readable-verilog-verify": ("scripts/verification/simulate.py", "references/coverage-review.md"),
     "readable-verilog-debug": ("scripts/debugging/locate.py", "references/faults.md"),
     "readable-verilog-workspace": ("scripts/workspaces/layout.py",),
     **dict.fromkeys(VENDOR_GROUPS, ()),
@@ -131,7 +131,7 @@ REQUIRED = {
                              "references/profiles/sampling/adc-coding.json",
                              "references/profiles/sampling/adc-coding.svg",
                              *(f"references/profiles/{family}.md" for family in BUS_FAMILIES)),
-    "readable-verilog-manual": ("scripts/manuals/delivery.py", "scripts/manuals/export_documents.ps1",
+    "readable-verilog-manual": ("scripts/manuals/delivery.py", "scripts/manuals/evidence.py", "scripts/manuals/metrics.py", "scripts/manuals/export_documents.ps1",
                                "scripts/manuals/export_documents.sh", "scripts/manuals/writer_layout.py",
                                "references/source-manual.md", "references/design-manual.md"),
 }

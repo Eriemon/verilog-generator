@@ -81,6 +81,8 @@ def spec_layout(doc, *, manual=False):
         spacing.setAttributeNS(WORD, "w:line", "240" if cell or code else "312")
         spacing.setAttributeNS(WORD, "w:lineRule", "auto")
         spacing.setAttributeNS(WORD, "w:after", "0" if cell or code else "80")
+        if manual and level == 3 and sections[1] and text in {"代码覆盖率", "静态时序分析"}:
+            child(props, "pageBreakBefore")
         if level or (caption and text.startswith("表 ")) or p.getElementsByTagNameNS(DRAWING, "blip"):
             child(props, "keepNext")
         if code:
@@ -125,16 +127,13 @@ def spec_layout(doc, *, manual=False):
                     for col, width in zip(table.getElementsByTagNameNS(WORD, "gridCol"), widths):
                         col.setAttributeNS(WORD, "w:w", str(width))
             for j, cell in enumerate(cells):
-                if signal_table:
-                    tc = child(cell, "tcPr", first=True)
-                    if len(cells) == 4:
-                        child(tc, "tcW").setAttributeNS(WORD, "w:w", str(widths[j]))
-                        child(tc, "tcW").setAttributeNS(WORD, "w:type", "dxa")
-                    child(tc, "vAlign").setAttributeNS(WORD, "w:val", "center")
-                centered = i == 0 or (signal_table and j < len(cells)-1) or (j == 1 and len(cells) == 3)
-                align = "center" if centered else "left"
+                tc = child(cell, "tcPr", first=True)
+                if signal_table and len(cells) == 4:
+                    child(tc, "tcW").setAttributeNS(WORD, "w:w", str(widths[j]))
+                    child(tc, "tcW").setAttributeNS(WORD, "w:type", "dxa")
+                child(tc, "vAlign").setAttributeNS(WORD, "w:val", "center")
                 for p in cell.getElementsByTagNameNS(WORD, "p"):
-                    child(child(p, "pPr"), "jc").setAttributeNS(WORD, "w:val", align)
+                    child(child(p, "pPr"), "jc").setAttributeNS(WORD, "w:val", "center")
     for section in doc.getElementsByTagNameNS(WORD, "sectPr"):
         for key, value in {"w":11906, "h":16838}.items():
             child(section, "pgSz").setAttributeNS(WORD, "w:" + key, str(value))

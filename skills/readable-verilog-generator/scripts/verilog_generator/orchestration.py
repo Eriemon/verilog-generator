@@ -203,15 +203,23 @@ def _stage_action(result, task):
     action = {"kind": status, "skill": result["next_skill"], "instruction": result["active_skills"][0]["task"]}
     if status in ("verify_external", "synthesize_external"):
         return {**action, "instruction": result["problem"], "inputs": result["invocation"],
+                "existing_reports": result.get("existing_reports", []),
                 "target": result["implementation_target"], "golden": result["golden"]}
     if status == "write_manuals":
         action.update(design_manual=result["manuals"]["design_manual"], spec_files=result["spec_files"],
                       verification_report=result["verification_report"], golden=result["golden"])
         if result.get("precision_report"):
             action["precision_report"] = result["precision_report"]
-        action["instruction"] = ("按手册技能的 design-manual.md 独立编写 docs/manual.md。先讲如何连接、例化和操作，再解释"
-                                 "硬件结构、控制、时序与验证。逐项处理 design_manual.issues，复核后登记设计摘要。"
+        action["instruction"] = ("按 design-manual.md 独立编写 docs/manual.md。说明用法、例化、结构、控制和时序。"
+                                 "逐项核对 design_manual.evidence 中的测试台、仿真、覆盖率、综合及实现资源和时序报告。"
+                                 "有依据才写入，注明来源和阶段。冲突先核对，不为补手册重跑。处理 issues 后登记设计摘要。"
                                  "另按 manuals.files 维护逐文件说明，不得拼接作为总册。")
+        reports = action["design_manual"].get("evidence", {}).get("reports", [])
+        if any(r.get("coverage_review") for r in reports):
+            action["required_entries"] = [row["entry"] for row in result["active_skills"]
+                                          if row["skill"] in {"readable-verilog-manual", "readable-verilog-verify"}]
+            action["instruction"] += ("按 coverage_review 逐项交验证技能核对原始报告、统计范围、计算口径和实际行为。"
+                                      "保留原值，说明缺口、依据和影响。资料不足标待核查，单独判断功能仿真与覆盖目标。")
     if status == "write_testbench" and "testbench_inputs" in result:
         action.update(result["testbench_inputs"])
         action["instruction"] = ('在 tb_file 编写自检台，顶层使用 tb_top；tb_manual 是手册阶段的对应说明路径。'

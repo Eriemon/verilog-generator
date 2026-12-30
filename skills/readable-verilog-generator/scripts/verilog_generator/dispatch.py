@@ -74,7 +74,7 @@ def assign_skills(result):
         "manual": ("从最终设计独立编写使用与详细设计手册，另交逐文件说明，核对两册后出版", [
             ("workspace", "", "核对源码与 docs 镜像覆盖及发布目录"),
             ("spec", "引用批准的接口、波形与功能示例时", "复核功能示例、波形与确认版本"),
-            ("verify", "写入通过、失败、覆盖范围等结论时", "核对手册引用的实际验证结果"),
+            ("verify", "写入测试台、仿真及覆盖率时", "逐项核对实际报告、版本、覆盖口径及未覆盖项"),
         ]),
     }
     primary, support = teams[lead]
@@ -879,7 +879,9 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         check_review_files(work, state)
         tool = spec_renderer.synthesis_tool(target)
         if tool:
-            return step("verify", "synthesize_external", problem=f"功能仿真已通过。请使用 {tool} 的工程入口完成综合，"
+            from .manuals.evidence import report_files
+            return step("verify", "synthesize_external", existing_reports=[p.relative_to(work).as_posix() for p in report_files(work)],
+                        problem=f"功能仿真已通过。先核对现有 {tool} 报告，已有有效结果直接纳入手册。需要执行时使用工程入口，"
                         "核对目标器件、约束和所要求的资源或时序报告后由宿主交付。缺工具时报告阻塞。",
                         **{k: v for k, v in verified.items() if k != "design_verified"})
         if design_only:
@@ -1035,8 +1037,10 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("debug", "diagnose_structure", review=tb_review, problem="TB 语法解析失败，尚未完成注释验收", **evidence)
     if simulator:
         synthesis = spec_renderer.synthesis_tool(target)
+        from .manuals.evidence import report_files
         return step("verify", "verify_external", invocation=invocation, functional_verdict="not_checked",
-                    problem=f"正式验收指定 {simulator}，请使用工程入口运行并核对真实 DUT、自检标记和 golden。"
+                    existing_reports=[p.relative_to(work).as_posix() for p in report_files(work)],
+                    problem=f"正式验收指定 {simulator}，先核实已有报告。需要执行时使用工程入口。核对真实 DUT、自检标记和 golden。"
                             + (f"还须用 {synthesis} 综合并检查报告。" if synthesis else "")
                             + "保留命令、日志与逐拍结果，由宿主核实并交付。缺工具时报告阻塞。", **evidence)
     observed = []
