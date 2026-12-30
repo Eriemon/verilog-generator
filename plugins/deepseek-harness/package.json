@@ -1,6 +1,6 @@
 {
   "name": "dsh-readable-verilog",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "author": "eriemon",
   "description": "AI-powered Verilog design and verification with precision analysis, bit-width optimization, RTL generation, cycle-accurate simulation, and automated engineering documentation.",
   "license": "Apache-2.0",

@@ -2,7 +2,7 @@
 name: readable-verilog-pipeline
 description: Use when a Verilog timing path spans chained assignments, loop iterations, priority branches or wide case muxes and needs register cuts, staged decode or a pipelined reduction.
 metadata:
-  version: "v1.0.2"
+  version: "v1.0.3"
 ---
 
 # 组合长路径流水化
@@ -52,12 +52,12 @@ metadata:
 module priority_pipe
 (
 	//----------------时钟与控制----------------//
-	input wire i_clk,                           // 两级流水均在上升沿更新
-	input wire i_rst,                           // 同步高有效复位，优先于 i_ce 清除两级有效位
-	input wire i_ce,                            // 全局流水使能；复位释放时，拉低可冻结两级
+	input wire [0:0] i_clk,                     // 两级流水均在上升沿更新
+	input wire [0:0] i_rst,                     // 同步高有效复位，优先于 i_ce 清除两级有效位
+	input wire [0:0] i_ce,                      // 全局流水使能；复位释放时，拉低可冻结两级
 
 	//-----------------请求输入-----------------//
-	input wire i_valid,                         // 在使能沿采样；为高表示有效输入，为低插入空泡
+	input wire [0:0] i_valid,                   // 在使能沿采样；为高表示有效输入，为低插入空泡
 	input wire [3:0] i_req,                     // 每位对应一路请求；多路命中时从位 0 到位 3 依次选择
 	input wire [7:0] i_d0,                      // 请求 0 的数据，命中即优先选用
 	input wire [7:0] i_d1,                      // 请求 1 的数据，优先级仅次于请求 0
@@ -65,7 +65,7 @@ module priority_pipe
 	input wire [7:0] i_d3,                      // 请求 3 的数据，前三路均未命中时才可选用
 
 	//-----------------结果输出-----------------//
-	output reg o_valid,                         // 标记第二级输出有效；复位沿后为零
+	output reg [0:0] o_valid,                   // 标记第二级输出有效；复位沿后为零
 	output reg [7:0] o_data                     // o_valid 为高时可用；有效事务无命中时为零
 );
 	//-----------------组合候选-----------------//
@@ -76,7 +76,7 @@ module priority_pipe
 	//----------------流水寄存器----------------//
 	// 数据候选与事务有效位在同一使能沿采样。
 	reg [16:0] reg_candidates;                  // 同一笔输入的高组命中位 [16]、高组数据 [15:8]、低组数据 [7:0]
-	reg reg_valid;                              // 第一级有效位，与 reg_candidates 在同一使能沿采样
+	reg [0:0] reg_valid;                        // 第一级有效位，与 reg_candidates 在同一使能沿采样
 
 	//--------------优先选择流水线--------------//
 	// 两组并行译码，先在组内选数据。高组未命中时，第二级会忽略 high_data。

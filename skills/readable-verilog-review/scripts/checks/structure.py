@@ -64,6 +64,25 @@ def has_process_comment(token, *, line_only=False):
     return not BANNER.fullmatch(raw) and has_purpose(body)
 
 
+def _group_columns(data):
+    """Return the minimum common tail column of consecutive, column-formatted declarations."""
+    groups = []
+    for row, line in enumerate(data.splitlines(keepends=True), 1):
+        match = re.match(rb"^([ \t]*)(?:(input|output|inout)  +|(reg|wire)  +|(parameter|localparam) )", line)
+        if not match:
+            continue
+        key = (match[1], match.lastindex)
+        if not groups or groups[-1][0] != key or groups[-1][1][-1][0] != row - 1:
+            groups.append((key, []))
+        width = display_width(line.partition(b"//")[0].rstrip().decode("utf8"))
+        groups[-1][1].append((row, width))
+    columns = {}
+    for _, group in groups:
+        col = max(w for _, w in group) + 1
+        columns.update((row, col) for row, _ in group)
+    return columns
+
+
 def signal_comments(module, manager, sources, edits):
     """Check port documentation and locate whitespace edits at real declaration tails."""
     findings = {}
@@ -83,7 +102,7 @@ def signal_comments(module, manager, sources, edits):
             else:
                 yield scope, node, (), False
 
-    anchors = {}
+    anchors, columns = {}, {}
     for scope, node, names, is_port in groups():
         token = node.getFirstToken()
         loc = token.location
@@ -136,7 +155,12 @@ def signal_comments(module, manager, sources, edits):
                 code = line.rstrip(b" \t")
                 width = display_width(code.decode("utf8"))
                 wanted = max(anchor, width + 1)
-                if display_width(line.decode("utf8")) != wanted:
+                actual = display_width(line.decode("utf8"))
+                if actual > wanted:
+                    if loc.buffer not in columns:
+                        columns[loc.buffer] = _group_columns(data)
+                    wanted = max(wanted, columns[loc.buffer].get(manager.getLineNumber(end), 0))
+                if actual != wanted:
                     rule = "port.comment_alignment" if is_port else "signal.comment_alignment"
                     issues.append(("review", rule, f"尾注应对齐区域右端（第 {wanted+1} 显示列）", end))
                     start = slash - (len(line) - len(code))

@@ -83,3 +83,7 @@ prepare_precision 在原授权动作中提示按任务选择 signals 或 candida
 `_stage_action` 将外部工具已有的候选路径放到 existing_reports，供宿主先确认是否已有可用的结果。write_manuals 在 design_manual.evidence 内交接测试台、仿真摘要和报告清单，要求按阶段写入实际数据并注明来源。缺项或矛盾先核实，不能通过重新运行工具覆盖历史记录。
 
 write_manuals 检查 design_manual.evidence.reports 中的 coverage_review。非空时把手册和验证技能同时加入 required_entries，workspace_handoff 继续补充工作区技能。作者按报告中的指标和原因核对来源、统计范围、计算规则与设计行为。没有数值提示时仍按技能规范核对语义。不会触发重跑或用覆盖目标改写功能仿真判定。
+
+inspect_format 通过 next_action 同时交接 files 和 format_sources。对每个目标用重复的 --source 参数传入原清单，保证独立预览与调度判断一致。未提供清单的诊断分支保留原有动作。
+
+STYLE_QUESTION 将默认紧凑版列在第一项。next_action 将风格选择与规格内容区分，向 RTL 编写、TB 编写和排版阶段提供 code_style 和 format --style 用法。问题答复仍进入原有的起草与确认流程。

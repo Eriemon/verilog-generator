@@ -51,3 +51,5 @@ REQUIRED 同时登记 references/design-manual.md 和 references/source-manual.m
 手册运行文件清单包含 metrics.py，缺少指标读取与表格展开模块时，环境自查在出版前报告安装不完整。
 
 验证技能的必备文件包含 references/coverage-review.md。环境自查据此发现独立安装中缺少覆盖率判读规范的情况。
+
+readable-verilog-format 的必备模块包括 styles.py。安装环境检查会报告缺少位宽转换或列布局实现的情况。

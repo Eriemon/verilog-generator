@@ -95,3 +95,7 @@ brief 回执须保留当前阶段编号、任务清单及协作角色；确认�
 test_revision_model_retry_and_rtl_trace 在自检通过、手册未完成的交接处核对实际测试台路径、仿真顶层、功能判定及来源问题清单，保证完整调度能把已有结果交给作者。
 
 test_coverage_requests_review_without_changing_verdict 比较有无分支覆盖疑点时的 next_action，确认核查时加入验证技能且保留既有工作区、手册和仿真判定。
+
+test_format_handoff_preserves_port_definition_sources 区分需要格式化的父文件和只读的端口定义来源。检查下一步保留完整源码顺序并提示重复传入 --source。
+
+首轮问答用例验证已登记问题的顺序和默认值，执行命令行续跑，检查 code_style 在同一工程内保存、补问不再重复、规格字节不变。DSH 用例通过匹配当前挑战的回执验证宽松版选项。

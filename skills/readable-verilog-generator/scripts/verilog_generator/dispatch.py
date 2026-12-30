@@ -12,7 +12,7 @@ import tempfile
 import uuid
 from urllib.parse import quote
 
-from .orchestration import WORKSPACE_ENTRY, attach_plan, host_handoff, attach_progress, task_contract, workspace_handoff
+from .orchestration import STYLE_QUESTION, WORKSPACE_ENTRY, attach_plan, host_handoff, attach_progress, task_contract, workspace_handoff
 from .existing_rtl import FLOWS, source_spec, task_type as select_task_type
 from .models.golden import cases_for, dependency_hashes, digest, run_model
 from .workspaces.layout import workspace, protected, source_issues
@@ -172,7 +172,7 @@ def require_dsh_answer(folder, session, challenge, revision):
     if (answer.get("session") != session or answer.get("revision") != revision
             or answer.get("challenge") != challenge or answer.get("approved") is not True or not answer.get("call_id")):
         raise ValueError("用户答复与本会话、本轮问题或本次规格版本不匹配")
-    return answer["call_id"]
+    return answer["call_id"] if revision is not None else answer.get("answers", [])
 
 
 def approve_revision(revision, documents, case_diff):
@@ -243,7 +243,7 @@ def acceptance_examples(document):
 def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, includes=(),
              keep_layout=None, pass_marker=None, fail_marker=None, protocols=(), design_only=None, goal=None,
              host_observation=None, task_type=None, spec_questions=None, spec_answered=False, dsh_session=None,
-             precision_search=None):
+             precision_search=None, style=None):
     work = Path(work).resolve()
     if (spec_questions is not None or spec_answered) and (confirm is not None or reopen is not None):
         raise ValueError("规格问答与正式规格确认或退回须分别执行")
@@ -253,6 +253,8 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
     safe_snapshot = not any(protected(p) for p in (folder.parent, folder, snapshot))
     previous = json.loads(snapshot.read_bytes()) if safe_snapshot and snapshot.is_file() else {}
     kind = select_task_type(task_type, goal, previous)
+    if style is not None and (kind != "design" or style not in ("compact", "relaxed")):
+        raise ValueError("设计风格须为 compact 或 relaxed，已有 RTL 请使用 format --style")
     if precision_search is not None and (kind != "design" or confirm or reopen or spec_questions or spec_answered):
         raise ValueError("精度选择只用于新设计模型阶段，须与规格问答分开")
     if kind in FLOWS:
@@ -299,6 +301,10 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             raise ValueError("DSH 安装包需要 verilog_runtime 返回的 --dsh-session 参数")
         spec_path = work / layout["spec"]
         prior = previous.get("spec_questions") if previous.get("objective") == task["objective"] else None
+        if style is not None:
+            task["code_style"] = style
+        elif previous.get("objective") == task["objective"] and "code_style" in previous:
+            task["code_style"] = previous["code_style"]
         # Once an empty project enters selection, creating a draft cannot stand in for its answers.
         scope_pending = previous.get("scope_questions_pending")
         if scope_pending is None and previous and spec_path.is_file():
@@ -332,6 +338,10 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
                 questions = list(by_prompt.values())
                 if not questions or "" in by_prompt or "<本设计的具体规格问题>" in by_prompt or spec_answered:
                     raise ValueError("请传入非空的具体规格问题")
+                if scope_pending and "code_style" not in task:
+                    if STYLE_QUESTION["question"] in by_prompt:
+                        raise ValueError("排版风格由调度器自动提问，无需重复传入")
+                    questions.append(STYLE_QUESTION.copy())
                 task["spec_questions"] = questions
             elif prior and not spec_answered:
                 task["spec_questions"] = prior
@@ -341,7 +351,16 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
                 same_batch = prior == task["spec_questions"] and previous.get("dsh_session") == session
                 task["question_challenge"] = (previous.get("question_challenge") if same_batch else None) or uuid.uuid4().hex
             elif session and spec_answered and prior:
-                require_dsh_answer(artifacts, session, previous.get("question_challenge"), None)
+                answers = require_dsh_answer(artifacts, session, previous.get("question_challenge"), None)
+                if STYLE_QUESTION in prior:
+                    key = f"spec_{prior.index(STYLE_QUESTION)+1}"
+                    for answer in answers:
+                        if answer.get("id") == key:
+                            label = (answer.get("selected") or [answer.get("custom", "")])[0]
+                            if label in STYLE_QUESTION["options"] or label in ("compact", "relaxed", "宽松版", "紧凑版"):
+                                task["code_style"] = "relaxed" if label in (STYLE_QUESTION["options"][1], "relaxed", "宽松版") else "compact"
+            if spec_answered:
+                task.setdefault("code_style", "compact")
         handoff = host_handoff(task["objective"], host_observation)
         same = previous.get("task_type", "design") == "design" and task["objective"] == previous.get("objective")
         # Explicit --source starts a complete source selection. Modifiers alone amend the current one.
@@ -373,7 +392,7 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             result = advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes,
                              keep_layout, pass_marker, fail_marker, task["design_only"], task["objective"],
                              task.get("spec_questions", []), session, scope_pending=task.get("scope_questions_pending", False),
-                             precision_search=precision_search)
+                             precision_search=precision_search, style=task.get("code_style", "compact"))
         result["workspace_check"] = {"passed": layout["passed"], "root": layout["root"],
                                      "spec": layout["spec"], "model": layout["model"],
                                      "source_count": len(layout["sources"])}
@@ -570,7 +589,7 @@ def review_section(name, module, ports, path):
     return "\n".join(lines)
 
 
-def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False, precision_search=None):
+def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, includes, keep_layout, pass_marker, fail_marker, design_only, objective, questions, dsh_session, *, scope_pending=False, precision_search=None, style="compact"):
     from .workflows.full import check_ports, deliver, dut_probe, first_mismatch, trace_binding
     from .models.golden import validated_cases
     from .specs import specification as spec_renderer
@@ -611,7 +630,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
                 evidence["draft_issues"] = spec_renderer.draft_issues(document)
         return {"passed": status in ("complete", "design_verified"), "status": status,
                 "next_skill": "readable-verilog-" + skill if skill else None, "implementation_target": target,
-                "comment_language": language, **evidence}
+                "comment_language": language, "code_style": style, **evidence}
 
     if questions:
         if confirm is not None:
@@ -871,7 +890,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         if candidates:
             return step("workspace", "select_sources", candidates=candidates, **evidence)
         return step("rtl-implement", "write_rtl", **evidence)
-    from .formatting.render import format_file, region_text
+    from .formatting.render import format_file, port_comments_from_sources, region_text
     from .checks.design import review
     from .verification.simulate import verify
     from .debugging.locate import diagnose
@@ -913,7 +932,7 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
     invocation = {"sources": [str(Path(p).resolve()) for p in sources],
                   "testbench": [str(Path(p).resolve()) for p in bench], "top": top,
                   "includes": [str(Path(p).resolve()) for p in includes],
-                  "markers": [pass_marker, fail_marker], "keep_layout": keep_layout}
+                  "markers": [pass_marker, fail_marker], "keep_layout": keep_layout, "code_style": style}
     # Includes and external simulation inputs are not covered by source hashes.
     # Reuse a recorded pass only for a self-contained simulation.
     reusable = bool(bench and top and not includes)
@@ -973,9 +992,11 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         return step("edit", status, missing_comments=missing_comments, **evidence)
     differences = []
     region_findings = []
+    port_comments = port_comments_from_sources(sources) if len(sources) > 1 else None
     for path in sources:
         try:
-            before, after = format_file(path, labels=labels, align_instance_columns=document.get("align_instance_columns", False))
+            before, after = format_file(path, labels=labels, port_comments=port_comments, style=style,
+                                        align_instance_columns=document.get("align_instance_columns", False))
         except MissingRegionTitle as error:
             return step("spec", "revise", path=str(spec), question=str(error))
         except (ValueError, UnicodeError) as error:
@@ -996,7 +1017,8 @@ def advance(work, artifacts, layout, confirm, reopen, sources, bench, top, inclu
         evidence["region_findings"] = region_findings
     if differences:
         if not keep_layout or not keep_layout.strip():
-            return step("format", "inspect_format", files=differences, **evidence)
+            return step("format", "inspect_format", files=differences,
+                        format_sources=invocation["sources"], **evidence)
         evidence["retained_layout"] = {"files": differences, "reason": keep_layout}
     parameter_names = [f for f in review_report["findings"] if f["rule"] == "parameter.prefix"
                        and Path(f["file"]).resolve() in owned_rtl]

@@ -73,7 +73,7 @@ REQUIRED = {
     "readable-verilog-generate-block": (),
     "readable-verilog-function": (),
     "readable-verilog-task": (),
-    "readable-verilog-format": ("scripts/formatting/render.py", "scripts/formatting/regions.py"),
+    "readable-verilog-format": ("scripts/formatting/render.py", "scripts/formatting/regions.py", "scripts/formatting/styles.py"),
     "readable-verilog-review": ("scripts/checks/design.py", "scripts/checks/structure.py", "scripts/checks/procedural_paths.py", "scripts/checks/comments.py"),
     "readable-verilog-verify": ("scripts/verification/simulate.py", "references/coverage-review.md"),
     "readable-verilog-debug": ("scripts/debugging/locate.py", "references/faults.md"),

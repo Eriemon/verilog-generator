@@ -2,7 +2,7 @@
 name: readable-verilog-edit
 description: Use when modifying, repairing or annotating existing Verilog. Start from real source, a requested behavior change, a diagnostic, or a failing waveform.
 metadata:
-  version: "v1.0.6"
+  version: "v1.0.7"
 ---
 
 # 修改与修复已有 RTL
@@ -19,6 +19,8 @@ metadata:
 4. 改名时列出“旧名 → 功能名 → 驱动与消费依据”。私有信号核对全部引用、层次探针和约束；公开端口/参数还需同步父实例具名关联、工程配置和 TB，保持位置语义。外部拼写已锁定时在边界映射；缺调用点则列出未核实范围。
 
 ## 注释和版本
+
+排版沿用已选的 `code_style`，普通单比特信号显式写位宽。仅切换风格时直接使用[格式化脚本](../readable-verilog-format/SKILL.md#风格转换)，不改运算过程。
 
 按[代码分类](../readable-verilog-classify/SKILL.md)整理改动范围内的职责分组，随修改同步核对模块头、区域标题、端口尾注和组说明。每个 always 与其紧邻注释一一对应，说明与修改后的更新条件一致。
 

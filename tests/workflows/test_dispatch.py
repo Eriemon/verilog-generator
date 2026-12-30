@@ -37,6 +37,17 @@ class DesignDispatch(unittest.TestCase):
         self.assertEqual(action["kind"], "write_manuals")
         self.assertEqual(action["design_manual"]["evidence"]["simulation"]["functional_verdict"], "pass")
 
+    def test_format_handoff_preserves_port_definition_sources(self):
+        from verilog_generator.dispatch import assign_skills
+        from verilog_generator.orchestration import next_action
+
+        result = assign_skills({"next_skill": "readable-verilog-format", "status": "inspect_format",
+                                "files": ["rtl/parent.v"], "format_sources": ["rtl/child.v", "rtl/parent.v"]})
+        action = next_action(result, {})
+        self.assertEqual(action["files"], ["rtl/parent.v"])
+        self.assertEqual(action["format_sources"], ["rtl/child.v", "rtl/parent.v"])
+        self.assertIn("--source", action["instruction"])
+
     def test_review_window_excludes_later_manual_samples(self):
         from verilog_generator.dispatch import review_section
         case = {"id": "hold", "inputs": [{"en": 0}, {"en": 1}],
@@ -269,6 +280,42 @@ class DesignDispatch(unittest.TestCase):
                 load_spec(path)
             with self.assertRaises(FileExistsError):
                 create_draft(["replacement"], path)
+
+    def test_style_question_and_project_scope(self):
+        from verilog_generator.orchestration import STYLE_QUESTION
+        for choice in ("compact", "relaxed"):
+            with self.subTest(style=choice), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                batch = dispatch(root, goal="设计接收器", spec_questions=["输入约束？"])
+                self.assertEqual(batch["spec_questions"].count(STYLE_QUESTION), 1)
+                self.assertEqual(batch["spec_questions"][0], "输入约束？")
+                self.assertEqual(dispatch(root)["spec_questions"], batch["spec_questions"])
+                self.assertIn("紧凑版（默认）", batch["next_action"]["question"])
+                path = Path(batch["path"])
+                create_draft(["receiver"], path)
+                original = path.read_bytes()
+                args = batch["next_action"]["after_user_reply"]["resume_after_work"]
+                if choice == "relaxed":
+                    args += ["--style", choice]
+                result = json.loads(subprocess.run(args, capture_output=True).stdout)
+                self.assertEqual(result["code_style"], choice)
+                self.assertEqual(dispatch(root)["task"]["code_style"], choice)
+                self.assertEqual(path.read_bytes(), original)
+                changed = dispatch(root, spec_questions=["再确认一下？"])
+                self.assertNotIn(STYLE_QUESTION, changed["spec_questions"])
+                self.assertEqual(changed["code_style"], choice)
+
+    def test_native_style_answer_is_bound_to_approved_batch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            first = dispatch(root, goal="测试", spec_questions=["数据速率？"], dsh_session="test")
+            create_draft(["receiver"], Path(first["path"]))
+            challenge = first["task"]["question_challenge"]
+            receipt = root / "reports/workflow" / f"spec-approval-{challenge}.json"
+            answer = {"id": "spec_2", "selected": [first["spec_questions"][1]["options"][1]]}
+            receipt.write_text(json.dumps({"session":"test", "challenge":challenge, "revision":None,
+                                           "approved":True, "call_id":"local-test", "answers":[answer]}))
+            self.assertEqual(dispatch(root, spec_answered=True)["code_style"], "relaxed")
 
     def test_comment_language_is_project_wide_and_resumes_from_spec(self):
         with tempfile.TemporaryDirectory() as tmp:

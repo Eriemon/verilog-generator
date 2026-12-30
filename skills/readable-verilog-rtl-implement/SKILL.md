@@ -2,7 +2,7 @@
 name: readable-verilog-rtl-implement
 description: Implement a complete Verilog-2001 module from a confirmed specification, including its ports, datapath, control and cycle timing. Use synthesizable RTL for FPGA or ASIC targets and a behavioral DUT for a simulation-only target.
 metadata:
-  version: "v1.0.6"
+  version: "v1.0.7"
 ---
 
 # RTL 模块实现
@@ -13,7 +13,7 @@ metadata:
 
 从已确认的规格识别协议端点。涉及协议端点时读取[总线技能](../readable-verilog-bus/SKILL.md)和对应协议页。RTL、父实例和 TB 使用已确认的完整端口名，共享时钟和厂商固定 formal 沿用接口契约。
 
-实例化时按[排版规则](../readable-verilog-format/SKILL.md)书写。每个具名参数或端口独占一行，按原接口分组和顺序绑定；需要列对齐时使用同一工程的 align_instance_columns 选择。
+实例化时按[排版规则](../readable-verilog-format/SKILL.md)书写。每个具名参数或端口独占一行，按原接口分组和顺序绑定。具名端口连接后写方向、子模块声明的位范围和原用途尾注，保留已有说明，定义不明时不猜。单比特端口、wire、reg 与具名端口尾注显式写位宽。按任务的 code_style 排版，紧凑版用 `[0:0]`，宽松版用 `[1 - 1 : 0]`。紧凑版保留 align_instance_columns 选项。
 
 1. 从规格和父实例确认模块名、参数、端口顺序、方向、signed 属性、位宽表达式、时钟/复位、优先级、接受条件及输出延迟。按域、接口和通道分组。数据、掩码和派生字段共用参数，核对默认配置及另一组合法展开。
 2. 按对象保存的量、触发的事件及消费者命名。区分计数值、目标和剩余量，区分请求、接受、忙与完成。保留有协议、速率或通道含义的数字，清除重复前缀、版本尾缀、匿名编号及仅含 tmp、dummy、signal 的主体。

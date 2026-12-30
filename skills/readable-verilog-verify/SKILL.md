@@ -2,12 +2,14 @@
 name: readable-verilog-verify
 description: Use when compiling Verilog-2001, running a self-checking testbench, or diagnosing the first compile, elaboration or simulation failure from tool output.
 metadata:
-  version: "v1.0.9"
+  version: "v1.1.0"
 ---
 
 # 编译与自检仿真
 
 ## 准备自检台
+
+测试台与 RTL 使用同一 `code_style`。按[排版规则](../readable-verilog-format/SKILL.md)处理端口、声明和被测实例，单比特显式写位宽，紧凑版为 `[0:0]`。
 
 撰写 Verilog TB 前同轮读取[代码压缩](../readable-verilog-compact/SKILL.md)。任务调用或循环体可按单条语句收紧；保留检查、报错和计数之间的顺序及采样时刻。
 

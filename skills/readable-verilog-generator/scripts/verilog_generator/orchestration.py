@@ -4,6 +4,9 @@ from pathlib import Path
 import sys
 
 
+STYLE_QUESTION = {"question": "Verilog 代码采用哪种排版风格？",
+                  "options": ["紧凑版（默认）", "宽松版（声明与实例分组对齐）"]}
+
 def task_contract(previous, spec, goal, design_only, protocols):
     if previous.get("task_type", "design") != "design":
         previous = {}
@@ -90,6 +93,13 @@ def workspace_handoff(action, lead_entry):
 
 def next_action(result, task):
     action = _stage_action(result, task)
+    if STYLE_QUESTION in result.get("spec_questions", []):
+        follow = action.get("after_user_reply", action)
+        follow["instruction"] += " 风格仅存入任务。宽松版在 --spec-answered 后加 --style relaxed，默认紧凑版。"
+    if result["status"] in {"write_rtl", "write_testbench", "inspect_format"}:
+        style = result.get("code_style", "compact")
+        action["code_style"] = style
+        action["instruction"] += f" 排版使用 format --style {style}，RTL 与测试台保持一致。"
     if result["status"] in {"await_confirmation", "await_precision_choice", "review_precision"}:
         return action
     if action["kind"] == "organize_workspace" and task.get("dsh_session"):
@@ -253,6 +263,10 @@ def _stage_action(result, task):
                 action["instruction"] += " 动笔前按寄存边界列出关键路径：循环是独立复制还是逐项依赖，动态索引、函数内算术和选择器如何串接。按约定延迟和吞吐决定并行、分拍或资源复用，再写 RTL。"
     if status == "inspect_format" and result.get("region_findings"):
         action["instruction"] = "按 files 预览排版差异，再按 region_findings 核对相关声明组的位置和归属。"
+    if status == "inspect_format" and result.get("format_sources"):
+        action["files"] = result["files"]
+        action["format_sources"] = result["format_sources"]
+        action["instruction"] += " 格式化 files 中的每个目标时，用 --source 逐个传入 format_sources，按子模块定义补齐具名端口尾注。"
     if result.get("always_advice"):
         action["instruction"] += " 按 always_advice 中的目标和采样关系决定是否拆块；需要时直接修改自维护 RTL，再用原激励对拍。"
     if result.get("path"):

@@ -2,7 +2,7 @@
 name: readable-verilog-classify
 description: Group Verilog ports, declarations, continuous assignments and processes by function, including integer, real and genvar declarations and nested scopes.
 metadata:
-  version: "v1.0.2"
+  version: "v1.0.3"
 ---
 
 # 按功能归类 RTL
@@ -55,18 +55,18 @@ metadata:
 module sample_register
 (
 	//----------------时钟与复位----------------//
-	input wire i_clk,                           // 采样时钟
-	input wire i_rst_n,                         // 低有效同步复位
+	input wire [0:0] i_clk,                     // 采样时钟
+	input wire [0:0] i_rst_n,                   // 低有效同步复位
 
 	//-----------------采样接口-----------------//
-	input wire i_valid,                         // 输入数据有效
+	input wire [0:0] i_valid,                   // 输入数据有效
 	input wire [7:0] i_data,                    // 待采样数据
-	output wire o_ready,                        // 本拍允许接受输入
+	output wire [0:0] o_ready,                  // 本拍允许接受输入
 
 	//--------------采样控制与读出--------------//
-	input wire i_enable,                        // 采样使能
+	input wire [0:0] i_enable,                  // 采样使能
 	output wire [7:0] o_data,                   // 已保存的数据
-	output wire o_parity                        // 已保存数据的异或校验位
+	output wire [0:0] o_parity                  // 已保存数据的异或校验位
 );
 
 	//----------------寄存器信号----------------//
@@ -75,7 +75,7 @@ module sample_register
 
 	//-----------------其他信号-----------------//
 	// 双方同时就绪时接受本拍输入。
-	wire sample_taken;                          // 输入有效且读出侧允许接受
+	wire [0:0] sample_taken;                    // 输入有效且读出侧允许接受
 
 	//---------------其他信号连线---------------//
 	// 采样条件：数据有效且本拍允许接收。

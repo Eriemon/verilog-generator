@@ -116,9 +116,9 @@ export function apply(ctx) {
     if (request.questions[0].id.startsWith('spec_')) {
       scopePrompts++
       if (scopePrompts === 1) {
-        const [first, second] = request.questions
+        const [first, second, style] = request.questions
         if (first.options[0].label !== '16 位有符号' || second.options[1].label !== '两帧') throw Error('Missing choices')
-        return {answers: [{id:first.id, selected:[first.options[0].label]}, {id:second.id, selected:[], custom:'可以'}]}
+        return {answers: [{id:first.id, selected:[first.options[0].label]}, {id:second.id, selected:[], custom:'可以'}, {id:style.id, selected:[style.options[1].label]}]}
       }
       if (request.questions.length !== 1 || request.questions[0].id !== 'spec_2') throw Error('Repeated answered choice')
       return {answers:[{id:'spec_2', selected:[], custom:'使用深度为 4 的 FIFO'}]}
@@ -190,7 +190,7 @@ export function apply(ctx) {
         self.assertEqual(result["answered"]["answers"][0]["selected"], ["16 位有符号"])
         self.assertEqual(result["answered"]["answers"][1]["custom"], "使用深度为 4 的 FIFO")
         self.assertEqual(result["answered"], result["replayed"])
-        self.assertEqual([a["id"] for a in result["answered"]["answers"]], ["spec_1", "spec_2"])
+        self.assertEqual([a["id"] for a in result["answered"]["answers"]], ["spec_1", "spec_2", "spec_3"])
         continuation = result["answered"]["next_action"]
         self.assertEqual(continuation["kind"], "prepare_spec")
         self.assertIn("--spec-answered", continuation["resume_after_work"])

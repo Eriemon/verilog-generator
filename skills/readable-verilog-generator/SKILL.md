@@ -2,7 +2,7 @@
 name: readable-verilog-generator
 description: Route RTL requests before starting work. Use for new designs, debugging existing RTL from source and failure evidence, or optimizing existing RTL against a baseline. Coordinate the host Goal and verified delivery.
 metadata:
-  version: "v1.4.4"
+  version: "v1.4.5"
 ---
 
 # RTL 设计调度器
@@ -18,6 +18,8 @@ metadata:
 ```
 
 规格选题、协议查阅与其他阶段准备从首次回执开始；按 `next_action.required_entries` 同轮装载当前阶段所需技能。解释器缺失、命令报错或回执信息不足时，再查对应运行时说明、命令帮助或参考页。
+
+首次规格问答包含代码风格选择，紧凑版 compact 为默认，宽松版 relaxed 对齐端口、声明、参数和实例。已指定时直接沿用，不重复询问。取得答复后在 `--spec-answered` 续跑命令中传 `--style relaxed` 或 `--style compact`。选择保存在当前设计任务的 `code_style`，不写入规格 JSON。RTL 和测试台按同一风格调用[格式化](../readable-verilog-format/SKILL.md)。
 
 新设计首次 dispatch 即可带上本批具体规格问题。若返回 `select_spec_questions`，直接提交选题；需求已给全时运行 `argv_if_scope_known`。待答阶段只展示问题。答复后的 `resume_after_work` 负责校验、绘图和送审。
 

@@ -4,7 +4,7 @@ Design, review and verify Verilog-2001 modules in DeepSeek Harness. Check timing
 
 [中文项目主页](https://github.com/Eriemon/verilog-generator) · [English guide](https://github.com/Eriemon/verilog-generator/blob/main/README-EN.md)
 
-## 安装
+## v3.7.2 安装
 
 本插件面向 DeepSeek Harness（DSH），随包提供 Verilog 技能、运行时定位工具和规格确认工具。当前包声明的 DSH 版本为 `0.2.2-rc.5`。
 
@@ -25,11 +25,6 @@ dsh plugin --profile web add dsh-readable-verilog
 ```
 
 [总调度器](skills/readable-verilog-generator/SKILL.md)会先确认接口和验收条件。检查完规格书中的时序图和示例后，确认当前版本即可开始建模。
-
-## v3.7.1
-
-- **覆盖率核查**。核对代码、功能、断言和需求等覆盖指标，提示计数和比例疑点，保留原始报告及核查依据。
-- **实现手册**。按已有资料展示测试台、仿真结果、资源与时序。仅在条件满足时估算内部 Fmax。优化表格居中、目录与分页。
 
 ## v3.7.0
 

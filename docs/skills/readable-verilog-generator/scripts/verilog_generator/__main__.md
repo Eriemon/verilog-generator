@@ -73,3 +73,7 @@ compact_report 的 brief 回执保留 stage_progress（当前阶段和编号）�
 review 默认写回可定位的标题和尾注对齐，随后报告剩余问题。--check-only 用于只读分析；两种模式均输出 always 多目标建议。
 
 dispatch 的 `--precision-search ACTION TOKEN` 接收当前交接中的动作和一次性标识。yes、no 为用户选择，run 在有授权并准备好输入时执行，keep 表示保留当前规格。main 仅转交参数，授权状态和基准核对由 dispatch 负责。brief 输出保留 next_action 的命令和输入位置。
+
+格式化命令的 `--source` 可以重复。只在完整格式化时读取目标与指定文件建立端口定义索引，预览和 `--write` 都只针对位置参数指定的文件。缺少外部清单时只使用同文件定义。区域检查和仅修正区域不需要子模块。
+
+format --style compact 或 relaxed 直接选择排版方式，独立调用缺省为 compact。dispatch --style 使用相同选项，但未传时沿用任务的选择。两者不写规格，--check-regions 与 --regions-only 不执行位宽转换。

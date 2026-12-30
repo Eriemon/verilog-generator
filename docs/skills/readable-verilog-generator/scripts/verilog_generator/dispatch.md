@@ -117,3 +117,11 @@ run 从工作流目录的 precision-input-<基准摘要>.json 读取显式范围
 ## 手册阶段复用报告
 
 `advance` 在外部仿真交接、`finish` 在外部综合交接时列出本工程已有的报告候选路径。路径本身不证明验收成功，原有 verify_external、synthesize_external 仍由宿主验收。内置流程通过后向 publish 传递本版确认的规格和源码清单，缺少资料说明时返回 write_manuals。单独补充已有文档时使用 manual 命令，避免为写手册重复调用仿真器。
+
+通过结构与说明检查后，`advance` 用本轮多文件 sources 建立一次只读端口索引，供每个格式化候选复用。差异交给 inspect_format 时，files 是候选目标，format_sources 是解析端口声明所需的完整源码清单。保留既有 keep_layout 处理。
+
+## 代码风格
+
+新设计登记第一批规格问题时，dispatch 在已有问题后加入 STYLE_QUESTION。显式传入 --style 或已有选择时不重复加入。spec_answered 生效时记录 task.json 的 code_style，无选择时取 compact。DSH 会话先由 require_dsh_answer 校验会话、挑战和调用标识，再从同一题批的答案读取选择。正式送审仍要求对应规格摘要和确认回执。
+
+advance 在阶段回执传递 code_style。排版预览和仿真调用身份使用同一值，防止切换风格后复用跳过排版检查的旧回执。选择不改变 Spec JSON 或模型摘要。

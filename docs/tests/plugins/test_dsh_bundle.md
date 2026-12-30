@@ -21,3 +21,5 @@ HarnessBundle 在临时目录从仓库构建 npm 归档，核对版本、patch�
 正式确认的双模块用例核对 brief 中有两张送审表，确认卡的 detail 包含同一份完整 question。
 
 `test_pack_uses_plugin_readme_with_versioned_links` 读取实际 TGZ 的插件清单和 README，移除本版文档和媒体 URL 前缀后与插件首页源稿逐字比较。核对简介包含精度分析、安装命令使用包名、亮点标题匹配版本、视频指向 GitHub 演示区，且演示 GIF、总技能入口与代码块完整。
+
+交互测试在首批具体问题后回答新增的排版风格项，检查补问只展示未答题，重放仍保留原题号及顺序。

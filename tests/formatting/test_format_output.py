@@ -90,9 +90,9 @@ endmodule"""
         for title, port in (("全局信号", "input i_clk"), ("基态装载", "input i_basis_we"),
                             ("LOAD", "input i_load_we"), ("用户接口", "output o_busy"),
                             ("AXIS接口", "input i_axis_tready")):
-            self.assertIn(banner(title) + "\n\t" + port, result)
-        self.assertIn("input i_axis_tready,\n\toutput o_axis_tvalid", result)
-        self.assertIn("input i_x", format_text("module m(i_x);input i_x;endmodule"))
+            self.assertIn(banner(title) + "\n\t" + port.replace(" ", " [0:0] "), result)
+        self.assertIn("input [0:0] i_axis_tready,\n\toutput [0:0] o_axis_tvalid", result)
+        self.assertIn("input [0:0] i_x", format_text("module m(i_x);input i_x;endmodule"))
         self.assertEqual(region_text(result), (result, []))
         self.assertEqual(format_text(result), result)
 
@@ -112,7 +112,7 @@ always @(posedge clk) if(z_enable) z_count <= ~z_count;
 always @(posedge clk) a_sample <= a_event;
 endmodule"""
         rendered = format_text(src)
-        for before, after in (("reg z_count;", "reg a_sample;"), ("wire z_enable;", "wire a_event;"),
+        for before, after in (("reg [0:0] z_count;", "reg [0:0] a_sample;"), ("wire [0:0] z_enable;", "wire [0:0] a_event;"),
                               ("assign z_enable = data;", "assign a_event = z_count;"),
                               ("~z_count;", "always@")):
             self.assertIn(before + "\n\n\t" + after, rendered)
@@ -266,7 +266,7 @@ endmodule"""
         source = ("module source;\n// 请求寄存器\nreg captured;\nendmodule // 发送端\n\n"
                   + history + "module sink; endmodule\n")
         result = format_text(source)
-        self.assertRegex(result, r"//-+寄存器信号-+//\n\t// 请求寄存器\n\treg captured;")
+        self.assertRegex(result, r"//-+寄存器信号-+//\n\t// 请求寄存器\n\treg \[0:0\] captured;")
         self.assertIn(history + "module sink", result)
         self.assertEqual(result.count("// Module Name: sink"), 1)
         self.assertEqual(format_text(result), result)
@@ -309,18 +309,18 @@ endmodule"""
         source = "module tap(input clk,input d,output reg y);reg a,b;always @(posedge clk)begin a<=d;b<=a;y<=b;end endmodule"
         output = format_text(source)
         self.assertEqual(output.count("always"), 1)
-        self.assertIn("reg a;", output)
-        self.assertIn("reg b;", output)
-        self.assertNotIn("reg a =", output)
+        self.assertIn("reg [0:0] a;", output)
+        self.assertIn("reg [0:0] b;", output)
+        self.assertNotIn("reg [0:0] a =", output)
         self.assertEqual(format_text(output), output)
         self.assertLess(output.index("a <= d"), output.index("b <= a"))
-        self.assertLess(output.index("input clk"), output.index("input d"))
+        self.assertLess(output.index("input [0:0] clk"), output.index("input [0:0] d"))
 
     def test_group_spacing_and_trailing_anchor(self):
         source = ("module regs;\n//--------命令寄存器--------//\n// 请求\nreg valid; // 请求待处理\n\n"
                   "// 应答\nreg done; // 应答已完成\nendmodule\n")
         text = format_text(source)
-        self.assertIn("\n\n\t// 应答\n\treg done;", text)
+        self.assertIn("\n\n\t// 应答\n\treg [0:0] done;", text)
         banner = next(line for line in text.splitlines() if "命令寄存器" in line)
         # 当前中文题名中的五个汉字各占两个显示列，Tab 按四列展开。
         column = len(banner.expandtabs(4).rsplit("//", 1)[0]) + len("命令寄存器")
@@ -328,6 +328,261 @@ endmodule"""
             if line.lstrip().startswith("reg "):
                 self.assertEqual(line.expandtabs(4).index("//"), column)
         self.assertEqual(format_text(text), text)
+
+    def test_short_assignments_ignore_neighbor_width_and_quoted_directives(self):
+        expr = " + ".join(["source_word"] * 18)
+        for statement in ("localparam integer SIZE =", "parameter WIDTH =", "wire ready =",
+                          "assign result =", "always @(posedge clk) result <=", "initial result ="):
+            for gap in (" ", "\n\t\t"):
+                with self.subTest(statement=statement, gap=gap):
+                    text = ("module m;\n// " + "长" * 70 + " `MODE`\n"
+                            f"wire other = {expr};\n{statement}{gap}1;\n"
+                            'initial $display("`FLAG // `ifdef");\nendmodule\n')
+                    result = format_text(text)
+                    self.assertIn("result <= 1;" if "posedge" in statement else statement.replace("wire ", "wire [0:0] ") + " 1;", result)
+                    self.assertIn('"`FLAG // `ifdef"', result)
+                    self.assertNotIn("region.skipped", {r["rule"] for r in region_text(text)[1]})
+                    self.assertEqual(format_text(result), result)
+
+    def test_wrap_uses_complete_display_width_and_binary_breaks(self):
+        for lhs, indent, suffix in (("assign value = ", 1, ""), ("value <= ", 2, "end\n")):
+            for size in (99, 100, 101):
+                with self.subTest(lhs=lhs, size=size):
+                    head = "module m;\n" + ("always @(posedge clk) begin\n" if suffix else "")
+                    operand = "operand" + "x" * (size - 4 * indent - len(lhs + "a + operand;"))
+                    statement = lhs + "a + " + operand + ";"
+                    text = head + statement + "\n" + suffix + "endmodule\n"
+                    result = format_text(text)
+                    expected = statement if size <= 100 else statement.replace(" + ", "\n" + "\t"*indent + "+ ")
+                    self.assertIn("\t"*indent + expected, result)
+                    self.assertEqual(format_text(result), result)
+        text = 'module m; assign a = b + "' + "中"*44 + '"; endmodule'
+        self.assertIn('assign a = b\n\t+ "', format_text(text))
+        long = "y" * 105
+        self.assertIn("assign a = -" + " " + long + ";", format_text(f"module m; assign a = -{long}; endmodule"))
+
+    def test_only_safe_assignment_gaps_change_around_directives(self):
+        source = ("`define SET(a) a = \\\n\t1;\n"
+                  '`include "defs.vh"\nmodule m;\n'
+                  "/*\n`ifdef NOT_REAL\nx =\n  1;\n*/\n"
+                  "\tparameter WIDTH =\n\t\t8;\n"
+                  "\tlocalparam integer SIZE =\n\t\t1;\n"
+                  "`ifdef OPTION\nwire k =\n  1;\n`else\nwire k =\n  0;\n`endif\n"
+                  "\tassign out =\n\t\tk + 1;\n"
+                  "\talways @(posedge clk) state <=\n\t\t1'b0;\n"
+                  "\tassign untouched =\n\t\t`VALUE;\n"
+                  "\tassign documented = // keep\n\t\t1;\n"
+                  "\tassign too_long =\n\t\t" + "a"*88 + ";\n"
+                  "\t`CALL(\n\t\tstate =\n\t\t0;\n\t)\nendmodule\n")
+        expected = source
+        for start in ("parameter WIDTH =", "localparam integer SIZE =", "assign out =", "state <="):
+            expected = expected.replace(start + "\n\t\t", start + " ")
+        for newline in ("\n", "\r\n"):
+            raw = source.replace("\n", newline)
+            result = format_text(raw)
+            self.assertEqual(result, expected.replace("\n", newline))
+            self.assertEqual(format_text(result), result)
+            self.assertEqual(region_text(raw)[0], raw)
+
+    def test_preserve_line_sensitive_macros_and_real_conditionals(self):
+        source = "module m;\nwire x =\n  1;\n`ifdef TEST\nwire y = `VALUE;\n`endif\nendmodule\n"
+        self.assertEqual(format_text(source), source.replace("x =\n  1;", "x = 1;"))
+        numbered = source.replace("`VALUE", "`__LINE__")
+        self.assertEqual(format_text(numbered), numbered)
+        plain = "module m;\n/*\n`ifdef SAMPLE\n`endif\n*/\nwire x =\n  1;\nendmodule\n"
+        self.assertIn("wire [0:0] x = 1;", format_text(plain))
+
+    def test_named_ports_use_formal_ranges_and_keep_notes(self):
+        source = """module top;
+generate if (1) begin : g
+    lane #(.WIDTH(SIZE)) u(.x(a), .y(b), // keep original
+        .en(valid), .q(bus[i]), .pad(), .undocumented(c));
+end endgenerate
+lane other(a,b,en,y,pad,c);
+endmodule
+module lane #(parameter WIDTH=4)(
+    input wire [WIDTH - 1:0] x, // 第一操作数
+    y, // 第二操作数
+    input en, // 使能
+    output reg [0:WIDTH - 1] q, // 计算结果
+    inout wire pad, // 双向端口
+    input undocumented
+);
+endmodule"""
+        for align in (False, True):
+            result = format_text(source, align_instance_columns=align)
+            mapping = [row.strip() for row in result.splitlines() if row.lstrip().startswith(".")]
+            self.assertEqual([row.partition("//")[2].strip() for row in mapping],
+                             ["", "input [WIDTH - 1:0]，第一操作数", "keep original",
+                              "input [0:0]，使能", "output [0:WIDTH - 1]，计算结果", "inout [0:0]，双向端口", ""])
+            columns = {display_width(row.split("//")[0]) for row in mapping if "//" in row}
+            self.assertEqual(len(columns), 1)
+            self.assertIn("lane other(a, b, en, y, pad, c);", result)
+            self.assertEqual(format_text(result, align_instance_columns=align), result)
+
+    def test_named_port_last_item_and_ambiguous_definitions(self):
+        leaf = """module counter(clk, q);
+input clk; // 工作时钟
+output [7:0] q; // 采样计数
+endmodule
+"""
+        top = """module top;
+counter u(.clk(c),.q(out)), v(.clk(d),.q());
+unknown u2(.clk(c),.q(out));
+endmodule
+"""
+        result = format_text(leaf + top)
+        self.assertEqual(result.count("// input [0:0]，工作时钟"), 2)
+        self.assertEqual(result.count("// output [7:0]，采样计数"), 2)
+        self.assertEqual(format_text(result), result)
+        self.assertNotIn("// input [", format_text(leaf + leaf + top))
+        self.assertNotIn("// output [", format_text(top))
+
+    def test_mapping_comments_do_not_copy_tool_directives_or_duplicate_block_notes(self):
+        source = """module leaf(input a, // operation
+input b, // synthesis translate_off
+output c // result
+);
+endmodule
+module top;
+leaf u(.a(x), /* existing */ .b(y), .c(z));
+endmodule"""
+        result = format_text(source)
+        self.assertEqual(format_text(result), result)
+        self.assertEqual(result.count("/* existing */"), 1)
+        self.assertEqual(result.count("translate_off"), 1)
+        self.assertNotIn("input [0:0]，operation", result)
+        self.assertIn("output [0:0]，result", result)
+
+    def test_cli_explicit_port_sources_are_read_only(self):
+        import contextlib
+        import io
+        import tempfile
+        from verilog_generator.__main__ import main
+
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)/"parent.v"
+            child = Path(temp)/"child.v"
+            text = "module parent; data_path u(.din(a), .dout(z)); endmodule\n"
+            definition = ("module data_path(input [N-1:0] din, // 载荷\n"
+                          "output dout // 就绪\n); endmodule\n")
+            parent.write_text(text, encoding="utf8")
+            child.write_text(definition, encoding="utf8")
+            args = ["format", str(parent), "--source", str(child), "--source", str(parent)]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(args), 0)
+                self.assertEqual(parent.read_text(encoding="utf8"), text)
+                self.assertIn("// input [N - 1:0]，载荷", output.getvalue())
+                self.assertEqual(main([*args, "--write"]), 0)
+            self.assertEqual(child.read_text(encoding="utf8"), definition)
+            self.assertIn("// output [0:0]，就绪", parent.read_text(encoding="utf8"))
+            compact = parent.read_bytes()
+            with contextlib.redirect_stdout(io.StringIO()) as diff:
+                self.assertEqual(main(args), 0)
+                self.assertEqual(diff.getvalue(), "")
+                self.assertEqual(main([*args, "--style", "relaxed", "--write"]), 0)
+                self.assertIn("[N       - 1 : 0]，载荷", parent.read_text(encoding="utf8"))
+                self.assertEqual(main([*args, "--style", "compact", "--write"]), 0)
+                self.assertEqual(parent.read_bytes(), compact)
+                self.assertEqual(child.read_text(encoding="utf8"), definition)
+
+    def test_styles_round_trip_and_protect_logic(self):
+        source = """module block #(parameter integer C_WIDTH=16, parameter [1:0] C_MODE=0)(
+input wire i_clk, // 时钟
+input wire [C_WIDTH-1:0] i_data, // 载荷
+output reg [7:0] o_data // 输出
+);
+localparam integer COUNT = 2;
+localparam integer DEPTH_LIMIT = 8;
+reg signed [7:0] a;
+reg b;
+wire [0:7] forward;
+wire [15:8] high;
+reg [3:0] mem [0:31];
+integer k;
+genvar j;
+assign high = i_data[15:8];
+always @(posedge i_clk) begin
+    if(b)o_data <= i_data[7:0];
+end
+endmodule"""
+        compact = format_text(source)
+        relaxed = format_text(source, style="relaxed")
+        self.assertIn("input wire [0:0] i_clk,", compact)
+        self.assertIn("reg [0:0] b;", compact)
+        self.assertIn("input   wire    [1       - 1 : 0] i_clk,", relaxed)
+        self.assertIn("input   wire    [C_WIDTH - 1 : 0] i_data,", relaxed)
+        self.assertIn("reg     signed  [8       - 1 : 0] a;", relaxed)
+        self.assertIn("[4       - 1 : 0] mem[0:31];", relaxed)
+        self.assertEqual(len({line.index("=") for line in relaxed.splitlines() if "localparam " in line}), 1)
+        self.assertIn("[0 : 7]", relaxed)
+        self.assertIn("[15 : 8]", relaxed)
+        for text in (compact, relaxed):
+            for piece in ("integer k;", "genvar j;", "assign high = i_data[15:8];",
+                          "always@(posedge i_clk)begin", "if(b)o_data <= i_data[7:0];"):
+                self.assertIn(piece, text)
+            self.assertEqual(format_text(text, style="compact"), compact)
+            self.assertEqual(format_text(text, style="relaxed"), relaxed)
+
+    def test_relaxed_mappings_and_comments_roundtrip(self):
+        source = """module parent;
+leaf #(.WIDTH(SIZE)) u(.val(a), .en(enable), .out(z));
+endmodule
+module leaf #(parameter WIDTH=4)(
+input wire [WIDTH - 1:0] val, // 输入
+input wire en, // 使能
+output wire [3:0] out // 输出
+);
+endmodule"""
+        compact = format_text(source)
+        relaxed = format_text(compact, style="relaxed")
+        self.assertIn(") u (", relaxed)
+        self.assertIn("// input  [1       - 1 : 0]，使能", relaxed)
+        self.assertIn("// output [4       - 1 : 0]，输出", relaxed)
+        self.assertIn("// input [0:0]，使能", compact)
+        rows = [s for s in relaxed.splitlines() if s.lstrip().startswith((".val", ".en", ".out"))]
+        for delimiter in ("(", ")", "//", "[", "]"):
+            self.assertEqual(len({s.index(delimiter) for s in rows}), 1)
+        self.assertEqual(format_text(relaxed, style="compact"), compact)
+        self.assertEqual(format_text(relaxed, style="relaxed"), relaxed)
+
+    def test_wide_group_comment_anchor_survives_review(self):
+        from verilog_generator.checks.structure import signal_comments
+        from verilog_generator.rtl.parse import parse_text
+        src = """module t(
+input wire [C_VERY_LONG_WIDTH_PARAMETER-1:0] i_left_operation, // 左操作数
+input wire i_run, // 开始
+output reg o_result // 结果
+);
+wire #1 delayed;
+endmodule"""
+        text = format_text(src, style="relaxed")
+        self.assertIn("wire [0:0] #1 delayed;", text)
+        for value, expected in ((text, 0), (text.replace("// 开始", " // 开始"), 1)):
+            tree = parse_text(value)
+            issues = list(signal_comments(tree.root, tree.sourceManager, {}, {}))
+            self.assertEqual(sum(rule == "port.comment_alignment" for _,rule,_,_ in issues), expected)
+
+    def test_integer_port_comments_do_not_claim_a_single_bit(self):
+        src = ("module measure(output integer count // 采样次数\n); endmodule\n"
+               "module wrapper; measure u(.count(result)); endmodule\n")
+        for style in ("compact", "relaxed"):
+            result = format_text(src, style=style)
+            self.assertIn("// output integer，采样次数", result)
+            self.assertEqual(format_text(result, style=style), result)
+
+    def test_style_does_not_rewrite_macro_or_non_signal_types(self):
+        raw = "`define FLAG x\\\n + 1\nmodule m;\n`ifdef USE\nwire a;\n`else\nreg b;\n`endif\nendmodule\n"
+        for style in ("compact", "relaxed"):
+            self.assertEqual(format_text(raw, style=style), raw)
+            text = format_text("module m; localparam P=1; time t; real v; integer k; wire signed s; endmodule", style=style)
+            self.assertNotIn("localparam [", text)
+            self.assertIn("time t;", text)
+            self.assertIn("real v;", text)
+            self.assertIn("integer k;", text)
+        with self.assertRaises(ValueError):
+            format_text("module m;endmodule", style="other")
 
     def test_conditional_source(self):
         source = "`ifdef FEATURE\nmodule tap; reg a,b; endmodule\n`endif\n"

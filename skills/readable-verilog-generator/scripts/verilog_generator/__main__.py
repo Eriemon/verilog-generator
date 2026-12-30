@@ -125,6 +125,8 @@ def main(argv=None):
     manuals.add_argument("--export", action="store_true")
     fmt = sub.add_parser("format", help="比较或写回排版结果")
     fmt.add_argument("file", type=Path)
+    fmt.add_argument("--source", type=Path, action="append", default=[], help="读取子模块端口定义，可重复；只格式化目标文件")
+    fmt.add_argument("--style", choices=("compact", "relaxed"), default="compact", help="排版风格，默认 compact")
     fmt.add_argument("--spec", type=Path, help="按工程规格中的注释语言生成和检查区域标题")
     fmt.add_argument("--align-instance-columns", action="store_true", help="分组对齐具名实例参数和端口映射的括号")
     mode = fmt.add_mutually_exclusive_group()
@@ -169,6 +171,7 @@ def main(argv=None):
     flow = sub.add_parser("dispatch", help="判定任务并调度新设计、已有 RTL 排错或优化")
     flow.add_argument("--blocked-markdown", type=Path, help="完整任务仿真受阻时的 Markdown 路径")
     flow.add_argument("--work-dir", type=Path, required=True)
+    flow.add_argument("--style", choices=("compact", "relaxed"), help="保存当前设计的代码风格，默认 compact")
     flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
     flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
     discussion = flow.add_mutually_exclusive_group()
@@ -222,7 +225,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "format":
-            from .formatting.render import format_file, region_text
+            from .formatting.render import format_file, port_comments_from_sources, region_text
             labels = None
             align_columns = args.align_instance_columns
             if args.spec:
@@ -239,7 +242,9 @@ def main(argv=None):
                 if not checked:
                     return 2
                 return 1 if findings else 0
-            before, after = format_file(args.file, args.write, args.regions_only, labels=labels, align_instance_columns=align_columns)
+            comments = port_comments_from_sources([args.file, *args.source]) if args.source and not args.regions_only else None
+            before, after = format_file(args.file, args.write, args.regions_only, labels=labels,
+                                        align_instance_columns=align_columns, port_comments=comments, style=args.style)
             if args.write:
                 print(f"> INFO: [Format] {args.file}")
             else:
@@ -257,7 +262,7 @@ def main(argv=None):
             report = dispatch(args.work_dir, args.confirm, args.reopen, args.source, args.testbench,
                               args.top, args.include, args.keep_layout, args.pass_marker, args.fail_marker, args.protocol, args.design_only,
                               args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session,
-                              precision_search=args.precision_search)
+                              precision_search=args.precision_search, style=args.style)
             if "simulation" in report and not report["simulation"]["passed"]:
                 from .blocked_report import record_simulation_blocker
                 record_simulation_blocker(report, report["simulation"], args.blocked_markdown or
