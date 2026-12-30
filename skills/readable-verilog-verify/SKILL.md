@@ -2,7 +2,7 @@
 name: readable-verilog-verify
 description: Use when compiling Verilog-2001, running a self-checking testbench, or diagnosing the first compile, elaboration or simulation failure from tool output.
 metadata:
-  version: "v1.0.8"
+  version: "v1.0.9"
 ---
 
 # 编译与自检仿真

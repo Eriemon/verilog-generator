@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.7.0" src="https://img.shields.io/badge/version-v3.7.0-8ce85d">
+  <img alt="VERSION v3.7.1" src="https://img.shields.io/badge/version-v3.7.1-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -65,6 +65,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | --- | --- |
+| **v3.7.1** | The Manual now draws on available simulation, coverage, utilization and timing reports, including estimated internal Fmax when supported. Coverage checks flag inconsistent counts and scores across code, functional, assertion and requirements coverage. Simulation results and coverage goals are assessed separately. Spec and Manual tables and pagination are improved. |
 | **v3.7.0** | New precision analysis and quantization search compare candidate bit widths and errors before RTL implementation. The Spec now covers calculations, pipeline pseudocode and architecture diagrams. The Manual explains how to integrate, implement and verify the design. Both PDFs improve navigation, figures, tables, equations and citations. |
 | **v3.7.0**<br>Pre-release | At users’ request, this release adds independently installable EDA skills for FPGA tools from Anlogic, Gowin, eHiway, Efinix, Pango, Hercules Microelectronics, Lattice and Microchip, covering project creation, IP configuration, simulation, timing and board-level debug. The agent can also invoke AMD/Xilinx Ross AI and Altera QuartusIQ skills on demand. Users can ask the agent to install the skills they need from the official AMD/Xilinx repository or the official Altera skills package. |
 | **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
@@ -186,7 +187,7 @@ dsh plugin --profile web add dsh-readable-verilog
 For this checkout, run `python tools/package_dsh_plugin.py --out-dir dist`, then run the command below from `dist`. For a published version, use the TGZ filename from [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases).
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.7.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.7.1.tgz
 ```
 
 ## Before you start
@@ -329,7 +330,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.7.0},
+  version      = {3.7.1},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

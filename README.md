@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.7.0" src="https://img.shields.io/badge/version-v3.7.0-8ce85d">
+  <img alt="VERSION v3.7.1" src="https://img.shields.io/badge/version-v3.7.1-8ce85d">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -65,6 +65,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v3.7.1** | 手册按已有报告展示仿真、覆盖率、综合与实现资源、时序及内部估算 Fmax。新增代码、功能、断言和需求等覆盖率核查，保留原始数据，区分仿真通过与覆盖达标。优化 Spec 和 Manual 的表格对齐及分页。 |
 | **v3.7.0** | 新增精度分析与量化位宽搜索，可在编写 RTL 前比较候选位宽和误差。Spec 补充计算推导、流水线伪代码和架构图，Manual 按模块使用、详细设计和验证流程独立编写。优化两册 PDF 的目录导航、图表、公式和参考资料。 |
 | **v3.7.0**<br>测试版 | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
@@ -192,7 +193,7 @@ dsh plugin --profile web add dsh-readable-verilog
 使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.7.0.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.7.1.tgz
 ```
 
 ## 需要准备什么
@@ -333,7 +334,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.7.0},
+  version      = {3.7.1},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}
