@@ -1,0 +1,3612 @@
+{
+  "schema": "readable-verilog-spec",
+  "name": "i2s_tx",
+  "comment_language": "Chinese",
+  "implementation_target": {
+    "kind": "fpga",
+    "simulator": "iverilog"
+  },
+  "description": "# 双声道 I²S 主发送器\n\n## 引言\n\n本例说明如何把同时到达的左右声道样本变成连续的串行音频帧。发送端提供位时钟与字选择信号，接收端按位时钟上升沿取数。示例只涉及数字接口和逻辑时序。\n\n## 模块概述\n\n每帧含左右两个 32 位时隙。时隙首位为零，下一位开始传输补码样本的最高位，低位发完后补零。单级缓冲把系统时钟域内的提交动作和帧边界分开。\n\n### 主要技术指标\n\n| 项目 | 技术指标 |\n| --- | --- |\n| 样本格式 | 双声道，8 至 24 位补码，默认 16 位 |\n| 位时钟 | 系统时钟偶数分频，稳态占空比 50% |\n| 一帧 | 64 个 BCLK，左右声道各 32 位 |\n| 有效载荷 | 每帧两份样本，最高位先行 |\n| 空缓冲 | 重复上一帧，复位后首次欠载发送零 |\n| 示例帧率 | 系统时钟 12.288 MHz、四分频时为 48 kHz |\n\n## 结论\n\n一个帧边界只使用此前已经提交的左右样本。若每组样本都必须发送，上游应在相邻帧边界之间仅提交一次，并在目标边界前至少一个系统时钟沿完成提交。",
+  "parameters": [
+    {
+      "name": "C_SAMPLE_BITS",
+      "default": 16,
+      "range": "8 至 24",
+      "meaning": "单声道有效位数",
+      "affects": "决定两路输入位宽和时隙尾部补零长度。"
+    },
+    {
+      "name": "C_BCLK_DIV",
+      "default": 4,
+      "range": "2 至 1024 的偶数",
+      "meaning": "位时钟分频比",
+      "affects": "决定半周期计数终值与帧率，不改变每帧的位数。"
+    }
+  ],
+  "bus_interfaces": [
+    {
+      "name": "i2s_tx_link",
+      "protocol": "I2S",
+      "role": "master-transmitter",
+      "clock": "i_clk",
+      "transfer": "发送端在 BCLK 下降沿更新 WS 和 SD，接收端在上升沿采样。WS 切换后先采一位零，再采新声道最高位。"
+    }
+  ],
+  "ports": [
+    {
+      "name": "i_clk",
+      "direction": "input",
+      "width": 1,
+      "role": "系统时钟，分频产生 BCLK 并驱动全部寄存器",
+      "condition": "上升沿采样输入并更新输出；BCLK 周期为 C_BCLK_DIV 个 i_clk 周期。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "clock",
+      "active": "both"
+    },
+    {
+      "name": "i_rst_n",
+      "direction": "input",
+      "width": 1,
+      "role": "同步低有效复位",
+      "condition": "上升沿采样；为低时清零分频计数、帧位计数、帧移位寄存器、样本缓冲与全部输出，优先于样本采集。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "reset",
+      "active": "low"
+    },
+    {
+      "name": "i_audio_left",
+      "direction": "input",
+      "width": "C_SAMPLE_BITS",
+      "role": "左声道样本，二进制补码，MSB 先发",
+      "condition": "i_audio_valid 为高的沿写入样本缓冲；被采用的样本在之后的帧边界移出。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "data",
+      "active": "data"
+    },
+    {
+      "name": "i_audio_right",
+      "direction": "input",
+      "width": "C_SAMPLE_BITS",
+      "role": "右声道样本，二进制补码，MSB 先发",
+      "condition": "与 i_audio_left 同拍写入同一缓冲，二者总是一起提交。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "data",
+      "active": "data"
+    },
+    {
+      "name": "i_audio_valid",
+      "direction": "input",
+      "width": 1,
+      "role": "样本写使能",
+      "condition": "非复位上升沿有效时同时锁存左右样本。帧边界同拍提交的样本留给下一帧，重复写入覆盖尚未发送的数据。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "control",
+      "active": "high"
+    },
+    {
+      "name": "o_i2s_bclk",
+      "direction": "output",
+      "width": 1,
+      "role": "I2S 位时钟 BCLK，占空比固定 50%",
+      "condition": "稳态每半个分频周期翻转一次。复位后从低电平启动，首帧装载时保持低电平。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "clock",
+      "active": "both"
+    },
+    {
+      "name": "o_i2s_ws",
+      "direction": "output",
+      "width": 1,
+      "role": "声道选择",
+      "condition": "帧位 0 至 31 为低，对应左声道。帧位 32 至 63 为高，对应右声道。帧首和换声道时同时输出延迟位。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "control",
+      "active": "both"
+    },
+    {
+      "name": "o_i2s_sd",
+      "direction": "output",
+      "width": 1,
+      "role": "I2S 串行数据，MSB 先发",
+      "condition": "在 BCLK 下降沿更新并保持整个 BCLK 周期；对端在上升沿采样。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "data",
+      "active": "data"
+    },
+    {
+      "name": "o_frame_stb",
+      "direction": "output",
+      "width": 1,
+      "role": "帧边界指示",
+      "condition": "内部帧位进入 0 时置高一个系统时钟周期。复位后第一次装载也产生该脉冲。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "status",
+      "active": "high"
+    },
+    {
+      "name": "o_underrun",
+      "direction": "output",
+      "width": 1,
+      "role": "欠载指示",
+      "condition": "帧边界上没有待发样本时输出 1 个 i_clk 周期的高脉冲，同时本帧重复上一帧的样本。",
+      "domain": "i_clk",
+      "event": "posedge",
+      "kind": "status",
+      "active": "high"
+    }
+  ],
+  "clock_reset": "所有时序逻辑在 i_clk 上升沿更新。同步复位 i_rst_n 为低时优先清零分频计数、缓冲、待发标志、帧寄存器及全部输出，帧位索引置 63。释放后的第 D/2 个上升沿装载帧位 0，D 表示 C_BCLK_DIV。",
+  "cycle_behavior": "所有判断使用沿前寄存值。先用旧待发标志决定本帧选取的样本，再处理同拍输入。帧首和欠载指示只保持一个系统时钟周期。启动时 BCLK 已经为低，首次装载没有引脚下降跳变。稳态在下降沿更新 WS 和 SD，在上升沿读取。",
+  "implementation": [
+    {
+      "block": "位时钟分频",
+      "kind": "sequential",
+      "inputs": [
+        "i_clk",
+        "i_rst_n",
+        "C_BCLK_DIV"
+      ],
+      "drives": [
+        "div_cnt",
+        "o_i2s_bclk"
+      ],
+      "behavior": "设系统时钟频率为 F，分频比为 D。位时钟频率为 F / D，帧率为 F / (64 × D)。计数器从 0 数到 D−1 后回零。在旧值为 D/2−1 时拉低 BCLK 并推进帧位，在 D−1 时拉高 BCLK。"
+    },
+    {
+      "block": "帧位与声道选择",
+      "kind": "sequential",
+      "inputs": [
+        "i_clk",
+        "i_rst_n",
+        "div_cnt"
+      ],
+      "drives": [
+        "bit_idx",
+        "o_i2s_ws"
+      ],
+      "behavior": "内部位推进时，令 f = (bit_idx + 1) mod 64，并把 f 寄存回 bit_idx。若 f ≥ 32 则 WS 为高。定义 j = f mod 32 为时隙内的位置，j = 0 为延迟位。"
+    },
+    {
+      "block": "待发样本与帧选择",
+      "kind": "sequential",
+      "inputs": [
+        "i_clk",
+        "i_rst_n",
+        "i_audio_valid",
+        "i_audio_left",
+        "i_audio_right",
+        "div_cnt",
+        "bit_idx"
+      ],
+      "drives": [
+        "sample_left",
+        "sample_right",
+        "sample_pending",
+        "frame_data"
+      ],
+      "behavior": "帧首若旧 sample_pending 为 1，采用旧缓冲，否则复用 frame_data。有效输入总是覆盖两个缓冲，包括帧首同拍。无新写入时只在帧首清除待发标志。"
+    },
+    {
+      "block": "帧装载与移位",
+      "kind": "sequential",
+      "inputs": [
+        "i_clk",
+        "i_rst_n",
+        "frame_data",
+        "sample_left",
+        "sample_right",
+        "sample_pending",
+        "bit_idx",
+        "div_cnt"
+      ],
+      "drives": [
+        "shift_reg",
+        "o_i2s_sd"
+      ],
+      "behavior": "令 W 为 C_SAMPLE_BITS。单个时隙由一位零、W 位样本和 31−W 位零组成。完整帧按左、右顺序拼接。j 在 1 至 W 时发送当前声道的第 W−j 位，其他位置发送零。\n\n```text\n// 串行移位结构，无多级算术流水线\n// 以下操作仅在内部位推进使能有效时执行\nif bit_idx == 63:\n    word ← pending ? pack(left, right) : frame_data\n    frame_data ← word\n    SD ← word[63]\n    shift_reg ← word << 1\nelse:\n    SD ← shift_reg[63]\n    shift_reg ← shift_reg << 1\n```\n\n帧首的装载和 SD 取位共用同一份选中数据，避免把旧帧误发到下一帧。"
+    },
+    {
+      "block": "帧脉冲与欠载",
+      "kind": "sequential",
+      "inputs": [
+        "i_clk",
+        "i_rst_n",
+        "div_cnt",
+        "bit_idx",
+        "sample_pending"
+      ],
+      "drives": [
+        "o_frame_stb",
+        "o_underrun"
+      ],
+      "behavior": "帧首产生 o_frame_stb。若沿前无待发样本，同拍产生 o_underrun。下一系统时钟沿撤销两个脉冲，串行发送照常继续。"
+    }
+  ],
+  "constraints": [
+    "W 与 D 均为整数，D 必须为偶数。",
+    "输入有效时左右样本同时提交，接口没有反压。",
+    "一帧内多次提交时，只保留最后一次。"
+  ],
+  "corner_cases": [
+    "首帧没有样本时两个声道都为零。",
+    "帧首同拍写入不消除当前欠载。",
+    "W 为 24 时每个时隙尾部仍补 7 位零。D 为 2 时位时钟半周期只有一个系统时钟。"
+  ],
+  "model_cases": [
+    {
+      "id": "full_frame",
+      "description": "16 位左右样本与边界同拍提交",
+      "inputs": [
+        {
+          "i_rst_n": 0,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 0,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 1,
+          "i_audio_left": 42435,
+          "i_audio_right": 23100
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 1,
+          "i_audio_left": 4369,
+          "i_audio_right": 8738
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 3,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 1,
+            "o_underrun": 0
+          }
+        },
+        {
+          "cycle": 5,
+          "outputs": {
+            "o_i2s_bclk": 1
+          }
+        },
+        {
+          "cycle": 7,
+          "outputs": {
+            "o_i2s_sd": 1,
+            "o_i2s_ws": 0,
+            "o_i2s_bclk": 0
+          }
+        },
+        {
+          "cycle": 11,
+          "outputs": {
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 67,
+          "outputs": {
+            "o_i2s_sd": 1
+          }
+        },
+        {
+          "cycle": 131,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 135,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 139,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 1
+          }
+        },
+        {
+          "cycle": 195,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 259,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 1,
+            "o_underrun": 1
+          }
+        },
+        {
+          "cycle": 263,
+          "outputs": {
+            "o_i2s_sd": 1,
+            "o_i2s_ws": 0
+          }
+        }
+      ],
+      "parameters": {
+        "C_SAMPLE_BITS": 16,
+        "C_BCLK_DIV": 4
+      },
+      "illustrate_cycle": 259
+    },
+    {
+      "id": "narrow_word",
+      "description": "最小分频比下的 8 位样本",
+      "inputs": [
+        {
+          "i_rst_n": 0,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 1,
+          "i_audio_left": 150,
+          "i_audio_right": 105
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 1,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 1,
+            "o_underrun": 1
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "o_i2s_bclk": 1
+          }
+        },
+        {
+          "cycle": 129,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 1,
+            "o_underrun": 0
+          }
+        },
+        {
+          "cycle": 131,
+          "outputs": {
+            "o_i2s_sd": 1,
+            "o_i2s_ws": 0
+          }
+        },
+        {
+          "cycle": 133,
+          "outputs": {
+            "o_i2s_sd": 0,
+            "o_i2s_ws": 0
+          }
+        },
+        {
+          "cycle": 193,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 195,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 0
+          }
+        },
+        {
+          "cycle": 197,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 1
+          }
+        },
+        {
+          "cycle": 209,
+          "outputs": {
+            "o_i2s_ws": 1,
+            "o_i2s_sd": 1
+          }
+        }
+      ],
+      "parameters": {
+        "C_SAMPLE_BITS": 8,
+        "C_BCLK_DIV": 2
+      },
+      "illustrate_cycle": 131
+    },
+    {
+      "id": "no_sample_first",
+      "description": "首帧欠载后收到一组新样本",
+      "inputs": [
+        {
+          "i_rst_n": 0,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 0,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 1,
+          "i_audio_left": 42435,
+          "i_audio_right": 23100
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        },
+        {
+          "i_rst_n": 1,
+          "i_audio_valid": 0,
+          "i_audio_left": 0,
+          "i_audio_right": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 0,
+            "o_underrun": 0
+          }
+        },
+        {
+          "cycle": 3,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_ws": 0,
+            "o_i2s_sd": 0,
+            "o_frame_stb": 1,
+            "o_underrun": 1
+          }
+        },
+        {
+          "cycle": 7,
+          "outputs": {
+            "o_i2s_bclk": 0,
+            "o_i2s_sd": 0,
+            "o_i2s_ws": 0
+          }
+        },
+        {
+          "cycle": 13,
+          "outputs": {
+            "o_i2s_bclk": 1,
+            "o_i2s_sd": 0,
+            "o_i2s_ws": 0
+          }
+        }
+      ],
+      "parameters": {
+        "C_SAMPLE_BITS": 16,
+        "C_BCLK_DIV": 4
+      }
+    }
+  ],
+  "timing_diagrams": [
+    {
+      "id": "left_word",
+      "title": "左声道的首位延迟",
+      "feature": "WS 拉低后的延迟位、MSB 优先的左声道、槽尾补零与整帧 64 位分配",
+      "initial_state": "帧首 BCLK 下降沿已装载左声道 0xA5C3 与右声道 0x5A3C。",
+      "input_condition": "C_SAMPLE_BITS=16、C_BCLK_DIV=4 的稳态帧；图中放大前 10 个 BCLK，即延迟位与 L15..L7。",
+      "effect": "第 0 位为零，第 1 至 16 位为左样本的第 15 至 0 位，第 17 至 31 位补零。右声道从帧位 32 的延迟位开始。",
+      "wavejson": {
+        "signal": [
+          {
+            "name": "o_i2s_bclk",
+            "wave": "01010101010101010101"
+          },
+          {
+            "name": "o_i2s_ws",
+            "wave": "0..................."
+          },
+          {
+            "name": "o_i2s_sd",
+            "wave": "0.1.0.1.0...1.0.1..."
+          }
+        ]
+      }
+    },
+    {
+      "id": "right_word",
+      "title": "右声道槽起始与 WS 切换",
+      "feature": "WS 在第 32 个 BCLK 拉高；右声道 MSB 比 WS 切换晚一个 BCLK",
+      "initial_state": "左声道槽已发送完毕，第 30、31 个 BCLK 为补零。",
+      "input_condition": "C_SAMPLE_BITS=16；窗口取第 30..39 个 BCLK，右声道样本 0x5A3C。",
+      "effect": "第 32 个 BCLK 的 WS 已为高而 SD 仍是延迟位 0，第 33 个 BCLK 才输出 R15，对端因此要在 WS 切换后的第 2 个 BCLK 上升沿采到 MSB。",
+      "wavejson": {
+        "signal": [
+          {
+            "name": "o_i2s_bclk",
+            "wave": "01010101010101010101"
+          },
+          {
+            "name": "o_i2s_ws",
+            "wave": "0...1..............."
+          },
+          {
+            "name": "o_i2s_sd",
+            "wave": "0.......1.0.1...0.1."
+          }
+        ]
+      }
+    },
+    {
+      "id": "bclk_phase",
+      "title": "BCLK 相位与 SD/WS 更新沿",
+      "feature": "BCLK 由 i_clk 分频；下降沿更新 SD/WS，上升沿为对端采样点",
+      "initial_state": "稳态的 BCLK 低相位开始：div_cnt=3 且 BCLK=0。",
+      "input_condition": "C_BCLK_DIV=4；窗口内正跨过帧位 16 到 17，左声道最低位 L0=1 之后进入补零区。",
+      "effect": "div_cnt 从 3 归零时 BCLK 拉高并保持 2 个 i_clk；div_cnt 到 1 时 BCLK 拉低并同时把 SD 从 1 改为 0。对端在 BCLK 上升沿采到的 WS/SD 在整个高相位保持不变。",
+      "wavejson": {
+        "signal": [
+          {
+            "name": "i_clk",
+            "wave": "pppppppp"
+          },
+          {
+            "name": "div_cnt",
+            "wave": "========",
+            "data": [
+              "3",
+              "0",
+              "1",
+              "2",
+              "3",
+              "0",
+              "1",
+              "2"
+            ]
+          },
+          {
+            "name": "o_i2s_bclk",
+            "wave": "01.0.1.0"
+          },
+          {
+            "name": "o_i2s_ws",
+            "wave": "0......."
+          },
+          {
+            "name": "o_i2s_sd",
+            "wave": "1..0...."
+          }
+        ]
+      }
+    },
+    {
+      "id": "no_sample_first",
+      "title": "复位后无样本的首帧",
+      "feature": "同步复位、首帧欠载与全零输出、帧内到达的样本不影响本帧",
+      "initial_state": "复位后缓冲为空；第 0、1 拍 i_rst_n 为低。",
+      "input_condition": "第 2 拍释放复位，第 8 拍给出一个样本 0xA5C3/0x5A3C，此时首帧已发送到第 2 个位周期。",
+      "effect": "第 3 拍帧边界同时置 o_frame_stb 与 o_underrun，SD 保持 0；第 5 拍 BCLK 上升；第 7、13 拍的 SD 仍为 0，说明第 8 拍到达的样本没有插入当前帧。",
+      "wavejson": {
+        "signal": [
+          {
+            "name": "i_clk",
+            "wave": "p............."
+          },
+          {
+            "name": "i_rst_n",
+            "wave": "0.1..........."
+          },
+          {
+            "name": "i_audio_valid",
+            "wave": "0.......10...."
+          },
+          {
+            "name": "i_audio_left",
+            "wave": "=.......==....",
+            "data": [
+              "0",
+              "42435",
+              "0"
+            ]
+          },
+          {
+            "name": "i_audio_right",
+            "wave": "=.......==....",
+            "data": [
+              "0",
+              "23100",
+              "0"
+            ]
+          },
+          {
+            "name": "o_i2s_bclk",
+            "wave": "0....1.0.1.0.1"
+          },
+          {
+            "name": "o_i2s_ws",
+            "wave": "0............."
+          },
+          {
+            "name": "o_i2s_sd",
+            "wave": "0............."
+          },
+          {
+            "name": "o_frame_stb",
+            "wave": "0..10........."
+          },
+          {
+            "name": "o_underrun",
+            "wave": "0..10........."
+          }
+        ]
+      },
+      "model_case": "no_sample_first"
+    }
+  ]
+}

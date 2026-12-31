@@ -36,7 +36,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
   <tbody>
     <tr>
       <td align="center"><strong>Schematic&nbsp;design</strong></td>
-      <td>The local schematic workbench is included in the v3.8.0 pre-release. The DeepSeek Harness integration plugin is still in testing. Happy New Year, and best wishes for 2027!</td>
+      <td>The Human–AI Schematic Workbench is included in the v3.8.0 pre-release. The DeepSeek Harness integration plugin is still in testing. Happy New Year, and best wishes for 2027!</td>
       <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;January&nbsp;2027</td>
     </tr>
     <tr>
@@ -66,7 +66,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | :---: | --- |
-| &#8199;&#8199;&#8199;**v3.8.0**&#8199;&#8199;&#8199;<br>Pre-release | The new [local workbench](skills/readable-verilog-schematic/SKILL.md) tracks task progress and module connections, preserving manual adjustments during automatic layout. You can save parameter changes to RTL, rename signals, edit logic blocks or entire RTL files, and configure resets for the project or individual modules. Review diffs, read the agent’s reasoning and suggestions, and reply. Fixes include unwanted line breaks in short assignments and missing port comments in module instances. Generated PDF manuals can now use existing reports to document the testbench, simulation results, coverage, resource usage after synthesis and implementation, timing and Fmax. |
+| &#8199;&#8199;&#8199;**v3.8.0**&#8199;&#8199;&#8199;<br>Pre-release | The new [Human–AI Schematic Workbench](skills/readable-verilog-schematic/SKILL.md) tracks task progress and module connections, preserving manual adjustments during automatic layout. You can save parameter changes to RTL, rename signals, edit logic blocks or entire RTL files, and configure resets for the project or individual modules. Review diffs, read the agent’s reasoning and suggestions, and reply. Fixes include unwanted line breaks in short assignments and missing port comments in module instances. Generated PDF manuals can now use existing reports to document the testbench, simulation results, coverage, resource usage after synthesis and implementation, timing and Fmax. |
 | **v3.7.0** | New precision analysis and quantization search compare candidate bit widths and errors before RTL implementation. The Spec now covers calculations, pipeline pseudocode and architecture diagrams. The Manual explains how to integrate, implement and verify the design. Both PDFs improve navigation, figures, tables, equations and citations. |
 | **v3.7.0**<br>Pre-release | At users’ request, this release adds independently installable EDA skills for FPGA tools from Anlogic, Gowin, eHiway, Efinix, Pango, Hercules Microelectronics, Lattice and Microchip, covering project creation, IP configuration, simulation, timing and board-level debug. The agent can also invoke AMD/Xilinx Ross AI and Altera QuartusIQ skills on demand. Users can ask the agent to install the skills they need from the official AMD/Xilinx repository or the official Altera skills package. |
 | **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
@@ -89,7 +89,13 @@ Run `.\install.bat`, select `deepseek`, then enter this prompt in the `verilog` 
 
 The demo follows a 16-bit stereo I²S transmitter from frame timing and RTL generation through 498 cycles of verification to the specification and implementation manual.
 
-Demo specification (in Chinese, with held levels redrawn from the original samples): [I²S transmitter specification (PDF)](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown with waveforms](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
+The I²S reference implementation below was rebuilt from the demo specification and retested for 498 cycles. The three-stage SAD pipeline passed all 23 cycles against its Python model. The documents are in Chinese.
+
+| Example | Specification | Design manual | Source and results |
+|---|---|---|---|
+| I²S transmitter | [PDF](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown](skills/readable-verilog-spec/examples/i2s-tx/spec.md) | [PDF](skills/readable-verilog-manual/examples/i2s-tx/manual.pdf) · [Word](skills/readable-verilog-manual/examples/i2s-tx/manual.doc) · [Markdown](skills/readable-verilog-manual/examples/i2s-tx/manual.md) | [Project](skills/readable-verilog-manual/examples/i2s-tx) · [Trace](skills/readable-verilog-manual/examples/i2s-tx/reports/simulation.txt) |
+| Four-lane SAD | [PDF](skills/readable-verilog-spec/examples/sad4-pipeline/spec.pdf) · [Word](skills/readable-verilog-spec/examples/sad4-pipeline/spec.doc) · [Markdown](skills/readable-verilog-spec/examples/sad4-pipeline/spec.md) | [PDF](skills/readable-verilog-manual/examples/sad4-pipeline/manual.pdf) · [Word](skills/readable-verilog-manual/examples/sad4-pipeline/manual.doc) · [Markdown](skills/readable-verilog-manual/examples/sad4-pipeline/manual.md) | [Project](skills/readable-verilog-manual/examples/sad4-pipeline) · [Trace](skills/readable-verilog-manual/examples/sad4-pipeline/reports/simulation.txt) |
+| Capture register | [PDF](skills/readable-verilog-spec/examples/capture-spec.pdf) · [Word](skills/readable-verilog-spec/examples/capture-spec.doc) · [Markdown](skills/readable-verilog-spec/examples/capture-spec.md) | — | [JSON](skills/readable-verilog-spec/examples/capture-spec.json) |
 
 ![I²S transmitter design in DeepSeek Harness, from installation and timing waveforms to verified RTL and PDF delivery](assets/readme/i2s-harness-session.gif)
 
@@ -114,7 +120,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Specification](skills/readable-verilog-spec/SKILL.md) | Define ports and cycle behavior with WaveDrom timing diagrams. |
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
 | [Precision analysis and bit-width search](skills/readable-verilog-precision/SKILL.md) | With your approval, search fixed-point widths under error limits or compare candidate models cycle by cycle before writing RTL. |
-| [Schematic workbench](skills/readable-verilog-schematic/SKILL.md) | Explore instances, processes and signal connections, edit source files, configure resets and review changes. |
+| [Human–AI Schematic Workbench](skills/readable-verilog-schematic/SKILL.md) | Explore instances, processes and signal connections, edit source files, configure resets and review changes. |
 | [RTL implementation](skills/readable-verilog-rtl-implement/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
@@ -148,7 +154,7 @@ For a complete design, the main skill coordinates specification discussion, Wave
 
 After the independent model passes, the orchestrator asks whether to run [precision analysis and bit-width search](skills/readable-verilog-precision/references/usage.md). With your approval, it can search fixed-point formats under range and error limits or replay complete candidate models. The report distinguishes worst-case error for one signal from measured error on replayed samples. The sum of bit widths estimates storage only. Adopting a candidate requires a revised specification, approval and a new model run.
 
-### Local schematic workbench
+### Human–AI Schematic Workbench
 
 Ask the agent to open the workbench when design starts, or run this command in the suite’s Python environment. Substitute your project path and design top.
 

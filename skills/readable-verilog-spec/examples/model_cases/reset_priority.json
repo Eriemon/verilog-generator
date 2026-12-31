@@ -1,0 +1,51 @@
+{
+  "id": "reset_priority",
+  "inputs": [
+    {
+      "reset": 1,
+      "en": 0,
+      "d": 0
+    },
+    {
+      "reset": 0,
+      "en": 1,
+      "d": 90
+    },
+    {
+      "reset": 1,
+      "en": 1,
+      "d": 255
+    },
+    {
+      "reset": 0,
+      "en": 1,
+      "d": 17
+    }
+  ],
+  "checks": [
+    {
+      "cycle": 0,
+      "outputs": {
+        "q": 0
+      }
+    },
+    {
+      "cycle": 1,
+      "outputs": {
+        "q": 90
+      }
+    },
+    {
+      "cycle": 2,
+      "outputs": {
+        "q": 0
+      }
+    },
+    {
+      "cycle": 3,
+      "outputs": {
+        "q": 17
+      }
+    }
+  ]
+}

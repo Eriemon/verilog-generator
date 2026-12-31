@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="200" viewBox="0 0 860 200">
+<rect x="28" y="38" width="250" height="100" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="153" y="75" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="23">缓冲为空</text>
+<text x="153" y="113" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">sample_pending = 0</text>
+<rect x="582" y="38" width="250" height="100" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="707" y="75" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="23">样本待发</text>
+<text x="707" y="113" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">sample_pending = 1</text>
+<path d="M278,59 H582" stroke="#24394f" fill="none" stroke-width="2"/><path d="M582,59 l-10,-5 v10 z" fill="#24394f"/>
+<path d="M582,119 H278" stroke="#24394f" fill="none" stroke-width="2"/><path d="M278,119 l10,-5 v10 z" fill="#24394f"/>
+<text x="430" y="41" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">写入一对样本</text>
+<text x="430" y="154" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">帧首取样且无新写入</text>
+<text x="153" y="179" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="18">复位后从空缓冲开始</text>
+<text x="707" y="179" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="18">再次写入覆盖待发样本</text>
+</svg>

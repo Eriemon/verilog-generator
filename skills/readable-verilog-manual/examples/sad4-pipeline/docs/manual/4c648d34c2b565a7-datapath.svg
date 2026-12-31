@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="216" viewBox="0 0 860 216">
+<rect x="10" y="12" width="224" height="90" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="122" y="45" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="22">第一级   n</text>
+<text x="122" y="82" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">4 路 8 位绝对差</text>
+<rect x="318" y="12" width="224" height="90" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="430" y="45" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="22">第二级   n + 1</text>
+<text x="430" y="82" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">2 路 9 位部分和</text>
+<path d="M234,56 H318" stroke="#24394f" fill="none" stroke-width="2"/><path d="M318,56 l-10,-5 v10 z" fill="#24394f"/>
+<rect x="626" y="12" width="224" height="90" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="738" y="45" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="22">第三级   n + 2</text>
+<text x="738" y="82" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">1 路 10 位总和</text>
+<path d="M542,56 H626" stroke="#24394f" fill="none" stroke-width="2"/><path d="M626,56 l-10,-5 v10 z" fill="#24394f"/>
+<text x="122" y="150" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">reg_diff_valid</text>
+<text x="430" y="150" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">reg_pair_valid</text>
+<path d="M234,143 H318" stroke="#24394f" fill="none" stroke-width="2"/><path d="M318,143 l-10,-5 v10 z" fill="#24394f"/>
+<text x="738" y="150" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">o_valid</text>
+<path d="M542,143 H626" stroke="#24394f" fill="none" stroke-width="2"/><path d="M626,143 l-10,-5 v10 z" fill="#24394f"/>
+<text x="430" y="199" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">i_clk 上升沿采样，i_rst 同步清零</text>
+</svg>

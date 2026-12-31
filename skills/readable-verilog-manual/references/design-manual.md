@@ -2,6 +2,10 @@
 
 总册正文写到工程 `docs/manual.md`，插图放 `docs/manual/`。面向第一次接入模块和随后维护 RTL 的工程师。按功能和事务组织内容，不依赖读者先读规格或源码。多模块设计先介绍系统与顶层，再按数据流说明子模块、各自的接口和约束。逐文件说明继续独立交付。
 
+## 完整示例
+
+[I²S 发送器](../examples/i2s-tx/manual.md) 展示帧首取样、欠载重放和双参数配置的自检。[四路 SAD 流水线](../examples/sad4-pipeline/manual.md) 展示位宽推导、空拍和同步复位。两份示例均附 RTL、测试台、逐文件说明与仿真记录，见[示例索引](../examples/README.md)。
+
 ## 写作输入
 
 1. 用 `next_action.spec_files` 核对约定，以最终源码核实端口、例化、参数、优先级和状态。对照 `golden`、`verification_report` 及实际存在的精度、综合和实现报告。行为冲突先交总调度处理。

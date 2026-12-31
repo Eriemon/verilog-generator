@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="225" viewBox="0 0 860 225">
+<rect x="315" y="10" width="230" height="205" rx="5" stroke="#24394f" fill="#f0f5f9" stroke-width="2"/>
+<text x="430" y="97" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="25">i2s_tx</text>
+<text x="430" y="140" fill="black" text-anchor="middle" font-family="Microsoft YaHei" font-size="20">双声道发送器</text>
+<text x="226" y="43" fill="black" text-anchor="end" font-family="Microsoft YaHei" font-size="21">i_clk</text>
+<path d="M237,36 H315" stroke="#24394f" fill="none" stroke-width="2"/><path d="M315,36 l-10,-5 v10 z" fill="#24394f"/>
+<text x="226" y="81" fill="black" text-anchor="end" font-family="Microsoft YaHei" font-size="21">i_rst_n</text>
+<path d="M237,74 H315" stroke="#24394f" fill="none" stroke-width="2"/><path d="M315,74 l-10,-5 v10 z" fill="#24394f"/>
+<text x="226" y="119" fill="black" text-anchor="end" font-family="Microsoft YaHei" font-size="21">i_audio_valid</text>
+<path d="M237,112 H315" stroke="#24394f" fill="none" stroke-width="2"/><path d="M315,112 l-10,-5 v10 z" fill="#24394f"/>
+<text x="226" y="157" fill="black" text-anchor="end" font-family="Microsoft YaHei" font-size="21">i_audio_left[W-1:0]</text>
+<path d="M237,150 H315" stroke="#24394f" fill="none" stroke-width="2"/><path d="M315,150 l-10,-5 v10 z" fill="#24394f"/>
+<text x="226" y="195" fill="black" text-anchor="end" font-family="Microsoft YaHei" font-size="21">i_audio_right[W-1:0]</text>
+<path d="M237,188 H315" stroke="#24394f" fill="none" stroke-width="2"/><path d="M315,188 l-10,-5 v10 z" fill="#24394f"/>
+<text x="634" y="43" fill="black" text-anchor="start" font-family="Microsoft YaHei" font-size="21">o_i2s_bclk</text>
+<path d="M545,36 H623" stroke="#24394f" fill="none" stroke-width="2"/><path d="M623,36 l-10,-5 v10 z" fill="#24394f"/>
+<text x="634" y="81" fill="black" text-anchor="start" font-family="Microsoft YaHei" font-size="21">o_i2s_ws</text>
+<path d="M545,74 H623" stroke="#24394f" fill="none" stroke-width="2"/><path d="M623,74 l-10,-5 v10 z" fill="#24394f"/>
+<text x="634" y="119" fill="black" text-anchor="start" font-family="Microsoft YaHei" font-size="21">o_i2s_sd</text>
+<path d="M545,112 H623" stroke="#24394f" fill="none" stroke-width="2"/><path d="M623,112 l-10,-5 v10 z" fill="#24394f"/>
+<text x="634" y="157" fill="black" text-anchor="start" font-family="Microsoft YaHei" font-size="21">o_frame_stb</text>
+<path d="M545,150 H623" stroke="#24394f" fill="none" stroke-width="2"/><path d="M623,150 l-10,-5 v10 z" fill="#24394f"/>
+<text x="634" y="195" fill="black" text-anchor="start" font-family="Microsoft YaHei" font-size="21">o_underrun</text>
+<path d="M545,188 H623" stroke="#24394f" fill="none" stroke-width="2"/><path d="M623,188 l-10,-5 v10 z" fill="#24394f"/>
+</svg>

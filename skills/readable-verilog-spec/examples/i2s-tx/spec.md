@@ -1,242 +1,251 @@
 # RTL 设计规格
 
-# i2s_tx
+# 双声道 I²S 主发送器　i2s_tx
 
-## 模块功能
+## 引言
 
-i2s_tx 是标准 I2S（Inter-IC Sound）主发送端：从 i_clk 分频产生 BCLK，把并行的一对左右声道样本串行成 SD，并给出 50% 占空比的 WS。帧长固定 64 个 BCLK：WS 低为左声道、高为右声道，每个声道占 32 位槽；WS 切换后的第 1 个 BCLK 是 MSB 前的延迟位（SD=0），随后按 MSB 优先输出 C_SAMPLE_BITS 位样本，槽内其余位补零。发送端在 BCLK 下降沿更新 WS 与 SD，对端在上升沿采样，因此数据在采样沿前后各保持半个 BCLK 周期。样本经一级缓冲在帧边界装载；帧边界上没有新样本时重复上一帧并输出一个欠载脉冲。
+本例说明如何把同时到达的左右声道样本变成连续的串行音频帧。发送端提供位时钟与字选择信号，接收端按位时钟上升沿取数。示例只涉及数字接口和逻辑时序。
 
-## 实现目标
+## 模块概述
+
+### 功能描述
+
+每帧含左右两个 32 位时隙。时隙首位为零，下一位开始传输补码样本的最高位，低位发完后补零。单级缓冲把系统时钟域内的提交动作和帧边界分开。
+
+### 主要技术指标
+
+**表 1　主要技术指标**
+
+| 项目 | 技术指标 |
+|:---:|:---:|
+| 样本格式 | 双声道，8 至 24 位补码，默认 16 位 |
+| 位时钟 | 系统时钟偶数分频，稳态占空比 50% |
+| 一帧 | 64 个 BCLK，左右声道各 32 位 |
+| 有效载荷 | 每帧两份样本，最高位先行 |
+| 空缓冲 | 重复上一帧，复位后首次欠载发送零 |
+| 示例帧率 | 系统时钟 12.288 MHz、四分频时为 48 kHz |
+
+
+### 实现目标
 
 - 目标：fpga
+- 仿真软件：iverilog
 
+### 总体架构
 
-## 总线接口契约
+图中从左至右依次为输入信号、功能块和更新对象。同名信号表示同一条连接。
+
+![模块架构](<media/f0da2c3cffd3de1b-architecture-1.svg>)
+
+**图 1　i2s_tx 功能块与信号连接**
+
+![模块架构](<media/d4473f6b303fe61f-architecture-2.svg>)
+
+**图 2　i2s_tx 功能块与信号连接**
+
+## 接口定义
+
+### 总线接口
+
+**表 2　总线接口**
 
 | 接口 | 协议 | 角色 | 事务成立条件 | 配置及边界 |
 |:---:|:---:|:---:|:---:|:---:|
-| i2s_tx_link | I2S | master-transmitter | 每帧 64 个 BCLK；本模块驱动 BCLK 与 WS，在 BCLK 下降沿更新 WS/SD，对端在上升沿采样。WS 低为左声道、高为右声道，MSB 在 WS 切换后第 2 个 BCLK 的上升沿被采到；每个声道槽 32 位，样本左对齐，其余位补零。 | clock：i_clk |
+| i2s_tx_link | I2S | master-transmitter | 发送端在 BCLK 下降沿更新 WS 和 SD，接收端在上升沿采样。WS 切换后先采一位零，再采新声道最高位。 | clock：i_clk |
 
 
-## 配置参数
+### 配置参数
+
+**表 3　配置参数**
 
 | 参数 | 默认值与范围 | 功能与硬件影响 |
 |:---:|:---:|:---:|
-| C_SAMPLE_BITS | 16（范围 8..24） | 每个声道的有效样本位数。i_audio_left/i_audio_right 的宽度、帧内有效位个数与槽尾补零位数；帧长固定 64 个 BCLK 不变 |
-| C_BCLK_DIV | 4（范围 偶数 2..1024） | 一个 BCLK 周期包含的 i_clk 周期数。BCLK 频率与帧率 fs=i_clk 频率/(64*C_BCLK_DIV)；只改变时间尺度，不改变位序和占空比 |
+| C_SAMPLE_BITS | 16（范围 8 至 24） | 单声道有效位数。决定两路输入位宽和时隙尾部补零长度。 |
+| C_BCLK_DIV | 4（范围 2 至 1024 的偶数） | 位时钟分频比。决定半周期计数终值与帧率，不改变每帧的位数。 |
 
 
-## 信号接口
+### 信号接口
 
-| 信号 | 方向与位宽 | 功能及采样条件 |
-|:---:|:---:|:---:|
-| i_clk | input 1 | 系统时钟，分频产生 BCLK 并驱动全部寄存器。上升沿采样输入并更新输出；BCLK 周期为 C_BCLK_DIV 个 i_clk 周期。类型 clock，时钟域 i_clk，采样 posedge，有效值 both |
-| i_rst_n | input 1 | 同步低有效复位。上升沿采样；为低时清零分频计数、帧位计数、帧移位寄存器、样本缓冲与全部输出，优先于样本采集。类型 reset，时钟域 i_clk，采样 posedge，有效值 low |
-| i_audio_left | input C_SAMPLE_BITS（默认 16 位） | 左声道样本，二进制补码，MSB 先发。i_audio_valid 为高的沿写入样本缓冲；被采用的样本在之后的帧边界移出。类型 data，时钟域 i_clk，采样 posedge，有效值 data |
-| i_audio_right | input C_SAMPLE_BITS（默认 16 位） | 右声道样本，二进制补码，MSB 先发。与 i_audio_left 同拍写入同一缓冲，二者总是一起提交。类型 data，时钟域 i_clk，采样 posedge，有效值 data |
-| i_audio_valid | input 1 | 样本写使能。为高的沿把左右样本写入缓冲并置待发标志（覆盖尚未发出的旧样本）；与帧边界同拍时新样本留给下一帧。类型 control，时钟域 i_clk，采样 posedge，有效值 high |
-| o_i2s_bclk | output 1 | I2S 位时钟 BCLK，占空比固定 50%。分频计数到 C_BCLK_DIV-1 时置高、到 C_BCLK_DIV/2-1 时置低；下降沿同时更新 WS/SD，对端在上升沿采样。类型 clock，时钟域 i_clk，采样 posedge，有效值 both |
-| o_i2s_ws | output 1 | 字选择 WS：低为左声道，高为右声道。在 BCLK 下降沿更新；帧内第 0..31 个 BCLK 为低、第 32..63 个为高，每段 32 个 BCLK。类型 control，时钟域 i_clk，采样 posedge，有效值 high |
-| o_i2s_sd | output 1 | I2S 串行数据，MSB 先发。在 BCLK 下降沿更新并保持整个 BCLK 周期；对端在上升沿采样。类型 data，时钟域 i_clk，采样 posedge，有效值 data |
-| o_frame_stb | output 1 | 帧边界指示。帧首 BCLK 下降沿所在的 i_clk 沿起输出 1 个 i_clk 周期的高脉冲，其余拍为低。类型 status，时钟域 i_clk，采样 posedge，有效值 high |
-| o_underrun | output 1 | 欠载指示。帧边界上没有待发样本时输出 1 个 i_clk 周期的高脉冲，同时本帧重复上一帧的样本。类型 status，时钟域 i_clk，采样 posedge，有效值 high |
+**表 4　模块信号接口**
 
-
-## 功能实现
-
-1. **分频与 BCLK 产生**（sequential）。输入：i_clk, i_rst_n, C_BCLK_DIV。div_cnt 在 0..C_BCLK_DIV-1 循环：等于 C_BCLK_DIV-1 时归零并拉高 o_i2s_bclk；等于 C_BCLK_DIV/2-1 时拉低 o_i2s_bclk 并在同一沿推进帧位。BCLK 周期为 C_BCLK_DIV 个 i_clk、占空比 50%。 驱动或更新：o_i2s_bclk, div_cnt。
-2. **帧位计数与 WS**（sequential）。输入：i_clk, i_rst_n。bit_idx 在 0..63 循环，只在 BCLK 下降沿推进，复位值为 63 使第一个下降沿即帧边界。新帧位大于等于 32 时 o_i2s_ws 为高，否则为低。 驱动或更新：bit_idx, o_i2s_ws。
-3. **样本缓冲与帧寄存器**（sequential）。输入：i_audio_left, i_audio_right, i_audio_valid。i_audio_valid 为高时把左右样本写入 sample_left/sample_right 并置 sample_pending。帧边界上若 sample_pending 为 1，把缓冲排成帧寄存器 frame_data 并清 sample_pending；否则保持 frame_data 不变（重复上一帧）。采集在帧边界处理之后执行，因此同拍新样本只影响下一帧。 驱动或更新：sample_left, sample_right, sample_pending, frame_data。
-4. **帧装载与串行输出**（sequential）。输入：frame_data, bit_idx。帧边界上把 frame_data 装入移位寄存器 shift_reg 并输出延迟位 0；frame_data 独立保持整帧不变，因此无新样本时下一帧重复同样的位序列。其余每个 BCLK 下降沿把 shift_reg 最高位送 o_i2s_sd 并左移一位；frame_data 的位映射为：左样本占用最高 C_SAMPLE_BITS 位、右样本占用第 31..(32-C_SAMPLE_BITS) 位，延迟位与槽尾补零固定为 0。 驱动或更新：o_i2s_sd, shift_reg。
-5. **帧与欠载指示**（sequential）。输入：bit_idx, sample_pending。o_frame_stb 与 o_underrun 每个 i_clk 沿先清 0；帧边界拍把 o_frame_stb 置 1，若该拍没有待发样本则同时把 o_underrun 置 1。两路都只保持 1 个 i_clk 周期。 驱动或更新：o_frame_stb, o_underrun。
-
-## 时钟与复位
-
-全部寄存器在 i_clk 上升沿更新。i_rst_n 为同步低有效复位：在上升沿采样，为低时把分频计数清零、BCLK/WS/SD/帧指示/欠载全部置低、帧位计数置 63、帧移位寄存器与样本缓冲清零。复位释放后分频从 0 开始计数，第一个帧边界出现在复位释放后的第 2 个 i_clk 上升沿（即第一个 BCLK 下降沿）；若此时没有样本，该帧输出全零并置 o_underrun。
-
-## 逐周期行为
-
-每个 i_clk 上升沿按顺序处理：(1) i_rst_n 为低则全部状态与输出清零；(2) 分频计数等于 C_BCLK_DIV-1 时归零并置 BCLK 为高；等于 C_BCLK_DIV/2-1 时置 BCLK 为低，并在同一沿推进帧位；(3) 帧位推进时，若当前位为 63 则回到 0、WS 清低、SD 输出延迟位 0、o_frame_stb 置 1，并在有待发样本时用缓冲更新帧寄存器 frame_data、清待发标志，否则置 o_underrun 并保留 frame_data；两种情况下都用 frame_data 重新装载移位寄存器；(4) 否则帧位加 1，WS 由新帧位（大于等于 32 为高）决定，SD 由移位寄存器最高位给出并左移一位；(5) 最后处理样本采集：i_audio_valid 为高时写入左右样本并置待发标志。由于采集在帧边界之后处理，与帧边界同拍到达的样本只对下一帧生效。
-
-## 约束
-
-- C_SAMPLE_BITS 取 8..24。标准 I2S 每声道 32 个 BCLK，其中第 1 个是 MSB 前的延迟位、槽尾补零，故有效位不能超过 31；本设计取 24 为实际上限。
-- C_BCLK_DIV 必须为不小于 2 的偶数，保证 BCLK 半周期为整数个 i_clk 且占空比 50%。
-- 帧长固定 64 个 BCLK，WS 低/高各 32 个 BCLK，不存在可变槽长配置。
-- 默认 C_BCLK_DIV=4 配 12.288 MHz i_clk 时 BCLK=3.072 MHz、fs=48 kHz。
-- 样本缓冲只有一级：同一帧内多次有效采样以最后一次为准，被覆盖的样本不再输出。
-
-## 边界情况
-
-复位释放后第一帧若缓冲为空，输出全零并置 o_underrun；帧边界与 i_audio_valid 同拍时，该帧仍按无新样本处理（必要时置欠载），新样本从下一帧开始生效；连续两帧没有新样本时第二帧重复第一帧的位序而不清零；C_SAMPLE_BITS=24 时槽尾补零为 7 位；C_BCLK_DIV=2 时 BCLK 高低各只有 1 个 i_clk。
-
-## 模型场景 full_frame
-
-共 272 拍。图中列出输入变化和验收采样点，列间时长以拍号差为准。预期输出只在指定拍有效，阴影表示该拍未指定检查值。
-
-完整一帧：左声道 0xA5C3、右声道 0x5A3C 依次移出（帧首延迟位为 0，槽尾补零）。第 259 拍在帧边界同时给出新样本 0x1111/0x2222：本帧仍报告欠载并重复旧样本，新样本留到下一帧。
-
-第 2 拍首次改变输入，`i_rst_n=1`、`i_audio_valid=1`、`i_audio_l=42435`、`i_audio_r=23100`。
-
-![cases/full_frame-1](<media/6d8d1e287e12aae1-full_frame-1.svg>)
+| 信号名称 | 方向 | 位宽（bit） | 功能说明与采样条件 |
+|:---:|:---:|:---:|:---|
+| i_clk | Input | 1 | 系统时钟，分频产生 BCLK 并驱动全部寄存器。上升沿采样输入并更新输出；BCLK 周期为 C_BCLK_DIV 个 i_clk 周期。 |
+| i_rst_n | Input | 1 | 同步低有效复位（i_clk 上升沿，低电平有效）。上升沿采样；为低时清零分频计数、帧位计数、帧移位寄存器、样本缓冲与全部输出，优先于样本采集。 |
+| i_audio_left | Input | C_SAMPLE_BITS（默认 16 位） | 左声道样本，二进制补码，MSB 先发（i_clk 上升沿）。i_audio_valid 为高的沿写入样本缓冲；被采用的样本在之后的帧边界移出。 |
+| i_audio_right | Input | C_SAMPLE_BITS（默认 16 位） | 右声道样本，二进制补码，MSB 先发（i_clk 上升沿）。与 i_audio_left 同拍写入同一缓冲，二者总是一起提交。 |
+| i_audio_valid | Input | 1 | 样本写使能（i_clk 上升沿，高电平有效）。非复位上升沿有效时同时锁存左右样本。帧边界同拍提交的样本留给下一帧，重复写入覆盖尚未发送的数据。 |
+| o_i2s_bclk | Output | 1 | I2S 位时钟 BCLK，占空比固定 50%（上升沿）。稳态每半个分频周期翻转一次。复位后从低电平启动，首帧装载时保持低电平。 |
+| o_i2s_ws | Output | 1 | 声道选择（i_clk 上升沿）。帧位 0 至 31 为低，对应左声道。帧位 32 至 63 为高，对应右声道。帧首和换声道时同时输出延迟位。 |
+| o_i2s_sd | Output | 1 | I2S 串行数据，MSB 先发（i_clk 上升沿）。在 BCLK 下降沿更新并保持整个 BCLK 周期；对端在上升沿采样。 |
+| o_frame_stb | Output | 1 | 帧边界指示（i_clk 上升沿，高电平有效）。内部帧位进入 0 时置高一个系统时钟周期。复位后第一次装载也产生该脉冲。 |
+| o_underrun | Output | 1 | 欠载指示（i_clk 上升沿，高电平有效）。帧边界上没有待发样本时输出 1 个 i_clk 周期的高脉冲，同时本帧重复上一帧的样本。 |
 
 
-[WaveJSON](<media/2feca6e62da796b5-full_frame-1.json>)
+### 时钟与复位
+
+所有时序逻辑在 i_clk 上升沿更新。同步复位 i_rst_n 为低时优先清零分频计数、缓冲、待发标志、帧寄存器及全部输出，帧位索引置 63。释放后的第 D/2 个上升沿装载帧位 0，D 表示 C_BCLK_DIV。
+
+## 设计原理
 
 
-![cases/full_frame-2](<media/5ef2f6be00d89d20-full_frame-2.svg>)
+### 位时钟分频
+
+输入：i_clk、i_rst_n、C_BCLK_DIV。更新：div_cnt、o_i2s_bclk。
+
+设系统时钟频率为 F，分频比为 D。位时钟频率为 F / D，帧率为 F / (64 × D)。计数器从 0 数到 D−1 后回零。在旧值为 D/2−1 时拉低 BCLK 并推进帧位，在 D−1 时拉高 BCLK。
+
+### 帧位与声道选择
+
+输入：i_clk、i_rst_n、div_cnt。更新：bit_idx、o_i2s_ws。
+
+内部位推进时，令 f = (bit_idx + 1) mod 64，并把 f 寄存回 bit_idx。若 f ≥ 32 则 WS 为高。定义 j = f mod 32 为时隙内的位置，j = 0 为延迟位。
+
+### 待发样本与帧选择
+
+输入：i_clk、i_rst_n、i_audio_valid、i_audio_left、i_audio_right、div_cnt、bit_idx。更新：sample_left、sample_right、sample_pending、frame_data。
+
+帧首若旧 sample_pending 为 1，采用旧缓冲，否则复用 frame_data。有效输入总是覆盖两个缓冲，包括帧首同拍。无新写入时只在帧首清除待发标志。
+
+### 帧装载与移位
+
+输入：i_clk、i_rst_n、frame_data、sample_left、sample_right、sample_pending、bit_idx、div_cnt。更新：shift_reg、o_i2s_sd。
+
+令 W 为 C_SAMPLE_BITS。单个时隙由一位零、W 位样本和 31−W 位零组成。完整帧按左、右顺序拼接。j 在 1 至 W 时发送当前声道的第 W−j 位，其他位置发送零。
+
+```text
+// 串行移位结构，无多级算术流水线
+// 以下操作仅在内部位推进使能有效时执行
+if bit_idx == 63:
+    word ← pending ? pack(left, right) : frame_data
+    frame_data ← word
+    SD ← word[63]
+    shift_reg ← word << 1
+else:
+    SD ← shift_reg[63]
+    shift_reg ← shift_reg << 1
+```
+
+帧首的装载和 SD 取位共用同一份选中数据，避免把旧帧误发到下一帧。
+
+### 帧脉冲与欠载
+
+输入：i_clk、i_rst_n、div_cnt、bit_idx、sample_pending。更新：o_frame_stb、o_underrun。
+
+帧首产生 o_frame_stb。若沿前无待发样本，同拍产生 o_underrun。下一系统时钟沿撤销两个脉冲，串行发送照常继续。
+
+## 时序说明
+
+所有判断使用沿前寄存值。先用旧待发标志决定本帧选取的样本，再处理同拍输入。帧首和欠载指示只保持一个系统时钟周期。启动时 BCLK 已经为低，首次装载没有引脚下降跳变。稳态在下降沿更新 WS 和 SD，在上升沿读取。
+
+波形中的阴影表示该拍未指定数值或数值未知。
 
 
-[WaveJSON](<media/ec2f8c3bb807faa0-full_frame-2.json>)
+### o_i2s_ws、o_underrun、o_i2s_bclk 的输出检查
+
+16 位左右样本与边界同拍提交
+
+- 配置：`C_SAMPLE_BITS=16`、`C_BCLK_DIV=4`。
+- 输入：第 259 拍，`i_audio_valid=1`、`i_audio_left=4369`、`i_audio_right=8738`。
 
 
-- 第 3 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=1`、`o_underrun=0`。
-- 第 5 拍应观察到 `o_i2s_bclk=1`。
-- 第 7 拍应观察到 `o_i2s_sd=1`、`o_i2s_ws=0`、`o_i2s_bclk=0`。
-- 第 11 拍应观察到 `o_i2s_sd=0`。
-- 第 67 拍应观察到 `o_i2s_sd=1`。
-- 第 131 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=0`。
-- 第 135 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=0`。
-- 第 139 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=1`。
-- 第 195 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=0`。
-- 第 259 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=1`、`o_underrun=1`。
-- 第 263 拍应观察到 `o_i2s_sd=1`、`o_i2s_ws=0`。
+![cases/full_frame-1](<media/9b952a5d811b06c6-full_frame-1.svg>)
+
+**图 3　o_i2s_ws、o_underrun、o_i2s_bclk 的输出检查**
+
+第 259 拍应观察到 `o_i2s_ws=0`、`o_underrun=1`、`o_i2s_bclk=0`。对照第 195 拍：`o_i2s_ws=1`。
+
+[WaveJSON](<media/4feed25bd91b6d6a-full_frame-1.json>)
+
+[完整激励与检查点 · 272 拍](<media/b51aa39ee7cdc020-full_frame.json>)
 
 
-## 模型场景 narrow_word
+### o_i2s_sd、o_i2s_ws 的输出检查
 
-共 212 拍。图中列出输入变化和验收采样点，列间时长以拍号差为准。预期输出只在指定拍有效，阴影表示该拍未指定检查值。
+最小分频比下的 8 位样本
 
-参数取 C_SAMPLE_BITS=8、C_BCLK_DIV=2：复位后首帧无样本，第 129 拍起的第二帧发送 0x96/0x69；BCLK 半周期只剩 1 个 i_clk，帧长仍为 128 个 i_clk。
-
-第 1 拍首次改变输入，`i_rst_n=1`、`i_audio_valid=1`、`i_audio_l=150`、`i_audio_r=105`。
-
-![cases/narrow_word-1](<media/4697940e151d6d4f-narrow_word-1.svg>)
+- 配置：`C_SAMPLE_BITS=8`、`C_BCLK_DIV=2`。
+- 输入：第 131 拍，`i_rst_n=1`、`i_audio_valid=0`、`i_audio_left=0`。
 
 
-[WaveJSON](<media/c0f79d53a0d036c8-narrow_word-1.json>)
+![cases/narrow_word-1](<media/baa2ffcfc87621d7-narrow_word-1.svg>)
+
+**图 4　o_i2s_sd、o_i2s_ws 的输出检查**
+
+第 131 拍应观察到 `o_i2s_sd=1`、`o_i2s_ws=0`。对照第 129 拍：`o_i2s_sd=0`。
+
+[WaveJSON](<media/7df6cb9489faabc6-narrow_word-1.json>)
+
+[完整激励与检查点 · 212 拍](<media/cc6b02c4be86b8bf-narrow_word.json>)
 
 
-![cases/narrow_word-2](<media/0f9d1ded9f435940-narrow_word-2.svg>)
+### 左声道的首位延迟
 
-
-[WaveJSON](<media/260933aadd0ddb46-narrow_word-2.json>)
-
-
-本例配置为 `C_SAMPLE_BITS=8`、`C_BCLK_DIV=2`。
-
-- 第 1 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=1`、`o_underrun=1`。
-- 第 2 拍应观察到 `o_i2s_bclk=1`。
-- 第 129 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=1`、`o_underrun=0`。
-- 第 131 拍应观察到 `o_i2s_sd=1`、`o_i2s_ws=0`。
-- 第 133 拍应观察到 `o_i2s_sd=0`、`o_i2s_ws=0`。
-- 第 193 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=0`。
-- 第 195 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=0`。
-- 第 197 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=1`。
-- 第 209 拍应观察到 `o_i2s_ws=1`、`o_i2s_sd=1`。
-
-
-## 帧首左声道位映射与整帧位表
-
-**对应功能**　WS 拉低后的延迟位、MSB 优先的左声道、槽尾补零与整帧 64 位分配
-
-**进入场景前**　帧首 BCLK 下降沿已装载左声道 0xA5C3 与右声道 0x5A3C。
-
-**施加的输入**　C_SAMPLE_BITS=16、C_BCLK_DIV=4 的稳态帧；图中放大前 10 个 BCLK，即延迟位与 L15..L7。
-
-**读图与效果**　第 0 个 BCLK 的 SD 是延迟位 0，第 1 个 BCLK 起依次输出 L15、L14…；WS 在整个左声道槽保持低。下方整帧位表列出 64 个 BCLK 的 WS 电平和 SD 来源，右声道从第 33 个 BCLK 开始。
+帧首 BCLK 下降沿已装载左声道 0xA5C3 与右声道 0x5A3C。C_SAMPLE_BITS=16、C_BCLK_DIV=4 的稳态帧；图中放大前 10 个 BCLK，即延迟位与 L15..L7。
 
 
 ![left_word](<media/8fd8b118714bb50a-left_word.svg>)
 
+**图 5　WS 拉低后的延迟位、MSB 优先的左声道、槽尾补零与整帧 64 位分配**
 
-[WaveJSON](<media/6da0282d85fd6246-left_word.json>)
+如图 5 所示，第 0 位为零，第 1 至 16 位为左样本的第 15 至 0 位，第 17 至 31 位补零。右声道从帧位 32 的延迟位开始。
+
+[WaveJSON](<media/0bdbe55edc99a742-left_word.json>)
 
 
-```text
-f        0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15
-WS       0    0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
-SD       0  L15  L14  L13  L12  L11  L10   L9   L8   L7   L6   L5   L4   L3   L2   L1
+### 右声道槽起始与 WS 切换
 
-f       16   17   18   19   20   21   22   23   24   25   26   27   28   29   30   31
-WS       0    0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
-SD      L0    0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
-
-f       32   33   34   35   36   37   38   39   40   41   42   43   44   45   46   47
-WS       1    1    1    1    1    1    1    1    1    1    1    1    1    1    1    1
-SD       0  R15  R14  R13  R12  R11  R10   R9   R8   R7   R6   R5   R4   R3   R2   R1
-
-f       48   49   50   51   52   53   54   55   56   57   58   59   60   61   62   63
-WS       1    1    1    1    1    1    1    1    1    1    1    1    1    1    1    1
-SD      R0    0    0    0    0    0    0    0    0    0    0    0    0    0    0    0
-```
-
-## 右声道槽起始与 WS 切换
-
-**对应功能**　WS 在第 32 个 BCLK 拉高；右声道 MSB 比 WS 切换晚一个 BCLK
-
-**进入场景前**　左声道槽已发送完毕，第 30、31 个 BCLK 为补零。
-
-**施加的输入**　C_SAMPLE_BITS=16；窗口取第 30..39 个 BCLK，右声道样本 0x5A3C。
-
-**读图与效果**　第 32 个 BCLK 的 WS 已为高而 SD 仍是延迟位 0，第 33 个 BCLK 才输出 R15，对端因此要在 WS 切换后的第 2 个 BCLK 上升沿采到 MSB。
+左声道槽已发送完毕，第 30、31 个 BCLK 为补零。C_SAMPLE_BITS=16；窗口取第 30..39 个 BCLK，右声道样本 0x5A3C。
 
 
 ![right_word](<media/f43aedde157e3f38-right_word.svg>)
 
+**图 6　WS 在第 32 个 BCLK 拉高；右声道 MSB 比 WS 切换晚一个 BCLK**
 
-[WaveJSON](<media/ff9c396a6106b43b-right_word.json>)
+如图 6 所示，第 32 个 BCLK 的 WS 已为高而 SD 仍是延迟位 0，第 33 个 BCLK 才输出 R15，对端因此要在 WS 切换后的第 2 个 BCLK 上升沿采到 MSB。
+
+[WaveJSON](<media/6fc300f4d2d2f854-right_word.json>)
 
 
-```text
-f       30   31   32   33   34   35   36   37   38   39
-WS       0    0    1    1    1    1    1    1    1    1
-SD       0    0    0  R15  R14  R13  R12  R11  R10   R9
-```
+### BCLK 相位与 SD/WS 更新沿
 
-## BCLK 相位与 SD/WS 更新沿
-
-**对应功能**　BCLK 由 i_clk 分频；下降沿更新 SD/WS，上升沿为对端采样点
-
-**进入场景前**　稳态的 BCLK 低相位开始：div_cnt=3 且 BCLK=0。
-
-**施加的输入**　C_BCLK_DIV=4；窗口内正跨过帧位 16 到 17，左声道最低位 L0=1 之后进入补零区。
-
-**读图与效果**　div_cnt 从 3 归零时 BCLK 拉高并保持 2 个 i_clk；div_cnt 到 1 时 BCLK 拉低并同时把 SD 从 1 改为 0。对端在 BCLK 上升沿采到的 WS/SD 在整个高相位保持不变。
+稳态的 BCLK 低相位开始：div_cnt=3 且 BCLK=0。C_BCLK_DIV=4；窗口内正跨过帧位 16 到 17，左声道最低位 L0=1 之后进入补零区。
 
 
 ![bclk_phase](<media/217697abfaab4550-bclk_phase.svg>)
 
+**图 7　BCLK 由 i_clk 分频；下降沿更新 SD/WS，上升沿为对端采样点**
 
-[WaveJSON](<media/a72f2f29db0a9c7a-bclk_phase.json>)
+如图 7 所示，div_cnt 从 3 归零时 BCLK 拉高并保持 2 个 i_clk；div_cnt 到 1 时 BCLK 拉低并同时把 SD 从 1 改为 0。对端在 BCLK 上升沿采到的 WS/SD 在整个高相位保持不变。
 
-
-```text
-沿序      0    1    2    3    4    5    6    7
-div_cnt   3    0    1    2    3    0    1    2
-BCLK      0    1    1    0    0    1    1    0
-SD        1    1    1    0    0    0    0    0
-说明            ↑上升沿   ↑下降沿：SD 由 L0 变为补零 0
-```
-
-## 复位后无样本的首帧
-
-**对应功能**　同步复位、首帧欠载与全零输出、帧内到达的样本不影响本帧
-
-**进入场景前**　复位后缓冲为空；第 0、1 拍 i_rst_n 为低。
-
-**施加的输入**　第 2 拍释放复位，第 8 拍给出一个样本 0xA5C3/0x5A3C，此时首帧已发送到第 2 个位周期。
-
-**读图与效果**　第 3 拍帧边界同时置 o_frame_stb 与 o_underrun，SD 保持 0；第 5 拍 BCLK 上升；第 7、13 拍的 SD 仍为 0，说明第 8 拍到达的样本没有插入当前帧。
+[WaveJSON](<media/cbb4a73518363689-bclk_phase.json>)
 
 
-![no_sample_first](<media/c38a677cc6e37f60-no_sample_first.svg>)
+### 复位后无样本的首帧
+
+复位后缓冲为空；第 0、1 拍 i_rst_n 为低。第 2 拍释放复位，第 8 拍给出一个样本 0xA5C3/0x5A3C，此时首帧已发送到第 2 个位周期。
 
 
-[WaveJSON](<media/727ac1d82b2d5db1-no_sample_first.json>)
+![no_sample_first](<media/4a0f6e406146e065-no_sample_first.svg>)
+
+**图 8　同步复位、首帧欠载与全零输出、帧内到达的样本不影响本帧**
+
+如图 8 所示，第 3 拍帧边界同时置 o_frame_stb 与 o_underrun，SD 保持 0；第 5 拍 BCLK 上升；第 7、13 拍的 SD 仍为 0，说明第 8 拍到达的样本没有插入当前帧。
+
+[WaveJSON](<media/40a0999bba459958-no_sample_first.json>)
+
+[完整激励与检查点 · 14 拍](<media/712709b6ea55a64d-no_sample_first.json>)
 
 
-- 第 0 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=0`、`o_underrun=0`。
-- 第 3 拍应观察到 `o_i2s_bclk=0`、`o_i2s_ws=0`、`o_i2s_sd=0`、`o_frame_stb=1`、`o_underrun=1`。
-- 第 7 拍应观察到 `o_i2s_bclk=0`、`o_i2s_sd=0`、`o_i2s_ws=0`。
-- 第 13 拍应观察到 `o_i2s_bclk=1`、`o_i2s_sd=0`、`o_i2s_ws=0`。
+## 边界条件与约束
+
+- 首帧没有样本时两个声道都为零。
+- 帧首同拍写入不消除当前欠载。
+- W 为 24 时每个时隙尾部仍补 7 位零。D 为 2 时位时钟半周期只有一个系统时钟。
+- W 与 D 均为整数，D 必须为偶数。
+- 输入有效时左右样本同时提交，接口没有反压。
+- 一帧内多次提交时，只保留最后一次。
+
+## 结论
+
+一个帧边界只使用此前已经提交的左右样本。若每组样本都必须发送，上游应在相邻帧边界之间仅提交一次，并在目标边界前至少一个系统时钟沿完成提交。

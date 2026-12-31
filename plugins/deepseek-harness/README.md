@@ -28,7 +28,7 @@ dsh plugin --profile web add dsh-readable-verilog
 
 ## v3.8.0 测试版主要变化
 
-- [原理图工作台](skills/readable-verilog-schematic/SKILL.md)在独立的本地网页中显示任务和信号连接，支持编辑 RTL、预览复位配置并保存修改。下次调度时，AI 可读取修订并反馈理由、建议和问题。
+- [人机原理图交互工作台](skills/readable-verilog-schematic/SKILL.md)在独立的本地网页中显示任务和信号连接，支持编辑 RTL、预览复位配置并保存修改。下次调度时，AI 可读取修订并反馈理由、建议和问题。
 - 支持紧凑版与宽松版双向转换，修复短赋值换行，按模块定义补齐实例端口注释。
 - 核查已有覆盖率报告，手册按可用资料列出仿真、覆盖率、资源、时序及 Fmax。
 

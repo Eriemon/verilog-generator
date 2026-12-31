@@ -36,7 +36,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
   <tbody>
     <tr>
       <td align="center"><strong>原理图设计</strong></td>
-      <td>本地原理图工作台已随 v3.8.0 测试版提供。集成 DeepSeek Harness插件还在测试中，祝大家2027年新年快乐。</td>
+      <td>人机原理图交互工作台已随 v3.8.0 测试版提供。集成 DeepSeek Harness插件还在测试中，祝大家2027年新年快乐。</td>
       <td align="center">内测中<br>预计 2027 年 1 月上线</td>
     </tr>
     <tr>
@@ -66,7 +66,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | :---: | --- |
-| &#8199;**v3.8.0**&#8199;<br>测试版 | 新增[本地工作台](skills/readable-verilog-schematic/SKILL.md)，跟踪任务进度和模块连接，自动布局时保留手动调整。支持参数写回、信号改名、逻辑块和整页 RTL 编辑，以及工程级和模块级复位配置。用户可查看代码差异、审阅理由与建议，并回复 AI。修复短赋值无故换行、模块实例化注释丢失等问题。新增生成的手册pdf可按已有报告补充测试台、仿真、覆盖率、综合与实现资源、时序及 Fmax。 |
+| &#8199;**v3.8.0**&#8199;<br>测试版 | 新增[人机原理图交互工作台](skills/readable-verilog-schematic/SKILL.md)，跟踪任务进度和模块连接，自动布局时保留手动调整。支持参数写回、信号改名、逻辑块和整页 RTL 编辑，以及工程级和模块级复位配置。用户可查看代码差异、审阅理由与建议，并回复 AI。修复短赋值无故换行、模块实例化注释丢失等问题。新增生成的手册pdf可按已有报告补充测试台、仿真、覆盖率、综合与实现资源、时序及 Fmax。 |
 | **v3.7.0** | 新增精度分析与量化位宽搜索，可在编写 RTL 前比较候选位宽和误差。Spec 补充计算推导、流水线伪代码和架构图，Manual 按模块使用、详细设计和验证流程独立编写。优化两册 PDF 的目录导航、图表、公式和参考资料。 |
 | **v3.7.0**<br>测试版 | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
@@ -89,7 +89,13 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 演示展示了 16 位立体声 I²S 主发送器的帧时序、RTL 生成和 498 拍对拍验证，最后列出规格 PDF 和实现手册 PDF。
 
-演示工程的规格书（按原采样值修正波形保持段）：[I²S 发送器规格书（PDF）](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word DOC](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown 与波形](skills/readable-verilog-spec/examples/i2s-tx/spec.md)
+下方的 I²S 参考实现按演示规格重建，重新自检通过 498 拍。SAD 三级流水线的 23 拍输出均与 Python 参考模型一致。
+
+| 示例 | 规格书 | 设计与使用手册 | 源码与结果 |
+|---|---|---|---|
+| I²S 双声道发送器 | [PDF](skills/readable-verilog-spec/examples/i2s-tx/spec.pdf) · [Word](skills/readable-verilog-spec/examples/i2s-tx/spec.doc) · [Markdown](skills/readable-verilog-spec/examples/i2s-tx/spec.md) | [PDF](skills/readable-verilog-manual/examples/i2s-tx/manual.pdf) · [Word](skills/readable-verilog-manual/examples/i2s-tx/manual.doc) · [Markdown](skills/readable-verilog-manual/examples/i2s-tx/manual.md) | [工程](skills/readable-verilog-manual/examples/i2s-tx) · [逐拍记录](skills/readable-verilog-manual/examples/i2s-tx/reports/simulation.txt) |
+| 四路像素绝对差和 | [PDF](skills/readable-verilog-spec/examples/sad4-pipeline/spec.pdf) · [Word](skills/readable-verilog-spec/examples/sad4-pipeline/spec.doc) · [Markdown](skills/readable-verilog-spec/examples/sad4-pipeline/spec.md) | [PDF](skills/readable-verilog-manual/examples/sad4-pipeline/manual.pdf) · [Word](skills/readable-verilog-manual/examples/sad4-pipeline/manual.doc) · [Markdown](skills/readable-verilog-manual/examples/sad4-pipeline/manual.md) | [工程](skills/readable-verilog-manual/examples/sad4-pipeline) · [逐拍记录](skills/readable-verilog-manual/examples/sad4-pipeline/reports/simulation.txt) |
+| 带使能寄存器 | [PDF](skills/readable-verilog-spec/examples/capture-spec.pdf) · [Word](skills/readable-verilog-spec/examples/capture-spec.doc) · [Markdown](skills/readable-verilog-spec/examples/capture-spec.md) | — | [JSON](skills/readable-verilog-spec/examples/capture-spec.json) |
 
 ![在 DeepSeek Harness 中安装技能、确认 I²S 时序、生成 RTL、逐拍验证并交付 PDF](assets/readme/i2s-harness-session.gif)
 
@@ -114,7 +120,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [规格](skills/readable-verilog-spec/SKILL.md) | 定义端口和逐周期行为，用 WaveDrom 展示时序。 |
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
 | [精度分析与量化位宽搜索](skills/readable-verilog-precision/SKILL.md) | 经用户确认后，在编写 RTL 前按误差限搜索定点位宽，或逐拍比较候选模型。 |
-| [原理图工作台](skills/readable-verilog-schematic/SKILL.md) | 浏览实例层次、过程块和信号连接，编辑源码、配置复位并查看修订记录。 |
+| [人机原理图交互工作台](skills/readable-verilog-schematic/SKILL.md) | 浏览实例层次、过程块和信号连接，编辑源码、配置复位并查看修订记录。 |
 | [RTL 实现](skills/readable-verilog-rtl-implement/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
@@ -156,7 +162,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 
 独立模型通过检查后，调度器会询问是否进行[精度分析与量化位宽搜索](skills/readable-verilog-precision/references/usage.md)。同意后可按合法范围和误差上限搜索定点格式，或回放多组候选模型。报告区分单信号全范围误差与整机样本误差，位宽之和只用于估算存储需求。采用候选前需重新确认规格并建模。
 
-### 本地原理图工作台
+### 人机原理图交互工作台
 
 在套件 Python 环境中运行以下命令，将工程路径和设计顶层替换为实际值。也可以直接请 AI 在设计开始时打开工作台。
 

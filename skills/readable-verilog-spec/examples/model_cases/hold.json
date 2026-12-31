@@ -1,0 +1,40 @@
+{
+  "id": "hold",
+  "inputs": [
+    {
+      "reset": 1,
+      "en": 0,
+      "d": 0
+    },
+    {
+      "reset": 0,
+      "en": 1,
+      "d": 60
+    },
+    {
+      "reset": 0,
+      "en": 0,
+      "d": 165
+    }
+  ],
+  "checks": [
+    {
+      "cycle": 0,
+      "outputs": {
+        "q": 0
+      }
+    },
+    {
+      "cycle": 1,
+      "outputs": {
+        "q": 60
+      }
+    },
+    {
+      "cycle": 2,
+      "outputs": {
+        "q": 60
+      }
+    }
+  ]
+}

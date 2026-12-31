@@ -1,0 +1,24 @@
+RVG_TRACE {"case":"burst","cycle":0,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"burst","cycle":1,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"burst","cycle":2,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"burst","cycle":3,"outputs":{"o_valid":1,"o_sad":8}}
+RVG_TRACE {"case":"burst","cycle":4,"outputs":{"o_valid":1,"o_sad":1020}}
+RVG_TRACE {"case":"burst","cycle":5,"outputs":{"o_valid":1,"o_sad":0}}
+RVG_TRACE {"case":"burst","cycle":6,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"gap","cycle":0,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"gap","cycle":1,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"gap","cycle":2,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"gap","cycle":3,"outputs":{"o_valid":1,"o_sad":128}}
+RVG_TRACE {"case":"gap","cycle":4,"outputs":{"o_valid":0,"o_sad":128}}
+RVG_TRACE {"case":"gap","cycle":5,"outputs":{"o_valid":1,"o_sad":85}}
+RVG_TRACE {"case":"gap","cycle":6,"outputs":{"o_valid":0,"o_sad":85}}
+RVG_TRACE {"case":"flush","cycle":0,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":1,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":2,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":3,"outputs":{"o_valid":1,"o_sad":7}}
+RVG_TRACE {"case":"flush","cycle":4,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":5,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":6,"outputs":{"o_valid":0,"o_sad":0}}
+RVG_TRACE {"case":"flush","cycle":7,"outputs":{"o_valid":1,"o_sad":19}}
+RVG_TRACE {"case":"flush","cycle":8,"outputs":{"o_valid":0,"o_sad":19}}
+PASS

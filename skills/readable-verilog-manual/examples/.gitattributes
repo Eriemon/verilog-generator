@@ -1,0 +1,5 @@
+# The manual audit binds source files, input specs and traces by byte hash.
+*.v text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.txt text eol=lf

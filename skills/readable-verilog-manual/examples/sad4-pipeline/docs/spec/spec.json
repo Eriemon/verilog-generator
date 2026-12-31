@@ -1,0 +1,813 @@
+{
+  "schema": "readable-verilog-spec",
+  "comment_language": "Chinese",
+  "implementation_target": {
+    "kind": "simulation",
+    "simulator": "iverilog"
+  },
+  "model_top": "sad4_pipeline",
+  "modules": [
+    {
+      "name": "sad4_pipeline",
+      "parameters": [],
+      "bus_interfaces": [],
+      "description": "# 四路像素绝对差和流水线\n\n## 引言\n\n本模块一次比较两组各含四个灰度像素的数据。四对像素按相同的字节位置配对，绝对差之和越小，两组像素越接近。\n\n## 模块概述\n\n每个有效沿接收两条 32 位总线。通道 0 对应最低字节，通道 3 对应最高字节。四个 sad_abs_diff 实例并行计算绝对差，两级平衡加法树依次形成两路部分和与整组结果。\n\n### 主要技术指标\n\n| 项目 | 技术指标 |\n| --- | --- |\n| 运算 | 四路无符号 8 位绝对差之和 |\n| 数值范围 | 0 至 1020，10 位无符号，精确整数 |\n| 流水级数 | 3 级，含输入差值寄存与输出寄存 |\n| 输出可见时刻 | 第 n 拍采入，第 n+2 拍沿后可见 |\n| 接收间隔 | 1 个时钟周期，连续工作时每拍一组 |\n| 流控 | 仅用有效位标记，无反压 |\n\n## 结论\n\n数据和有效位经过相同的三级寄存边界。下游仅在 o_valid 为高时取数，必须能接收连续结果。同步复位取消所有在途事务，复位后的首个有效输入重新经过三级流水。",
+      "ports": [
+        {
+          "name": "i_clk",
+          "width": 1,
+          "kind": "clock",
+          "role": "流水寄存器的公共时钟。",
+          "condition": "上升沿同时采样输入与各级旧值，沿后读出寄存结果。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "both"
+        },
+        {
+          "name": "i_rst",
+          "width": 1,
+          "kind": "reset",
+          "role": "同步高有效复位。",
+          "condition": "在上升沿优先于 i_valid 清零寄存器，释放后的第一个上升沿即可采样。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "high"
+        },
+        {
+          "name": "i_valid",
+          "width": 1,
+          "kind": "control",
+          "role": "本拍像素对有效。",
+          "condition": "复位为低且本信号为高时同时接收 i_a 和 i_b，连续高电平逐拍接收，低电平不接收。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "high"
+        },
+        {
+          "name": "i_a",
+          "width": 32,
+          "kind": "data",
+          "role": "当前图像的四个无符号像素。",
+          "condition": "非复位且 i_valid 为高时与 i_b 同沿采入。通道 0 至 3 依次占 [7:0]、[15:8]、[23:16]、[31:24]。空拍忽略。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        },
+        {
+          "name": "i_b",
+          "width": 32,
+          "kind": "data",
+          "role": "参考图像的四个无符号像素。",
+          "condition": "非复位且 i_valid 为高时与 i_a 同沿采入。通道 0 至 3 依次占 [7:0]、[15:8]、[23:16]、[31:24]。空拍忽略。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        },
+        {
+          "name": "o_valid",
+          "width": 1,
+          "kind": "status",
+          "role": "结果有效标志。",
+          "condition": "第 n 拍接收的输入对应第 n+2 拍沿后的高电平。连续为高时每拍交付新结果，复位沿后立即为低。",
+          "direction": "output",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "high"
+        },
+        {
+          "name": "o_sad",
+          "width": 10,
+          "kind": "data",
+          "role": "四个通道的绝对差之和。",
+          "condition": "与 o_valid 同拍更新，接收方在下一上升沿采样。无效时保持最近一次有效值，复位后至首个有效结果前为零。",
+          "direction": "output",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        }
+      ],
+      "clock_reset": "单时钟 i_clk，上升沿触发。i_rst 同步高有效，优先级最高。首次使用须至少复位一个上升沿，释放后无需等待。复位沿清零全部差值、部分和、结果及有效位。",
+      "cycle_behavior": "以第 n 拍上升沿前的输入为激励，沿后稳定的输出为检查值。无复位打断时，第 n 拍采入差值，第 n+1 拍寄存部分和，第 n+2 拍沿后给出结果和有效位。下游寄存器可在第 n+3 拍上升沿采样。输入空拍随有效位传递，不暂停更早的数据。",
+      "constraints": [
+        "四通道同时有效，不支持部分字节使能。接收方不能暂停流水。",
+        "每次加法先零扩展一位再相加，禁止丢弃进位。",
+        "验收使用 Icarus Verilog 逐拍比对 o_valid 与 o_sad，误差容限为零。"
+      ],
+      "corner_cases": [
+        "四对相同像素产生有效结果 0，须与无效拍区分。",
+        "四对像素均相差 255 时，两个部分和均为 510，最终值为 1020。",
+        "复位与新输入或在途输出冲突时，复位优先，旧结果不得在复位后重现。"
+      ],
+      "implementation": [
+        {
+          "block": "四路绝对差",
+          "kind": "instance",
+          "inputs": [
+            "i_clk",
+            "i_rst",
+            "i_valid",
+            "i_a",
+            "i_b"
+          ],
+          "drives": [
+            "d0",
+            "d1",
+            "d2",
+            "d3"
+          ],
+          "behavior": "#### 运算与位宽\n\n对 k = 0、1、2、3，取 a[k] = i_a[8k+7:8k]，b[k] 同理。每路计算 d[k] = |a[k] − b[k]|。最终 SAD = (d[0] + d[1]) + (d[2] + d[3])。\n\n四个 sad_abs_diff 分别产生 d0 至 d3。每路最大值为 255，两路和最大为 510，四路和最大为 1020，最小无符号位宽依次为 8、9、10 位。全程不舍入、不饱和，无量化误差。\n\n#### 逐拍伪代码\n\n所有右侧寄存器取沿前旧值，各级同时更新。下列各级在复位时均清零。非复位时，未获使能的数据寄存器保持。\n\n```text\n// 3 级流水线，所有赋值在同一上升沿并行生效\n// 第 1 级：四个像素对分别求绝对差\nv1 ← i_valid\nif i_valid: d[k] ← abs(a[k] - b[k])  // k = 0..3\n// 第 2 级：相邻两路零扩展后求和\nv2 ← v1\nif v1: p01 ← zext9(d0) + zext9(d1)\nif v1: p23 ← zext9(d2) + zext9(d3)\n// 第 3 级：合并本组结果并同步有效位\no_valid ← v2\nif v2: o_sad ← zext10(p01) + zext10(p23)\n```"
+        },
+        {
+          "block": "有效位传递",
+          "kind": "sequential",
+          "inputs": [
+            "i_clk",
+            "i_rst",
+            "i_valid"
+          ],
+          "drives": [
+            "v1",
+            "v2",
+            "o_valid"
+          ],
+          "behavior": "复位清零，其他上升沿无条件移位。v1 记录本拍接收状态，v2 取得旧 v1，o_valid 取得旧 v2。空拍传递零，流水中更早的有效输入继续前进。"
+        },
+        {
+          "block": "两路部分和",
+          "kind": "sequential",
+          "inputs": [
+            "i_clk",
+            "i_rst",
+            "v1",
+            "d0",
+            "d1",
+            "d2",
+            "d3"
+          ],
+          "drives": [
+            "p01",
+            "p23"
+          ],
+          "behavior": "第 2 级先响应复位。旧 v1 为高时，将 d0 与 d1、d2 与 d3 分别零扩展至 9 位并寄存两路和。旧 v1 为低时保持。"
+        },
+        {
+          "block": "总和寄存",
+          "kind": "sequential",
+          "inputs": [
+            "i_clk",
+            "i_rst",
+            "v2",
+            "p01",
+            "p23"
+          ],
+          "drives": [
+            "o_sad"
+          ],
+          "behavior": "第 3 级在复位时将 o_sad 清零。否则旧 v2 为高才将两个 9 位部分和零扩展至 10 位、相加并锁存。旧 v2 为低时保持，即使新输入有效也不提前覆盖。"
+        }
+      ],
+      "timing_diagrams": [
+        {
+          "id": "burst",
+          "model_case": "burst",
+          "title": "连续输入与数值边界",
+          "feature": "连续输入与数值边界",
+          "initial_state": "第 0 拍同步复位，清空各级有效位和数据。",
+          "input_condition": "第 1 拍输入 0x04030201 和 0x01020304，四路差值为 3、1、1、3。第 2 拍四路均相差 255，第 3 拍两组相等。图中 i_a 和 i_b 按十六进制标注，o_sad 为十进制。",
+          "effect": "第 3 至 5 拍沿后依次输出 8、1020、0，o_valid 连续为高。第 6 拍 o_valid 拉低，数据仍为 0。",
+          "wavejson": {
+            "signal": [
+              {
+                "name": "i_clk",
+                "wave": "p......"
+              },
+              {
+                "name": "i_rst",
+                "wave": "10....."
+              },
+              {
+                "name": "i_valid",
+                "wave": "01..0.."
+              },
+              {
+                "name": "i_a",
+                "wave": "=====..",
+                "data": [
+                  "00000000",
+                  "04030201",
+                  "FFFFFFFF",
+                  "80808080",
+                  "00000000"
+                ]
+              },
+              {
+                "name": "i_b",
+                "wave": "=====..",
+                "data": [
+                  "00000000",
+                  "01020304",
+                  "00000000",
+                  "80808080",
+                  "00000000"
+                ]
+              },
+              {
+                "name": "o_valid",
+                "wave": "0..1..0"
+              },
+              {
+                "name": "o_sad",
+                "wave": "=..===.",
+                "data": [
+                  "0",
+                  "8",
+                  "1020",
+                  "0"
+                ]
+              }
+            ],
+            "head": {
+              "tick": 0
+            },
+            "config": {
+              "hscale": 3
+            }
+          }
+        },
+        {
+          "id": "gap",
+          "model_case": "gap",
+          "title": "空拍传递与数据保持",
+          "feature": "空拍传递与数据保持",
+          "initial_state": "第 0 拍同步复位，清空各级有效位和数据。",
+          "input_condition": "第 1 拍最高字节相差 128。第 2 拍输入无效，即使总线全为 1 也不接受。第 3 拍输入 0x11223344 和 0x00220055。图中 i_a 和 i_b 按十六进制标注，o_sad 为十进制。",
+          "effect": "第 3 拍输出 128。第 4 拍 o_valid 为低，仍保持 128。第 5 拍输出 17 + 0 + 51 + 17 = 85，第 6 拍保持 85。",
+          "wavejson": {
+            "signal": [
+              {
+                "name": "i_clk",
+                "wave": "p......"
+              },
+              {
+                "name": "i_rst",
+                "wave": "10....."
+              },
+              {
+                "name": "i_valid",
+                "wave": "01010.."
+              },
+              {
+                "name": "i_a",
+                "wave": "=====..",
+                "data": [
+                  "00000000",
+                  "80000000",
+                  "FFFFFFFF",
+                  "11223344",
+                  "00000000"
+                ]
+              },
+              {
+                "name": "i_b",
+                "wave": "=..==..",
+                "data": [
+                  "00000000",
+                  "00220055",
+                  "00000000"
+                ]
+              },
+              {
+                "name": "o_valid",
+                "wave": "0..1010"
+              },
+              {
+                "name": "o_sad",
+                "wave": "=..=.=.",
+                "data": [
+                  "0",
+                  "128",
+                  "85"
+                ]
+              }
+            ],
+            "head": {
+              "tick": 0
+            },
+            "config": {
+              "hscale": 3
+            }
+          }
+        },
+        {
+          "id": "flush",
+          "model_case": "flush",
+          "title": "复位打断与首笔恢复",
+          "feature": "复位打断与首笔恢复",
+          "initial_state": "第 0 拍同步复位，清空各级有效位和数据。",
+          "input_condition": "第 1 至 3 拍分别送入差值和为 7、11、13 的三组数据。第 4 拍同时置高 i_rst 和 i_valid，第 5 拍解除复位并送入 2 与 21。",
+          "effect": "第 3 拍输出 7。第 4 拍清零并取消原应输出的 11，丢弃在途的 13 和当拍的 99。第 5、6 拍无有效输出，第 7 拍只输出 19。",
+          "signals": [
+            "i_rst",
+            "i_valid",
+            "i_a",
+            "i_b",
+            "o_valid",
+            "o_sad"
+          ],
+          "clock": {
+            "name": "i_clk",
+            "edge": "posedge"
+          }
+        }
+      ]
+    },
+    {
+      "parameters": [],
+      "bus_interfaces": [],
+      "clock_reset": "单时钟 i_clk，上升沿触发。i_rst 同步高有效，优先级最高。首次使用须至少复位一个上升沿，释放后无需等待。",
+      "name": "sad_abs_diff",
+      "description": "# 单路像素绝对差\n\n## 引言\n\n四个通道分别计算一对像素的差值幅度。任一像素都可能较大，直接用 8 位无符号减法后再取绝对值会因回绕得到错误结果。\n\n## 模块概述\n\n先比较两个无符号字节，再用大数减小数。一级寄存器把结果交给上层加法树，四个实例共用采样条件。\n\n### 主要技术指标\n\n| 项目 | 技术指标 |\n| --- | --- |\n| 输入 | 两个 8 位无符号像素 |\n| 结果 | 0 至 255，8 位精确整数 |\n| 采样 | 每拍一对，上升沿后可见 |\n\n## 结论\n\n上层应以同拍寄存的有效位判断结果是否为新样本。空拍保留上一次差值。",
+      "ports": [
+        {
+          "name": "i_clk",
+          "width": 1,
+          "kind": "clock",
+          "role": "流水寄存器的公共时钟。",
+          "condition": "上升沿同时采样输入与各级旧值，沿后读出寄存结果。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "both"
+        },
+        {
+          "name": "i_rst",
+          "width": 1,
+          "kind": "reset",
+          "role": "同步高有效复位。",
+          "condition": "在上升沿优先于 i_valid 清零寄存器，释放后的第一个上升沿即可采样。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "high"
+        },
+        {
+          "name": "i_valid",
+          "width": 1,
+          "kind": "control",
+          "role": "本拍像素对有效。",
+          "condition": "复位为低且本信号为高时同时接收 i_a 和 i_b，连续高电平逐拍接收，低电平不接收。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "high"
+        },
+        {
+          "name": "i_a",
+          "width": 8,
+          "kind": "data",
+          "role": "当前图像的无符号像素。",
+          "condition": "在非复位有效沿与同通道 i_b 一起比较。无效时不参与更新。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        },
+        {
+          "name": "i_b",
+          "width": 8,
+          "kind": "data",
+          "role": "参考图像的无符号像素。",
+          "condition": "与 i_a 在同一个有效沿采样，大小关系只决定减法方向。",
+          "direction": "input",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        },
+        {
+          "name": "o_diff",
+          "width": 8,
+          "kind": "data",
+          "role": "寄存的无符号绝对差。",
+          "condition": "有效沿后更新，空拍保持，复位沿后为零。顶层在下一上升沿按第一级有效位取用。",
+          "direction": "output",
+          "domain": "i_clk",
+          "event": "posedge",
+          "active": "data"
+        }
+      ],
+      "cycle_behavior": "第 n 个上升沿若复位则清零，否则 i_valid 为高时采入当前绝对差，低时保持。该级的结果在第 n 拍沿后可见。",
+      "constraints": [
+        "输入按无符号整数比较，禁止将差值的最高位解释为符号位。"
+      ],
+      "corner_cases": [
+        "0 和 255 任意次序均输出 255，两个输入相同输出 0。",
+        "复位和有效同时发生时丢弃输入。"
+      ],
+      "implementation": [
+        {
+          "block": "比较、相减与寄存",
+          "kind": "sequential",
+          "inputs": [
+            "i_clk",
+            "i_rst",
+            "i_valid",
+            "i_a",
+            "i_b"
+          ],
+          "drives": [
+            "o_diff"
+          ],
+          "behavior": "令 d = max(a, b) − min(a, b)。差值范围为 0 至 255，8 位足够。复位时清零，空拍禁止写入。\n\n```text\n// 1 级流水线，对应顶层第 1 级\n// 第 1 级：沿前比较并选择减法方向，沿后更新差值\nif i_rst: o_diff ← 0\nelse if i_valid: o_diff ← (i_a ≥ i_b) ? i_a - i_b : i_b - i_a\nelse: hold o_diff\n```"
+        }
+      ],
+      "timing_diagrams": [
+        {
+          "id": "magnitude",
+          "title": "交换操作数与禁止写入",
+          "feature": "无符号绝对差与保持",
+          "initial_state": "第 0 拍同步复位。",
+          "input_condition": "第 1、2 拍交换 0 与 255，第 3 拍撤销有效，第 4 拍输入两个 12。",
+          "effect": "第 1、2 拍均得到 255。第 3 拍保持 255，第 4 拍寄存 0。",
+          "wavejson": {
+            "signal": [
+              {
+                "name": "i_clk",
+                "wave": "p...."
+              },
+              {
+                "name": "i_rst",
+                "wave": "10..."
+              },
+              {
+                "name": "i_valid",
+                "wave": "01.01"
+              },
+              {
+                "name": "i_a",
+                "wave": "=.===",
+                "data": [
+                  "0",
+                  "255",
+                  "8",
+                  "12"
+                ]
+              },
+              {
+                "name": "i_b",
+                "wave": "====.",
+                "data": [
+                  "0",
+                  "255",
+                  "0",
+                  "12"
+                ]
+              },
+              {
+                "name": "o_diff",
+                "wave": "==..=",
+                "data": [
+                  "0",
+                  "255",
+                  "0"
+                ]
+              }
+            ],
+            "head": {
+              "tick": 0
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "model_cases": [
+    {
+      "id": "burst",
+      "description": "连续输入与数值边界",
+      "inputs": [
+        {
+          "i_rst": 1,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 67305985,
+          "i_b": 16909060
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 4294967295,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 2155905152,
+          "i_b": 2155905152
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 3,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 8
+          }
+        },
+        {
+          "cycle": 4,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 1020
+          }
+        },
+        {
+          "cycle": 5,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 6,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gap",
+      "description": "空拍传递与数据保持",
+      "inputs": [
+        {
+          "i_rst": 1,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 2147483648,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 4294967295,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 287454020,
+          "i_b": 2228309
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 3,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 128
+          }
+        },
+        {
+          "cycle": 4,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 128
+          }
+        },
+        {
+          "cycle": 5,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 85
+          }
+        },
+        {
+          "cycle": 6,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 85
+          }
+        }
+      ]
+    },
+    {
+      "id": "flush",
+      "description": "复位打断与首笔恢复",
+      "inputs": [
+        {
+          "i_rst": 1,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 7,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 11,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 13,
+          "i_b": 0
+        },
+        {
+          "i_rst": 1,
+          "i_valid": 1,
+          "i_a": 99,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 1,
+          "i_a": 2,
+          "i_b": 21
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        },
+        {
+          "i_rst": 0,
+          "i_valid": 0,
+          "i_a": 0,
+          "i_b": 0
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 0,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 1,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 2,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 3,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 7
+          }
+        },
+        {
+          "cycle": 4,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 5,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 6,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 0
+          }
+        },
+        {
+          "cycle": 7,
+          "outputs": {
+            "o_valid": 1,
+            "o_sad": 19
+          }
+        },
+        {
+          "cycle": 8,
+          "outputs": {
+            "o_valid": 0,
+            "o_sad": 19
+          }
+        }
+      ]
+    }
+  ]
+}

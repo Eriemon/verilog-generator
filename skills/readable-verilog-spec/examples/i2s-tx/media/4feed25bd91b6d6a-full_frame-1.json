@@ -1,0 +1,50 @@
+{
+  "signal": [
+    {
+      "name": "拍号",
+      "wave": "======",
+      "data": [
+        "140",
+        "195",
+        "196",
+        "259",
+        "260",
+        "263"
+      ]
+    },
+    {
+      "name": "输入 i_audio_valid",
+      "wave": "0..10."
+    },
+    {
+      "name": "输入 i_audio_left",
+      "wave": "=..==.",
+      "data": [
+        "0",
+        "4369",
+        "0"
+      ]
+    },
+    {
+      "name": "输入 i_audio_right",
+      "wave": "=..==.",
+      "data": [
+        "0",
+        "8738",
+        "0"
+      ]
+    },
+    {
+      "name": "预期 o_i2s_ws",
+      "wave": "x1x0x0"
+    },
+    {
+      "name": "预期 o_underrun",
+      "wave": "x..1x."
+    },
+    {
+      "name": "预期 o_i2s_bclk",
+      "wave": "x..0x."
+    }
+  ]
+}

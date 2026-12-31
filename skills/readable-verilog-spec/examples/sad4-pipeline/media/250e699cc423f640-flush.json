@@ -1,0 +1,125 @@
+{
+  "id": "flush",
+  "description": "复位打断与首笔恢复",
+  "inputs": [
+    {
+      "i_rst": 1,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 7,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 11,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 13,
+      "i_b": 0
+    },
+    {
+      "i_rst": 1,
+      "i_valid": 1,
+      "i_a": 99,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 2,
+      "i_b": 21
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    }
+  ],
+  "checks": [
+    {
+      "cycle": 0,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 1,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 2,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 3,
+      "outputs": {
+        "o_valid": 1,
+        "o_sad": 7
+      }
+    },
+    {
+      "cycle": 4,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 5,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 6,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 7,
+      "outputs": {
+        "o_valid": 1,
+        "o_sad": 19
+      }
+    },
+    {
+      "cycle": 8,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 19
+      }
+    }
+  ]
+}

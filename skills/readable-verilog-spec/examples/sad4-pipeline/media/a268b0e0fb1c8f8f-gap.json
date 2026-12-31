@@ -1,0 +1,99 @@
+{
+  "id": "gap",
+  "description": "空拍传递与数据保持",
+  "inputs": [
+    {
+      "i_rst": 1,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 2147483648,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 4294967295,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 1,
+      "i_a": 287454020,
+      "i_b": 2228309
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    },
+    {
+      "i_rst": 0,
+      "i_valid": 0,
+      "i_a": 0,
+      "i_b": 0
+    }
+  ],
+  "checks": [
+    {
+      "cycle": 0,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 1,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 2,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 0
+      }
+    },
+    {
+      "cycle": 3,
+      "outputs": {
+        "o_valid": 1,
+        "o_sad": 128
+      }
+    },
+    {
+      "cycle": 4,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 128
+      }
+    },
+    {
+      "cycle": 5,
+      "outputs": {
+        "o_valid": 1,
+        "o_sad": 85
+      }
+    },
+    {
+      "cycle": 6,
+      "outputs": {
+        "o_valid": 0,
+        "o_sad": 85
+      }
+    }
+  ]
+}
