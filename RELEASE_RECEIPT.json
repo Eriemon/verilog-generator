@@ -2861,7 +2861,7 @@
     "skills/readable-verilog-libero/readable-verilog-libero-timing-methodology-checks/scripts/run_verifytiming.tcl": "faf8dcec79a8b7c888d9338f37fed50c0503287dacba1c286d2d8406c820978a",
     "skills/readable-verilog-libero/readable-verilog-libero-timing-methodology-checks/SKILL.md": "d1699e21153b05338b3a8f1a11240be0be52b1a00e503dc7a9f96b7db4a80744",
     "skills/readable-verilog-libero/README.md": "938065e6e5bd3f5dba4146d7280b72a74e3ef37997f04e895ed8c909c5400a65",
-    "skills/readable-verilog-manual/examples/.gitattributes": "622b02fe0a211417d7bf44cd6be4e4e4e0ee1b9ec84bb3cc8c65be92b87f5e6d",
+    "skills/readable-verilog-manual/examples/.gitattributes": "f6a68d28516b6d8964ea42052e9348020bf9f976a84aa0edebc9489ab46b06e3",
     "skills/readable-verilog-manual/examples/i2s-tx/docs/manual/746b07995a3c4221-datapath.svg": "1a178fcb42dee2b4b37ff6e68f93027963272ec2e5e2627f9701ac2bd057b16b",
     "skills/readable-verilog-manual/examples/i2s-tx/docs/manual/8390de4bdec5fd82-ports.svg": "4fbb84ade1f1ccceece94114fbde43e13114688b0a244c514df327104425bfa9",
     "skills/readable-verilog-manual/examples/i2s-tx/docs/manual/8fd8b118714bb50a-left_word.svg": "8fd8b118714bb50adde16d4153263e3b201dc0f5b0bd8d9da4198010f906bdb9",

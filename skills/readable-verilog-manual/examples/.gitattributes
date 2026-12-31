@@ -1,4 +1,5 @@
 # The manual audit binds source files, input specs and traces by byte hash.
+.gitattributes text eol=lf
 *.v text eol=lf
 *.py text eol=lf
 *.json text eol=lf
