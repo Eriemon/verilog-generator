@@ -2,7 +2,7 @@
 name: readable-verilog-generator
 description: Route RTL requests before starting work. Use for new designs, debugging existing RTL from source and failure evidence, or optimizing existing RTL against a baseline. Coordinate the host Goal and verified delivery.
 metadata:
-  version: "v1.4.5"
+  version: "v1.4.6"
 ---
 
 # RTL 设计调度器

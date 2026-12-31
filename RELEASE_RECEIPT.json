@@ -2607,7 +2607,7 @@
     "skills/readable-verilog-generator/scripts/verilog_generator/orchestration.py": "f6c37681403f790adba71980dbb7215e323453f829c283e424636c030c4192bd",
     "skills/readable-verilog-generator/scripts/verilog_generator/resources/platforms.json": "27692f54522adfc20e9d5b974a83f67d8b1f46a13c338b222350e9b646622bae",
     "skills/readable-verilog-generator/scripts/verilog_generator/rtl/parse.py": "344f38a84e76a1c73a224451745a6502790fec2fb9093299fd3b0324ccae07b8",
-    "skills/readable-verilog-generator/SKILL.md": "158d49e5de41c04b8a3edbbf5bb7ae690b05a16ba8718d50da2919260c34bcd1",
+    "skills/readable-verilog-generator/SKILL.md": "9949dac97005c584168a48cf2a3ff96840bcdcc0cc729c33ea13fa25b89bcd6e",
     "skills/readable-verilog-gowin/readable-verilog-gowin-ced-configurator/examples/expected.json": "2f012d6111f90c5dfe56f043bf51a2fad7a518459011a91bae957aca18d211a5",
     "skills/readable-verilog-gowin/readable-verilog-gowin-ced-configurator/examples/result/reference.gprj": "5390220b0438236bb3e4d19ee855d3ea8ee0fc3b47f4f919d09a42482b7ce6d4",
     "skills/readable-verilog-gowin/readable-verilog-gowin-ced-configurator/examples/workflows.md": "25600922a8d4bf842d87d15e4faf5ec8bbd70b70367939f59ecb029391f75e16",
