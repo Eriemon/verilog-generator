@@ -77,3 +77,11 @@ dispatch 的 `--precision-search ACTION TOKEN` 接收当前交接中的动作和
 格式化命令的 `--source` 可以重复。只在完整格式化时读取目标与指定文件建立端口定义索引，预览和 `--write` 都只针对位置参数指定的文件。缺少外部清单时只使用同文件定义。区域检查和仅修正区域不需要子模块。
 
 format --style compact 或 relaxed 直接选择排版方式，独立调用缺省为 compact。dispatch --style 使用相同选项，但未传时沿用任务的选择。两者不写规格，--check-regions 与 --regions-only 不执行位宽转换。
+
+schematic --work-dir 指定工程根。--source 和 -I 可重复指定输入文件及包含目录，--top 指定设计顶层，--port 为零时请求空闲端口。解析成功后调用 schematic.server.serve 并打印本机访问地址。该入口不启动完整设计任务。
+
+schematic 命令启动本地工作台。浏览、源码定位、预览和保存布局均不改动 RTL。参数面板的应用并保存经服务端校验后才写入工程源码。
+
+dispatch 的 --check-edits 和 --ack-edits TOKEN 为互斥操作，仅检查或审阅当前工程修订，不推进阶段。待处理时返回 review_user_edits 及差异，退出码为 1。无待处理项或审阅成功返回 0。CLI 原样保留这三类回执，不把它们误指向旧 last-run.json。
+
+--start-review TOKEN 与检查和确认互斥。--review-file 读取 UTF-8 JSON 数组，- 使用标准输入，与 --ack-edits 同用。保留等待回复和审阅中的动作，不覆盖正常调度记录。

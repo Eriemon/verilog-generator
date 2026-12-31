@@ -29,6 +29,10 @@ metadata:
 
 DSH 首次读取 `verilog_runtime` 的版本与构建指纹。环境准备后使用其 `dispatch_args`（暖环境直接用 `first_dispatch`），保留 `--dsh-session`。遇到带 `tool: verilog_confirm_spec` 的 ask_user，向用户展示具体条款及波形并调用该工具，等待真实答复。正式确认使用工具在用户同意后返回的续跑参数；用户要求修改时更新规格重新评审。命令执行许可与用户批准规格分别处理。
 
+用户要求查看原理图或实时跟踪设计时，使用[原理图技能](../readable-verilog-schematic/SKILL.md)。工程根确定后即可运行 `schematic --work-dir <工程根> --top <设计顶层>`，无需等 RTL 写完。交付本机地址，同一工程复用服务。按正常流程调度，阶段进度来自 last-run.json。预览和保存布局不改 RTL。用户显式保存后，工作台写回参数、内部信号、注释、逻辑块、完整 RTL 文件或经预览的复位配置，并记录修订。
+
+**保护用户修改。** 工程工作台已启用或存在修订记录时，每次写 RTL 前后执行 `dispatch --brief --work-dir <工程根> --check-edits`。普通调度也检查修订。遇到 `review_user_edits` 先停写，逐条给出结论、理由、影响和适用的建议、疑问。遇到 `await_edit_reply` 等待用户回复。审阅时按[修订交接](../readable-verilog-schematic/references/interaction.md#修订交接)核对实际文件，保留用户修改。审阅回执不能替代规格批准或验证。
+
 ### 先判定任务，再进入阶段
 
 普通 CLI 展示 Markdown 后，由用户在本机确认窗口核对 revision（无图形界面时保持待确认）。拒绝、关闭或无法交互时停在规格阶段。用户指定保留的 model_cases、示例及波形原样保留。模型失配先查模型、激励驱动和采样拍；需要改示例时先说明原值、新值、原因，取得用户授权再编辑草稿，并重新送审。已有批准示例发生变化时同时展示 model-cases.diff。

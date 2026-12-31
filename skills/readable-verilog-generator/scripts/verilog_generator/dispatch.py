@@ -243,8 +243,20 @@ def acceptance_examples(document):
 def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, includes=(),
              keep_layout=None, pass_marker=None, fail_marker=None, protocols=(), design_only=None, goal=None,
              host_observation=None, task_type=None, spec_questions=None, spec_answered=False, dsh_session=None,
-             precision_search=None, style=None):
+             precision_search=None, style=None, check_edits=False, ack_edits=None, opinions=None, start_review=None):
     work = Path(work).resolve()
+    if opinions is not None and not ack_edits:
+        raise ValueError("--review-file 须与 --ack-edits 同用")
+    if check_edits or ack_edits is not None or start_review is not None:
+        from .schematic.revisions import locked, review
+        if not work.is_dir() or ack_edits=="" or start_review=="" or sum(map(bool,(check_edits,ack_edits,start_review)))!=1:
+            raise ValueError("请指定已有工程和唯一的修订检查动作")
+        with locked(work):
+            pending = review(work,ack_edits or start_review,opinions,bool(start_review))
+            if pending:
+                return pending
+        return {"passed":True,"status":"reviewing_edits" if start_review else "edits_reviewed" if ack_edits else "no_pending_edits",
+                "next_skill":None,"active_skills":[],"next_action":{"kind":"resume_dispatch"}}
     if (spec_questions is not None or spec_answered) and (confirm is not None or reopen is not None):
         raise ValueError("规格问答与正式规格确认或退回须分别执行")
     legacy = (work / "spec.json").is_file() or (work / "model.py").is_file()
@@ -271,6 +283,12 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
             raise ValueError("新建工程正在等待范围答复，请将草稿放在 docs/spec/spec.json，模型放在 model/model.py，再继续选题。")
     layout = workspace(work, initialize=True)
     if not layout["passed"]:
+        from .schematic.revisions import history_file, locked, review
+        if history_file(work).is_file():
+            with locked(work):
+                pending=review(work)
+                if pending:
+                    return pending
         folder = work / (".readable-verilog" if layout["legacy"] else "reports/workflow")
         snapshot = folder / "task.json"
         previous = {}
@@ -289,6 +307,10 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
     lock = artifacts / ".dispatch-lock"
     lock.mkdir()
     try:
+        from .schematic.revisions import review as pending_edits, verified as mark_verified
+        pending = pending_edits(work)
+        if pending:
+            return pending
         task_file = artifacts / "task.json"
         if protected(task_file):
             raise ValueError("任务目标文件不能为链接")
@@ -413,6 +435,7 @@ def dispatch(work, confirm=None, reopen=None, sources=(), bench=(), top=None, in
         assign_skills(result)
         attach_plan(result, task, host_observation)
         result["plan"]["changed"] = any(previous.get(k) != task[k] for k in ("objective", "design_only")) or not previous
+        mark_verified(work,result)
         save(artifacts / "last-run.json", result)
         return result
     finally:
@@ -425,6 +448,10 @@ def dispatch_existing(work, folder, kind, goal, sources, bench, includes, top, p
     lock = folder / ".dispatch-lock"
     lock.mkdir()
     try:
+        from .schematic.revisions import review as pending_edits
+        pending = pending_edits(work)
+        if pending:
+            return pending
         task_file = folder / "task.json"
         previous = json.loads(task_file.read_bytes()) if task_file.is_file() else {}
         same = previous.get("task_type") == kind and (goal is None or goal.strip() == previous.get("objective"))

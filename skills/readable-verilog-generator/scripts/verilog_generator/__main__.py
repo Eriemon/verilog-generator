@@ -105,6 +105,12 @@ def verification_summary(report, directory, fail_marker):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="readable-verilog")
     sub = parser.add_subparsers(dest="command", required=True)
+    diagram = sub.add_parser("schematic", help="在本机浏览 RTL 层次和电路，支持显式保存参数")
+    diagram.add_argument("--work-dir", required=True, type=Path)
+    diagram.add_argument("--source", action="append", type=Path, default=[], help="相对工程根的 RTL 路径，可重复")
+    diagram.add_argument("-I", "--include", action="append", type=Path, default=[])
+    diagram.add_argument("--top", help="设计顶层模块")
+    diagram.add_argument("--port", type=int, default=0, help="本地端口，默认自动分配")
     bus = sub.add_parser("bus", help="选择接口族、事务条件和边界验证参考")
     bus.add_argument("--protocol", action="append", default=[])
     fpga = sub.add_parser("fpga", help="按厂商、器件系列或料号选择资源与文档")
@@ -171,6 +177,11 @@ def main(argv=None):
     flow = sub.add_parser("dispatch", help="判定任务并调度新设计、已有 RTL 排错或优化")
     flow.add_argument("--blocked-markdown", type=Path, help="完整任务仿真受阻时的 Markdown 路径")
     flow.add_argument("--work-dir", type=Path, required=True)
+    edits = flow.add_mutually_exclusive_group()
+    edits.add_argument("--check-edits", action="store_true", help="检查网页待处理修订，不推进任务")
+    edits.add_argument("--start-review",metavar="TOKEN",help="标记本轮修订正在审阅")
+    flow.add_argument("--review-file",metavar="JSON",help="逐条审阅意见 JSON 数组，- 从标准输入读取")
+    edits.add_argument("--ack-edits", metavar="TOKEN", help="按批次及源码版本确认已审阅网页修改")
     flow.add_argument("--style", choices=("compact", "relaxed"), help="保存当前设计的代码风格，默认 compact")
     flow.add_argument("--dsh-session", help="由 DSH verilog_runtime 提供，绑定宿主交互确认")
     flow.add_argument("--task-type", choices=("design", "debug", "optimize"), help="新设计、已有 RTL 排错或已有 RTL 优化；显式选择优先")
@@ -224,6 +235,9 @@ def main(argv=None):
         command.add_argument("-I", "--include", type=Path, action="append", default=[])
     args = parser.parse_args(argv)
     try:
+        if args.command == "schematic":
+            from .schematic.server import serve
+            return serve(args)
         if args.command == "format":
             from .formatting.render import format_file, port_comments_from_sources, region_text
             labels = None
@@ -259,10 +273,14 @@ def main(argv=None):
                 observation = json.loads(raw)
                 if not isinstance(observation, dict):
                     raise ValueError("宿主 Goal 回读应为 JSON 对象")
+            opinions = None
+            if args.review_file:
+                opinions = json.loads(sys.stdin.buffer.read() if args.review_file=="-" else Path(args.review_file).read_bytes())
             report = dispatch(args.work_dir, args.confirm, args.reopen, args.source, args.testbench,
                               args.top, args.include, args.keep_layout, args.pass_marker, args.fail_marker, args.protocol, args.design_only,
                               args.goal, observation, args.task_type, args.spec_question, args.spec_answered, args.dsh_session,
-                              precision_search=args.precision_search, style=args.style)
+                              precision_search=args.precision_search, style=args.style,
+                              check_edits=args.check_edits, ack_edits=args.ack_edits, opinions=opinions, start_review=args.start_review)
             if "simulation" in report and not report["simulation"]["passed"]:
                 from .blocked_report import record_simulation_blocker
                 record_simulation_blocker(report, report["simulation"], args.blocked_markdown or
@@ -271,7 +289,8 @@ def main(argv=None):
                 root = args.work_dir.resolve()
                 folder = root / (".readable-verilog" if (root / "spec.json").is_file() or
                                  (root / "model.py").is_file() else "reports/workflow")
-                report = compact_report(report, folder / "last-run.json", brief=args.brief)
+                if report["status"] not in {"review_user_edits","no_pending_edits","edits_reviewed","reviewing_edits","await_edit_reply"}:
+                    report = compact_report(report, folder / "last-run.json", brief=args.brief)
                 if report["status"] == "organize_workspace":
                     report.pop("report_path", None)
             print(json.dumps(report, ensure_ascii=not sys.stdout.isatty(), indent=None if args.brief else 2))

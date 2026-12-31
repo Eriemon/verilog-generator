@@ -32,38 +32,38 @@
 module fifo_capture
 (
 	//-----------------全局信号-----------------//
-	input wire i_clk,                           // FIFO 与事务探针的共同时钟
-	input wire i_rst,                           // 高有效同步复位
+	input wire [0:0] i_clk,                     // FIFO 与事务探针的共同时钟
+	input wire [0:0] i_rst,                     // 高有效同步复位
 
 	//-----------------写入接口-----------------//
 	// 同一采样沿提交写请求和对应的数据字。
-	input wire i_wr_en,                         // 当前拍的写请求
+	input wire [0:0] i_wr_en,                   // 当前拍的写请求
 	input wire [31:0] i_wr_data,                // 请求写入的字
 
 	//-----------------用户接口-----------------//
 	// full 指示本拍能否写入，write_accepted 记录上一采样沿的结果。
-	output wire o_full,                         // FIFO 满，拒绝新写入
-	output reg o_write_accepted,                // 上一采样沿接受了写入
+	output wire [0:0] o_full,                   // FIFO 满，拒绝新写入
+	output reg [0:0] o_write_accepted,          // 上一采样沿接受了写入
 
 	//-----------------读取接口-----------------//
 	// 读请求与对应的 32 位读出数据。
-	input wire i_rd_en,                         // 当前拍的读请求
+	input wire [0:0] i_rd_en,                   // 当前拍的读请求
 	output wire [31:0] o_rd_data,               // 读出的完整数据字
 
 	//-----------------用户接口-----------------//
 	// empty 指示本拍能否读取，read_accepted 记录上一采样沿的结果。
-	output wire o_empty,                        // FIFO 空，拒绝读取
-	output reg o_read_accepted                  // 上一采样沿接受了读取
+	output wire [0:0] o_empty,                  // FIFO 空，拒绝读取
+	output reg [0:0] o_read_accepted            // 上一采样沿接受了读取
 );
 
 	//--------------模块实例化信号--------------//
 	// IP 的读写使能也作为两个事务探针的采样输入。
-	wire write_fire;                            // 送入 IP 的有效写使能
-	wire read_fire;                             // 送入 IP 的有效读使能
+	wire [0:0] write_fire;                      // 送入 IP 的有效写使能
+	wire [0:0] read_fire;                       // 送入 IP 的有效读使能
 
 	// 引出可选预警用于核对 IP 接口；本封装只用实际满、空标志控制事务。
-	wire unused_almost_full;                    // 接近满阈值指示
-	wire unused_almost_empty;                   // 接近空阈值指示
+	wire [0:0] unused_almost_full;              // 接近满阈值指示
+	wire [0:0] unused_almost_empty;             // 接近空阈值指示
 
 	//-----------------信号连线-----------------//
 	// 满时禁止写入，防止写地址回绕后覆盖尚未读出的首字。

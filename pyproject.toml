@@ -1,6 +1,6 @@
 [project]
 name = "readable-verilog-generator"
-version = "3.7.2"
+version = "3.8.0"
 description = "A governed Codex skill for readable Verilog-2001 RTL workflows."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -23,7 +23,7 @@ Repository = "https://github.com/Eriemon/verilog-generator.git"
 dependencies = {file = ["skills/readable-verilog-generator/requirements.txt"]}
 
 [tool.setuptools]
-packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.formatting",
+packages = ["verilog_generator", "verilog_generator.schematic", "verilog_generator.schematic.web", "verilog_generator.rtl", "verilog_generator.formatting",
             "verilog_generator.checks", "verilog_generator.verification", "verilog_generator.workflows",
             "verilog_generator.edits", "verilog_generator.specs", "verilog_generator.models", "verilog_generator.precision",
             "verilog_generator.debugging", "verilog_generator.workspaces", "verilog_generator.manuals",
@@ -32,6 +32,8 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
 
 [tool.setuptools.package-dir]
 "verilog_generator" = "skills/readable-verilog-generator/scripts/verilog_generator"
+"verilog_generator.schematic" = "skills/readable-verilog-schematic/scripts/schematic"
+"verilog_generator.schematic.web" = "skills/readable-verilog-schematic/assets/web"
 "verilog_generator.formatting" = "skills/readable-verilog-format/scripts/formatting"
 "verilog_generator.checks" = "skills/readable-verilog-review/scripts/checks"
 "verilog_generator.verification" = "skills/readable-verilog-verify/scripts/verification"
@@ -49,6 +51,7 @@ packages = ["verilog_generator", "verilog_generator.rtl", "verilog_generator.for
 "verilog_generator.edits" = "skills/readable-verilog-edit/scripts/edits"
 
 [tool.setuptools.package-data]
+"verilog_generator.schematic.web" = ["*.html", "*.css", "*.js", "vendor/*.js", "vendor/*.md"]
 verilog_generator = ["resources/*.json"]
 "verilog_generator.specs" = ["templates/*.json"]
 "verilog_generator.manuals" = ["*.ps1"]

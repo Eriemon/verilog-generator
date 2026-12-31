@@ -28,7 +28,7 @@ module tb_registered_rom;
 
 	//--------------模块实例化信号--------------//
 	// 驱动读地址与时钟，在采样沿之后观察 ROM 输出。
-	reg clk = 1'b0;                             // 首个跳变为上升沿
+	reg [0:0] clk = 1'b0;                       // 首个跳变为上升沿
 	reg [1:0] addr;                             // 在下降沿设置下一次读地址
 	wire [7:0] q;                               // 被测模块的寄存输出
 
@@ -56,7 +56,8 @@ module tb_registered_rom;
 			@(negedge clk);
 			addr = index[1:0];
 			#1;
-			if(index > 0 && q !== expected[index - 1])$fatal(1, "ROM_FAIL output changed before sampling edge at address %0d", index);
+			if(index > 0 && q !== expected[index
+			- 1])$fatal(1, "ROM_FAIL output changed before sampling edge at address %0d", index);
 			// 留出非阻塞赋值更新的时间，再检查本次地址的读数。
 			@(posedge clk);
 			#1;

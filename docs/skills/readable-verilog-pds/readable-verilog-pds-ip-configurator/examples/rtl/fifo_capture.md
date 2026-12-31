@@ -5,3 +5,5 @@
 两个独立时序过程分别维护一个探针输出。两个接近阈值指示在实例区显式接线，避免与控制实际接受条件的 full、empty 混淆。
 
 端口分组分别说明操作前的队列状态和采样沿后的接受标志。读写门控的职责注释各自紧贴对应的连续赋值，以便从探针回查真正送入 IP 的使能。
+
+本例将 `i_clk`、`i_rst`、`i_wr_en`、`o_full`、`o_write_accepted`、`i_rd_en`、`o_empty`、`o_read_accepted`、`write_fire`、`read_fire`、`unused_almost_full`、`unused_almost_empty` 显式声明为单比特向量 `[0:0]`，位选索引为 0。两个接受标志仍分别按写入和读取条件锁存。

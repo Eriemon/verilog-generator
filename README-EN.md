@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.7.2" src="https://img.shields.io/badge/version-v3.7.2-8ce85d">
+  <img alt="VERSION v3.8.0" src="https://img.shields.io/badge/version-v3.8.0-8ce85d">
+  <img alt="Pre-release" src="https://img.shields.io/badge/Pre--release-4374cb">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -35,7 +36,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
   <tbody>
     <tr>
       <td align="center"><strong>Schematic&nbsp;design</strong></td>
-      <td>A web page will show task progress and update the schematic as AI writes RTL. Users will be able to edit the schematic directly. This feature will also be available as a DeepSeek Harness plugin.</td>
+      <td>The local schematic workbench is included in the v3.8.0 pre-release. The DeepSeek Harness integration plugin is still in testing. Happy New Year, and best wishes for 2027!</td>
       <td align="center">In&nbsp;internal&nbsp;testing<br>Expected&nbsp;January&nbsp;2027</td>
     </tr>
     <tr>
@@ -65,6 +66,7 @@ Verilog Generator is an agent skill for practical Verilog-2001 work. It helps yo
 
 | Version | Highlights |
 | --- | --- |
+| **v3.8.0**<br>Pre-release | **Schematic and RTL editing** The [local workbench](skills/readable-verilog-schematic/SKILL.md) tracks progress and connections while preserving manual layout changes. Edit parameters, internal signal names, logic blocks or entire RTL files. Configure resets across a project or per module. Inspect diffs, read review findings and reply to the agent.<br>**Formatting and comments** Switch between compact and relaxed styles. Short assignments stay on one line. Instance port comments inherit direction, range and purpose from the module definition.<br>**Verification and manuals** Review coverage sources and reliability. When reports are available, the manual includes testbench details, simulation results, coverage, resource use after synthesis and implementation, timing and Fmax. Estimates are distinguished from tool reports. |
 | **v3.7.0** | New precision analysis and quantization search compare candidate bit widths and errors before RTL implementation. The Spec now covers calculations, pipeline pseudocode and architecture diagrams. The Manual explains how to integrate, implement and verify the design. Both PDFs improve navigation, figures, tables, equations and citations. |
 | **v3.7.0**<br>Pre-release | At users’ request, this release adds independently installable EDA skills for FPGA tools from Anlogic, Gowin, eHiway, Efinix, Pango, Hercules Microelectronics, Lattice and Microchip, covering project creation, IP configuration, simulation, timing and board-level debug. The agent can also invoke AMD/Xilinx Ross AI and Altera QuartusIQ skills on demand. Users can ask the agent to install the skills they need from the official AMD/Xilinx repository or the official Altera skills package. |
 | **v3.6.0** | At users’ request, this release adds dedicated skills for Verilog `generate` blocks, `function`, and `task`, improves Linux support, and streamlines the Codex workflow for faster execution. |
@@ -98,6 +100,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 ## What it does
 
 - Turn a module requirement into readable, synthesizable Verilog-2001 RTL.
+- Track design progress, explore the schematic, edit RTL and discuss changes with the agent in a local browser.
 - Explain an existing module through its ports, clock/reset behavior, state, timing, and data flow.
 - Add or improve semantic comments without silently changing RTL behavior.
 - Repair an existing design against a compiler, linter, simulator, or tool log.
@@ -111,6 +114,7 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Specification](skills/readable-verilog-spec/SKILL.md) | Define ports and cycle behavior with WaveDrom timing diagrams. |
 | [Reference model](skills/readable-verilog-model/SKILL.md) | Generate expected outputs with an independent cycle-level Python model. |
 | [Precision analysis and bit-width search](skills/readable-verilog-precision/SKILL.md) | With your approval, search fixed-point widths under error limits or compare candidate models cycle by cycle before writing RTL. |
+| [Schematic workbench](skills/readable-verilog-schematic/SKILL.md) | Explore instances, processes and signal connections, edit source files, configure resets and review changes. |
 | [RTL implementation](skills/readable-verilog-rtl-implement/SKILL.md) | Write a Verilog-2001 module from the confirmed specification. |
 | [RTL editing](skills/readable-verilog-edit/SKILL.md) | Modify, repair or annotate existing Verilog. |
 | [Compact procedural statements](skills/readable-verilog-compact/SKILL.md) | Load alongside RTL or testbench authoring to shorten conditional chains, case arms, task calls and loop bodies. |
@@ -118,9 +122,9 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 | [Combinational path pipelining](skills/readable-verilog-pipeline/SKILL.md) | Insert register stages in arithmetic chains, reductions and deep selectors. Verify latency, throughput, backpressure and priority. |
 | [RTL functional grouping](skills/readable-verilog-classify/SKILL.md) | Group registers, nets, assignments and processes by function. Separate adjacent always blocks and document each one. |
 | [Comparison optimization](skills/readable-verilog-compare-optimize/SKILL.md) | Evaluate threshold, equality and complementary predicate rewrites for equivalence, area and timing. |
-| [Formatting](skills/readable-verilog-format/SKILL.md) | Preview and apply Verilog formatting changes. |
+| [Formatting](skills/readable-verilog-format/SKILL.md) | Preview diffs, switch between compact and relaxed styles and fill in missing named port comments. |
 | [Static review](skills/readable-verilog-review/SKILL.md) | Check ports, drivers, combinational logic and handshakes. |
-| [Verification](skills/readable-verilog-verify/SKILL.md) | Compile RTL and run a self-checking testbench. |
+| [Verification](skills/readable-verilog-verify/SKILL.md) | Compile RTL, run a self-checking testbench and check coverage reports for source mismatches and anomalies. |
 | [Debug](skills/readable-verilog-debug/SKILL.md) | Trace simulation mismatches and synthesis errors to the RTL. |
 | [Bus interfaces](skills/readable-verilog-bus/SKILL.md) | Define ports, timing and transfer conditions for each protocol. |
 | [State machines](skills/readable-verilog-fsm/SKILL.md) | Specify and review three-block FSMs, recovery and output timing. |
@@ -143,6 +147,20 @@ The skill keeps results honest: a static review, a simulation, a synthesis run, 
 For a complete design, the main skill coordinates specification discussion, WaveDrom diagrams, an independent Python model, golden traces, RTL implementation, format, review and simulation. Reopening a specification invalidates its approval. See the [dispatcher guide](skills/readable-verilog-generator/references/dispatch.md) and [signal contract with timing example](skills/readable-verilog-spec/references/contract.md). Complete specification review uses a local WaveDrom CLI to render SVG.
 
 After the independent model passes, the orchestrator asks whether to run [precision analysis and bit-width search](skills/readable-verilog-precision/references/usage.md). With your approval, it can search fixed-point formats under range and error limits or replay complete candidate models. The report distinguishes worst-case error for one signal from measured error on replayed samples. The sum of bit widths estimates storage only. Adopting a candidate requires a revised specification, approval and a new model run.
+
+### Local schematic workbench
+
+Ask the agent to open the workbench when design starts, or run this command in the suite’s Python environment. Substitute your project path and design top.
+
+```sh
+python -m verilog_generator schematic --work-dir ./project --top my_top
+```
+
+Open the local URL printed in the terminal. The workbench checks RTL every five seconds. Structural changes trigger layout updates that preserve manual positions and bends. Progress comes from the project’s workflow records. You can also inspect a standalone RTL project.
+
+- Double-click a module for parameters and ports, or right-click to explore its internals. Double-click an internal net to rename it or change its comment. Double-click an `always` or `assign` heading to edit the logic.
+- Choose **Edit RTL** in the source view, preview the diff and press Ctrl+S to save. Configure synchronous or asynchronous resets with either polarity. Module overrides affect every instance of that definition. Check the affected connections and reset timing before saving.
+- Saving writes to the project files. The agent reads your changes on the next dispatch. The revision panel shows review reasons, suggestions and questions. Replies and accepted suggestions go back to the agent for follow-up. See the [interaction guide](skills/readable-verilog-schematic/references/interaction.md).
 
 ## Install
 
@@ -186,7 +204,7 @@ dsh plugin --profile web add dsh-readable-verilog
 For this checkout, run `python tools/package_dsh_plugin.py --out-dir dist`, then run the command below from `dist`. For a published version, use the TGZ filename from [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases).
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.7.2.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.8.0.tgz
 ```
 
 ## Before you start
@@ -329,7 +347,7 @@ If this skill supports your research, teaching, or engineering work, cite [CITAT
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.7.2},
+  version      = {3.8.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

@@ -13,3 +13,5 @@ workspaces.layout 与 manuals.delivery 分别从 workspace 和 manual 专项的 
 技能安装布局由模块所在位置及所属 SKILL.md 确定，用户指定的总技能目录可任意命名。Python wheel 使用其自身包布局。
 
 源目录模式将同级 readable-verilog-precision/scripts 加入搜索路径。只有调度进入已授权的 run 动作后才导入 precision.search。普通 Python 构建通过 pyproject.toml 的 packages 与 package-dir 将 verilog_generator.precision 指向同一源码。
+
+本地源码和并列安装时，将 readable-verilog-schematic/scripts 加入 verilog_generator 的包查找路径。只有执行 schematic 子命令才加载原理图解析与 HTTP 服务。

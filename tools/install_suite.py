@@ -69,7 +69,7 @@ def payload_files(source, groups):
 
 def source_digest(path):
     # Git checkouts can have LF or CRLF. Only declared text formats use LF hashes.
-    if path.suffix.lower() in {".md", ".py", ".json", ".svg", ".v", ".ps1", ".txt", ".cff",
+    if path.suffix.lower() in {".md", ".py", ".html", ".css", ".js", ".json", ".svg", ".v", ".ps1", ".txt", ".cff",
                                ".bat", ".sh", ".env", ".toml", ".yaml", ".sv", ".tcl", ".do", ".sdc", ".mi",
                                ".al", ".aoc", ".csv", ".cwc", ".fdc", ".gprj", ".hpr", ".idf", ".ipc",
                                ".rdf", ".vcd", ".xml"} or path.name in {"LICENSE", "VERSION"}:

@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Apache-2.0 许可证" src="https://img.shields.io/badge/license-Apache--2.0-2ad4ee"></a>
-  <img alt="VERSION v3.7.2" src="https://img.shields.io/badge/version-v3.7.2-8ce85d">
+  <img alt="VERSION v3.8.0" src="https://img.shields.io/badge/version-v3.8.0-8ce85d">
+  <img alt="测试版" src="https://img.shields.io/badge/测试版-4374cb">
   <img alt="Verilog-2001" src="https://img.shields.io/badge/RTL-Verilog--2001-ffb85c">
   <img alt="Agent skill" src="https://img.shields.io/badge/target-agent%20skill-8ce85d">
 </p>
@@ -35,7 +36,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
   <tbody>
     <tr>
       <td align="center"><strong>原理图设计</strong></td>
-      <td>AI 编写 RTL 时，用户可在网页上查看任务进度和实时更新的原理图，并手动调整原理图。该功能也将以插件形式接入 DeepSeek Harness。</td>
+      <td>本地原理图工作台已随 v3.8.0 测试版提供。集成 DeepSeek Harness插件还在测试中，祝大家2027年新年快乐。</td>
       <td align="center">内测中<br>预计 2027 年 1 月上线</td>
     </tr>
     <tr>
@@ -65,6 +66,7 @@ Verilog Generator 是一个面向实际 Verilog-2001 工作的 agent skill。它
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v3.8.0**<br>测试版 | **原理图与源码编辑**　新增[本地工作台](skills/readable-verilog-schematic/SKILL.md)，跟踪任务进度和模块连接，自动布局时保留手动调整。支持参数写回、信号改名、逻辑块和整页 RTL 编辑，以及工程级和模块级复位配置。用户可查看代码差异、审阅理由与建议，并回复 AI。<br>**排版与注释**　紧凑版和宽松版可双向转换。修复短赋值无故换行，按子模块定义补齐实例端口的方向、位范围和用途。<br>**验证与手册**　核查各类覆盖率的来源和可信度。手册按已有报告补充测试台、仿真、覆盖率、综合与实现资源、时序及 Fmax，区分工具报告和估算值。 |
 | **v3.7.0** | 新增精度分析与量化位宽搜索，可在编写 RTL 前比较候选位宽和误差。Spec 补充计算推导、流水线伪代码和架构图，Manual 按模块使用、详细设计和验证流程独立编写。优化两册 PDF 的目录导航、图表、公式和参考资料。 |
 | **v3.7.0**<br>测试版 | 按照用户诉求，增加安路科技、高云半导体、中科亿海微、易灵思、紫光同创、京微齐力、Lattice 和 Microchip 八家 FPGA 厂商工具可独立安装的 EDA 子技能，覆盖工程创建、IP 配置、仿真、时序及板级调试。同时支持按需调用 AMD/Xilinx 的 Ross AI 技能和 Altera 的 QuartusIQ 技能。需要安装时，用户可请求 Agent 从 AMD/Xilinx 官方仓库或 Altera 官方技能包自动安装所需技能。 |
 | **v3.6.0** | 按用户诉求，新增 `generate` 展开块、`function`、`task` 子技能，增强对 Linux 版本的支持，针对 Codex 版本做定制性提效加速适配。 |
@@ -98,6 +100,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 ## 它有什么用
 
 - 把模块需求转换为可读、可综合的 Verilog-2001 RTL。
+- 在本地网页跟踪设计进度，查看原理图，编辑 RTL 并与 AI 讨论修改。
 - 从端口、时钟/复位、状态、时序和数据流解释现有模块。
 - 在不悄悄改变 RTL 行为的前提下补充或改进语义注释。
 - 根据编译器、lint、仿真器或工具日志修复现有设计。
@@ -111,6 +114,7 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [规格](skills/readable-verilog-spec/SKILL.md) | 定义端口和逐周期行为，用 WaveDrom 展示时序。 |
 | [参考模型](skills/readable-verilog-model/SKILL.md) | 用独立的逐周期 Python 模型生成期望输出。 |
 | [精度分析与量化位宽搜索](skills/readable-verilog-precision/SKILL.md) | 经用户确认后，在编写 RTL 前按误差限搜索定点位宽，或逐拍比较候选模型。 |
+| [原理图工作台](skills/readable-verilog-schematic/SKILL.md) | 浏览实例层次、过程块和信号连接，编辑源码、配置复位并查看修订记录。 |
 | [RTL 实现](skills/readable-verilog-rtl-implement/SKILL.md) | 按已确认的规格编写 Verilog-2001 模块。 |
 | [RTL 编辑](skills/readable-verilog-edit/SKILL.md) | 修改、修复现有 Verilog 或补充注释。 |
 | [Verilog 代码压缩](skills/readable-verilog-compact/SKILL.md) | 写 RTL 或测试台时同步装载，收紧条件链、case 项、任务调用和循环体。 |
@@ -118,9 +122,9 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 | [组合长路径流水化](skills/readable-verilog-pipeline/SKILL.md) | 对算术链、循环归约及深优先选择器分级打拍，核对延迟、吞吐、反压和分支优先级。 |
 | [RTL 代码分类](skills/readable-verilog-classify/SKILL.md) | 按职责归组 reg、wire、assign 和 always，分隔相邻过程并逐块说明用途。 |
 | [比较判断优化](skills/readable-verilog-compare-optimize/SKILL.md) | 检查阈值、相等译码与互补判断的等价范围，比较资源和时序。 |
-| [排版](skills/readable-verilog-format/SKILL.md) | 预览并应用 Verilog 格式调整。 |
+| [排版](skills/readable-verilog-format/SKILL.md) | 预览排版差异，双向切换紧凑版和宽松版，补齐具名实例端口注释。 |
 | [静态审查](skills/readable-verilog-review/SKILL.md) | 检查端口、驱动、组合逻辑和握手行为。 |
-| [验证](skills/readable-verilog-verify/SKILL.md) | 编译 RTL 并运行自检 testbench。 |
+| [验证](skills/readable-verilog-verify/SKILL.md) | 编译 RTL，运行自检 testbench，核查已有覆盖率报告的来源和异常值。 |
 | [故障定位](skills/readable-verilog-debug/SKILL.md) | 从仿真失配或综合报错追查对应的 RTL。 |
 | [总线接口](skills/readable-verilog-bus/SKILL.md) | 按协议确定端口、时序和传输条件。 |
 | [状态机](skills/readable-verilog-fsm/SKILL.md) | 确定三段式 FSM、合法转移、恢复和输出拍序。 |
@@ -151,6 +155,20 @@ https://github.com/user-attachments/assets/3ff66e55-d068-4ec1-a06a-190d8ece239f
 总技能统筹规格讨论、WaveDrom、独立 Python 模型、golden、RTL 实现或编辑、排版、审查与逐周期对拍。规格矛盾退回用户讨论并重新确认；简单修改和专项检查保留轻量路径。见[调度说明](skills/readable-verilog-generator/references/dispatch.md)和[逐信号规格模板说明及波形示例](skills/readable-verilog-spec/references/contract.md)。完整规格验收使用本机 WaveDrom CLI 渲染 SVG。
 
 独立模型通过检查后，调度器会询问是否进行[精度分析与量化位宽搜索](skills/readable-verilog-precision/references/usage.md)。同意后可按合法范围和误差上限搜索定点格式，或回放多组候选模型。报告区分单信号全范围误差与整机样本误差，位宽之和只用于估算存储需求。采用候选前需重新确认规格并建模。
+
+### 本地原理图工作台
+
+在套件 Python 环境中运行以下命令，将工程路径和设计顶层替换为实际值。也可以直接请 AI 在设计开始时打开工作台。
+
+```sh
+python -m verilog_generator schematic --work-dir ./project --top my_top
+```
+
+打开终端打印的本机地址。工作台每 5 秒检查 RTL，结构变化后重排未手调的节点，保留手动位置和折点。任务进度取自工程调度记录。只有 RTL 的工程也可查看原理图。
+
+- 双击模块查看参数和端口，右键进入内部。双击内部连线可修改信号名称和注释，双击 `always` 或 `assign` 标题可编辑逻辑。
+- 在 **RTL 源码** 页点击 **编辑 RTL**，预览差异后按 Ctrl+S 保存。**复位配置** 支持同步或异步、高或低有效。模块设置作用于该定义的所有实例，保存前请核对关联接线及复位时序。
+- 保存会写回工程文件。AI 在下次调度时读取修订，你可以在 **用户修订记录** 中查看理由、建议和问题并回复。采纳建议会把决定交给 AI 处理。详见[工作台操作说明](skills/readable-verilog-schematic/references/interaction.md)。
 
 ## 安装
 
@@ -192,7 +210,7 @@ dsh plugin --profile web add dsh-readable-verilog
 使用当前源码时，先运行 `python tools/package_dsh_plugin.py --out-dir dist`，进入 `dist` 后执行下方命令。已发布版本的 TGZ 也可从 [GitHub Releases](https://github.com/Eriemon/verilog-generator/releases) 获取，安装时使用下载文件的实际名称。
 
 ```sh
-dsh plugin --profile web add ./dsh-readable-verilog-3.7.2.tgz
+dsh plugin --profile web add ./dsh-readable-verilog-3.8.0.tgz
 ```
 
 ## 需要准备什么
@@ -333,7 +351,7 @@ Jiyuan Liu、He Li · Southeast University（东南大学）· HIQC（Heterogene
   author       = {Liu, Jiyuan and Li, He},
   title        = {{Verilog Generator}: An Agent Skill for Verilog-2001 RTL Workflows},
   year         = {2026},
-  version      = {3.7.2},
+  version      = {3.8.0},
   url          = {https://github.com/Eriemon/verilog-generator},
   license      = {Apache-2.0},
   note         = {Agent skill for readable Verilog-2001 RTL workflows}

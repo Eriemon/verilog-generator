@@ -125,3 +125,9 @@ run 从工作流目录的 precision-input-<基准摘要>.json 读取显式范围
 新设计登记第一批规格问题时，dispatch 在已有问题后加入 STYLE_QUESTION。显式传入 --style 或已有选择时不重复加入。spec_answered 生效时记录 task.json 的 code_style，无选择时取 compact。DSH 会话先由 require_dsh_answer 校验会话、挑战和调用标识，再从同一题批的答案读取选择。正式送审仍要求对应规格摘要和确认回执。
 
 advance 在阶段回执传递 code_style。排版预览和仿真调用身份使用同一值，防止切换风格后复用跳过排版检查的旧回执。选择不改变 Spec JSON 或模型摘要。
+
+## 工作台修订检查
+
+dispatch 与 dispatch_existing 在持有项目 .dispatch-lock 后、更新任务记录与处理 RTL 前检查 pending 项。未解决时直接交回 review_user_edits，原工作流和 last-run.json 不变。检查与审阅两个独立分支同样使用互斥锁，防止批准尚未看过的新内容。审阅后调用者须重新发起原调度。正常验证通过后，mark_verified 只处理已审阅且源码匹配 verified_sources 的记录。
+
+审阅开始、审阅完成和等待回复分别由 --start-review、--ack-edits 配合 --review-file、await_edit_reply 表示。等待答复时停止推进，历史里有待办的平面 RTL 工程在整理工作区前也返回修订。回执绑定本轮令牌，单独提交旧式确认不再足够。

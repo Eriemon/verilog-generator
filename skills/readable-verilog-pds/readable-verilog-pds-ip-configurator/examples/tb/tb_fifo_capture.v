@@ -33,20 +33,20 @@ module tb_fifo_capture;
 
 	//-----------------激励信号-----------------//
 	// 在下降沿改变控制和数据，上升沿后读取非阻塞赋值结果。
-	reg clk;                                    // 测试时钟
-	reg rst;                                    // 高有效同步复位
-	reg wr_en;                                  // 写请求
-	reg rd_en;                                  // 读请求
+	reg [0:0] clk;                              // 测试时钟
+	reg [0:0] rst;                              // 高有效同步复位
+	reg [0:0] wr_en;                            // 写请求
+	reg [0:0] rd_en;                            // 读请求
 	reg [31:0] wr_data;                         // 当前写入的 32 位字
 	reg [31:0] index;                           // 无符号数据序号，与 32 位校验字同宽
 
 	//-----------------实例连线-----------------//
 	// 观察队列状态、读出字及两个事务探针。
 	wire [31:0] rd_data;                        // FIFO 返回的数据字
-	wire full;                                  // 满标志
-	wire empty;                                 // 空标志
-	wire wrote;                                 // 上沿实际接受写入
-	wire read_word;                             // 上沿实际接受读取
+	wire [0:0] full;                            // 满标志
+	wire [0:0] empty;                           // 空标志
+	wire [0:0] wrote;                           // 上沿实际接受写入
+	wire [0:0] read_word;                       // 上沿实际接受读取
 
 	//-----------------时钟生成-----------------//
 	// 半周期为 5 ns。
@@ -88,7 +88,8 @@ module tb_fifo_capture;
 		for(index = 0; index < 512; index = index + 1)begin
 			@(posedge clk);
 			#1;
-			if(read_word !== 1'b1 || rd_data !== (32'hA50F1357 ^ (index * 32'h01020409)))$fatal(1, "read mismatch at %0d: %h", index, rd_data);
+			if(read_word !== 1'b1 || rd_data !== (32'hA50F1357
+			^ (index * 32'h01020409)))$fatal(1, "read mismatch at %0d: %h", index, rd_data);
 			@(negedge clk);
 		end
 		// 最后一字读出后仍保持请求一拍，检查空读不会成为有效事务。

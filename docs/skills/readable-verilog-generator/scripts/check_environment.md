@@ -53,3 +53,13 @@ REQUIRED 同时登记 references/design-manual.md 和 references/source-manual.m
 验证技能的必备文件包含 references/coverage-review.md。环境自查据此发现独立安装中缺少覆盖率判读规范的情况。
 
 readable-verilog-format 的必备模块包括 styles.py。安装环境检查会报告缺少位宽转换或列布局实现的情况。
+
+原理图技能的清单包含解析与服务脚本、交互和布局参考、网页以及离线布局引擎与许可证。layout_issues 按其余独立技能相同规则检查，未启用查看器时不创建服务。
+
+原理图运行清单也检查 scripts/schematic/monitor.py。缺少该文件时不能启动工程监视，环境检查在运行前指出缺失路径。
+
+环境清单将 scripts/schematic/parameters.py 与解析器、监视器和服务端一起检查，确保本地写回与重新展开所需模块已随原理图技能分发。
+
+原理图运行清单同时验证 edits.py 与 revisions.py。前者定位源码，后者供网页和总调度共用。
+
+工作台还检查 resets.py、workspace_edit.py 和 editor.js，以保证整页编辑、联动复位和双向回复所需文件随本地套件分发。
